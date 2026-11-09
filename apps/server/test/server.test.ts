@@ -1,0 +1,293 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import type { GameView } from '@catan/game-engine';
+import type { ClientMessage, ServerMessage } from '@catan/protocol';
+import { createCatanServer, type CatanServer } from '../src/server';
+
+interface Waiter {
+  matches: (message: ServerMessage) => boolean;
+  resolve: (message: ServerMessage) => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+class TestClient {
+  readonly socket: WebSocket;
+  private readonly queue: ServerMessage[] = [];
+  private readonly waiters: Waiter[] = [];
+
+  constructor(url: string) {
+    this.socket = new WebSocket(url);
+    this.socket.on('message', (data) => {
+      this.deliver(JSON.parse(data.toString()) as ServerMessage);
+    });
+  }
+
+  open(): Promise<void> {
+    if (this.socket.readyState === WebSocket.OPEN) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      this.socket.once('open', () => resolve());
+      this.socket.once('error', reject);
+    });
+  }
+
+  send(message: ClientMessage): void {
+    this.socket.send(JSON.stringify(message));
+  }
+
+  waitFor<T extends ServerMessage['type']>(
+    type: T,
+    predicate?: (message: Extract<ServerMessage, { type: T }>) => boolean,
+    timeoutMs = 5000,
+  ): Promise<Extract<ServerMessage, { type: T }>> {
+    const matches = (message: ServerMessage): message is Extract<ServerMessage, { type: T }> =>
+      message.type === type &&
+      (!predicate || predicate(message as Extract<ServerMessage, { type: T }>));
+    const existingIndex = this.queue.findIndex(matches);
+    if (existingIndex >= 0) {
+      const [message] = this.queue.splice(existingIndex, 1);
+      return Promise.resolve(message as Extract<ServerMessage, { type: T }>);
+    }
+    return new Promise((resolve, reject) => {
+      const waiter: Waiter = {
+        matches,
+        resolve: (message) => resolve(message as Extract<ServerMessage, { type: T }>),
+        reject,
+        timer: setTimeout(() => {
+          this.waiters.splice(this.waiters.indexOf(waiter), 1);
+          reject(
+            new Error(
+              `Timed out waiting for ${type}. Queued: ${this.queue.map((item) => item.type).join(', ')}`,
+            ),
+          );
+        }, timeoutMs),
+      };
+      this.waiters.push(waiter);
+    });
+  }
+
+  close(): void {
+    this.socket.close();
+  }
+
+  private deliver(message: ServerMessage): void {
+    const index = this.waiters.findIndex((waiter) => waiter.matches(message));
+    if (index >= 0) {
+      const [waiter] = this.waiters.splice(index, 1);
+      if (!waiter) return;
+      clearTimeout(waiter.timer);
+      waiter.resolve(message);
+      return;
+    }
+    this.queue.push(message);
+  }
+}
+
+describe('catan websocket server', () => {
+  let server: CatanServer;
+  let url: string;
+  const clients: TestClient[] = [];
+
+  beforeEach(async () => {
+    server = createCatanServer({ botDelayMs: 2, heartbeatMs: 60_000 });
+    const address = await server.listen(0, '127.0.0.1');
+    url = `ws://127.0.0.1:${address.port}/ws`;
+  });
+
+  afterEach(async () => {
+    for (const client of clients) client.close();
+    clients.length = 0;
+    await server.close();
+  });
+
+  async function connect(): Promise<TestClient> {
+    const client = new TestClient(url);
+    clients.push(client);
+    await client.open();
+    return client;
+  }
+
+  it('runs a room with a bot, rejects illegal commands, reconnects and replays', async () => {
+    const host = await connect();
+    const hostWelcome = await host.waitFor('welcome');
+    expect(hostWelcome.playerId).toMatch(/^p_/);
+    expect(hostWelcome.token.length).toBeGreaterThan(20);
+
+    host.send({ type: 'createRoom', name: 'Host' });
+    const created = await host.waitFor('room');
+    const code = created.room.code;
+    expect(code).toMatch(/^[A-Z2-9]{5}$/);
+    expect(created.room.hostId).toBe(hostWelcome.playerId);
+    expect(created.room.canStart).toBe(false);
+
+    const guest = await connect();
+    const guestWelcome = await guest.waitFor('welcome');
+    guest.send({ type: 'joinRoom', roomCode: code.toLowerCase(), name: 'Guest' });
+    const joined = await guest.waitFor('room');
+    expect(joined.room.players.map((player) => player.name)).toEqual(['Host', 'Guest']);
+    const hostSeesJoin = await host.waitFor('room', (message) => message.room.players.length === 2);
+    expect(hostSeesJoin.room.players[1]?.connected).toBe(true);
+
+    host.send({ type: 'addBot' });
+    const withBot = await host.waitFor('room', (message) => message.room.players.length === 3);
+    expect(withBot.room.players[2]?.isBot).toBe(true);
+    expect(withBot.room.canStart).toBe(true);
+
+    host.send({ type: 'startGame' });
+    const playing = await host.waitFor('room', (message) => message.room.status === 'playing');
+    expect(playing.room.startedAt).toBeTruthy();
+    const hostViewMessage = await host.waitFor('view');
+    const guestViewMessage = await guest.waitFor('view');
+    expect(hostViewMessage.view.viewerId).toBe(hostWelcome.playerId);
+    expect(guestViewMessage.view.viewerId).toBe(guestWelcome.playerId);
+    expect(Object.keys(hostViewMessage.view.board.hexes)).toHaveLength(19);
+    expect(hostViewMessage.view.me).not.toBeNull();
+    expect(hostViewMessage.view.players).toHaveLength(3);
+    expect(guestViewMessage.view.me?.resources).toBeDefined();
+    expect(hostViewMessage.view.phase.kind).toBe('setup');
+
+    const serializedHostView = JSON.stringify(hostViewMessage.view);
+    expect(serializedHostView).not.toContain('"seed"');
+    expect(serializedHostView).not.toContain('"rng"');
+    expect(serializedHostView).not.toContain('"devDeck"');
+    expect(serializedHostView).not.toContain('"bank"');
+    expect(guestViewMessage.view.players.every((player) => !('resources' in player))).toBe(true);
+
+    host.send({ type: 'command', commandId: 'illegal-1', command: { type: 'rollDice' } });
+    const rejected = await host.waitFor('commandRejected');
+    expect(rejected.commandId).toBe('illegal-1');
+    expect(rejected.error.code).toBe('NOT_YOUR_TURN');
+
+    let commandCounter = 0;
+    async function playSetupTurn(client: TestClient, currentView?: GameView): Promise<void> {
+      const settlementView =
+        currentView ??
+        (
+          await client.waitFor(
+            'view',
+            (message) =>
+              message.view.phase.kind === 'setup' &&
+              message.view.phase.step === 'settlement' &&
+              message.view.legal.setup.settlements.length > 0,
+          )
+        ).view;
+      const vertexId = settlementView.legal.setup.settlements[0];
+      expect(vertexId).toBeTruthy();
+      commandCounter += 1;
+      client.send({
+        type: 'command',
+        commandId: `setup-${commandCounter}`,
+        command: { type: 'placeSetupSettlement', vertexId: vertexId as string },
+      });
+      const roadView = await client.waitFor(
+        'view',
+        (message) =>
+          message.view.phase.kind === 'setup' &&
+          message.view.phase.step === 'road' &&
+          message.view.legal.setup.roads.length > 0,
+      );
+      const edgeId = roadView.view.legal.setup.roads[0];
+      expect(edgeId).toBeTruthy();
+      commandCounter += 1;
+      client.send({
+        type: 'command',
+        commandId: `setup-${commandCounter}`,
+        command: { type: 'placeSetupRoad', edgeId: edgeId as string },
+      });
+    }
+
+    await playSetupTurn(host, hostViewMessage.view);
+    await playSetupTurn(guest);
+    await playSetupTurn(guest);
+    await playSetupTurn(host);
+
+    const turnView = await host.waitFor(
+      'view',
+      (message) => message.view.phase.kind === 'turn' && message.view.turn.playerId === hostWelcome.playerId,
+      8000,
+    );
+    expect(turnView.view.turnNumber).toBe(1);
+
+    host.send({ type: 'requestReplay' });
+    const replayError = await host.waitFor('error');
+    expect(replayError.code).toBe('GAME_IN_PROGRESS');
+
+    const lastSeq = turnView.view.seq;
+    const resourcesBeforeDisconnect = turnView.view.me?.resources;
+    const devCardsBeforeDisconnect = turnView.view.me?.devCards;
+    host.close();
+    await guest.waitFor(
+      'room',
+      (message) => message.room.players[0]?.connected === false,
+    );
+
+    const resumed = await connect();
+    resumed.send({ type: 'auth', token: hostWelcome.token });
+    const resumedWelcome = await resumed.waitFor(
+      'welcome',
+      (message) => message.playerId === hostWelcome.playerId,
+    );
+    expect(resumedWelcome.token).toBe(hostWelcome.token);
+    const resumedRoom = await resumed.waitFor(
+      'room',
+      (message) => message.room.code === code && message.room.status === 'playing',
+    );
+    expect(resumedRoom.room.players[0]?.connected).toBe(true);
+    const resumedView = await resumed.waitFor('view');
+    expect(resumedView.view.viewerId).toBe(hostWelcome.playerId);
+    expect(resumedView.view.seq).toBeGreaterThanOrEqual(lastSeq);
+    expect(resumedView.view.me?.resources).toEqual(resourcesBeforeDisconnect);
+    expect(resumedView.view.me?.devCards).toEqual(devCardsBeforeDisconnect);
+
+    resumed.send({ type: 'command', commandId: 'roll-1', command: { type: 'rollDice' } });
+    const rolled = await resumed.waitFor(
+      'view',
+      (message) => message.view.turn.hasRolled || message.view.phase.kind === 'discard',
+    );
+    expect(rolled.view.turn.playerId).toBe(hostWelcome.playerId);
+  }, 20_000);
+
+  it('rejects unknown rooms and full rooms', async () => {
+    const first = await connect();
+    await first.waitFor('welcome');
+    first.send({ type: 'joinRoom', roomCode: 'ZZZZZ', name: 'Nope' });
+    const missing = await first.waitFor('error');
+    expect(missing.code).toBe('ROOM_NOT_FOUND');
+
+    first.send({ type: 'createRoom', name: 'Host' });
+    const created = await first.waitFor('room');
+    const code = created.room.code;
+    first.send({ type: 'addBot' });
+    first.send({ type: 'addBot' });
+    first.send({ type: 'addBot' });
+    await first.waitFor('room', (message) => message.room.players.length === 4);
+
+    const extra = await connect();
+    await extra.waitFor('welcome');
+    extra.send({ type: 'joinRoom', roomCode: code, name: 'Extra' });
+    const full = await extra.waitFor('error');
+    expect(full.code).toBe('ROOM_FULL');
+  }, 10_000);
+
+  it('only lets the host start or rematch', async () => {
+    const host = await connect();
+    await host.waitFor('welcome');
+    host.send({ type: 'createRoom', name: 'Host' });
+    const created = await host.waitFor('room');
+    const code = created.room.code;
+
+    const guest = await connect();
+    await guest.waitFor('welcome');
+    guest.send({ type: 'joinRoom', roomCode: code, name: 'Guest' });
+    await guest.waitFor('room');
+    await host.waitFor('room', (message) => message.room.players.length === 2);
+
+    guest.send({ type: 'addBot' });
+    const notHost = await guest.waitFor('error');
+    expect(notHost.code).toBe('NOT_HOST');
+
+    host.send({ type: 'startGame' });
+    const invalid = await host.waitFor('error');
+    expect(invalid.code).toBe('INVALID_STATE');
+  }, 10_000);
+});

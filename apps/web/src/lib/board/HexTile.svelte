@@ -1,0 +1,39 @@
+<script lang="ts">
+  import type { Hex } from '@catan/game-engine';
+  import { terrains } from '$lib/sprites/terrain';
+  import PixelWord from '$lib/sprites/PixelWord.svelte';
+
+  let { hex, radius }: { hex: Hex; radius: number } = $props();
+  const art = $derived(terrains[hex.terrain][Math.abs(hex.q * 2 + hex.r) % 3]);
+  const pips = $derived(hex.token === null ? 0 : 6 - Math.abs(7 - hex.token));
+</script>
+
+<g class="hex-tile" transform={`translate(${hex.x * radius} ${hex.y * radius})`}>
+  <title>{hex.terrain}{hex.token !== null ? ` · ${hex.token}` : ''}</title>
+  <g clip-path="url(#terrain-cut)">
+    <svg x={-Math.sqrt(3) * radius / 2} y={-radius} width={Math.sqrt(3) * radius} height={radius * 2}
+      viewBox={`0 0 ${art.width} ${art.height}`} preserveAspectRatio="none" shape-rendering="crispEdges">
+      {#each art.paths as path (path.fill)}<path fill={path.fill} d={path.d} />{/each}
+    </svg>
+    <use href="#hex-shape" fill="none" stroke="var(--px-ivory)" stroke-width="7" opacity=".22" transform="translate(0 3)" />
+    <use href="#hex-shape" fill="none" stroke="var(--px-ink)" stroke-width="6" opacity=".25" transform="translate(0 -3)" />
+  </g>
+  <use href="#hex-shape" fill="none" stroke="var(--px-ink)" stroke-width="2" opacity=".72" />
+  {#if hex.token !== null}
+    <g class:hot={hex.token === 6 || hex.token === 8} class="number-token" transform="translate(0 3)" shape-rendering="crispEdges">
+      <path d="M-10 -17H10v4h5v6h4v16h-4v6h-5v4h-20v-4h-5v-6h-4v-16h4v-6h5Z" fill="var(--px-bark)" opacity=".54" transform="translate(0 3)" />
+      <path d="M-10 -17H10v4h5v6h4v14h-4v6h-5v4h-20v-4h-5v-6h-4v-14h4v-6h5Z" fill="var(--px-tan)" />
+      <path d="M-9 -15H9v4h5v5h3v11h-3v6h-5v4h-18v-4h-5v-6h-3v-11h3v-5h5Z" fill="var(--px-ivory)" />
+      <svg x="-13" y="-9" width="26" height="14"><PixelWord text={String(hex.token)} /></svg>
+      {#each Array(pips) as _, i (i)}
+        <rect x={i * 4 - (pips - 1) * 2 - 1} y="8" width="2" height="2" fill="currentColor" />
+      {/each}
+    </g>
+  {/if}
+</g>
+
+<style>
+  .number-token { color: var(--px-bark); }
+  .hot { color: var(--px-red); }
+  .number-token :global(.pixel-word) { width: 100%; height: 100%; }
+</style>

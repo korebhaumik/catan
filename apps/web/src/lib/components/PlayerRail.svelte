@@ -1,0 +1,63 @@
+<script lang="ts">
+  import type { GameView } from '@catan/game-engine';
+  import PixelSprite from '$lib/sprites/PixelSprite.svelte';
+  import CountDisplay from '$lib/ui/CountDisplay.svelte';
+  import PixelWord from '$lib/sprites/PixelWord.svelte';
+  import { tableAvatar, playerMarks } from '$lib/ui/presentation';
+  import { getSettings } from '$lib/ui/settings.svelte';
+
+  let { view, activeId }: { view: GameView; activeId: string } = $props();
+  const settings = getSettings();
+  const viewerSeat = $derived(view.players.find((player) => player.id === view.viewerId)?.seat);
+</script>
+
+<div class="rail">
+  <h2 class="pixel-section-title"><PixelSprite name="crown" scale={1} /><PixelWord text="SETTLERS" /><span class="sr-only">Settlers</span></h2>
+  {#each view.players as player (player.id)}
+    {@const mine = player.id === view.viewerId}
+    {@const vp = mine ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints}
+    <article class="settler" class:active={player.id === activeId} style:--px-piece={`var(--player-${player.color})`}>
+      <div class="player-main">
+        <div class="portrait"><PixelSprite name={tableAvatar(player.seat, viewerSeat, settings.portrait)} scale={2.5} /></div>
+        <div class="identity">
+          <div class="player-name"><span class="player-mark" aria-label={player.color}>{playerMarks[player.color]}</span> {player.name}</div>
+          <span class="seat-label">{mine ? 'You' : player.isBot ? 'Rival · Bot' : player.connected ? 'Rival' : 'Offline'}</span>
+        </div>
+        <div class="score" role="img" aria-label={`${vp} victory points`}>
+          <CountDisplay value={vp} pixel /><span>VP</span>
+        </div>
+      </div>
+      <div class="player-counts">
+        <span title="Resource cards" aria-label={`${player.resourceCount} resource cards`}><PixelSprite name="back" scale={1.12} />{player.resourceCount}</span>
+        <span title="Development cards" aria-label={`${player.devCardCount} development cards`}><PixelSprite name="book" scale={1.1} />{player.devCardCount}</span>
+        <span title="Knights played" aria-label={`${player.knightsPlayed} knights played`}><PixelSprite name="knight" scale={1.12} />{player.knightsPlayed}</span>
+      </div>
+      {#if view.awards.longestRoad === player.id || view.awards.largestArmy === player.id}
+        <div class="awards">
+          {#if view.awards.longestRoad === player.id}<span><PixelSprite name="longestRoad" scale={1} /> Longest Road</span>{/if}
+          {#if view.awards.largestArmy === player.id}<span><PixelSprite name="army" scale={1} /> Largest Army</span>{/if}
+        </div>
+      {/if}
+    </article>
+  {/each}
+</div>
+
+<style>
+  .rail { display: grid; gap: 8px; }
+  h2 { padding: 0 0 4px 4px; min-height: 24px; }
+  .settler { background: var(--panel); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 2px var(--px-slate), 0 3px var(--px-ink); min-width: 0; position: relative; }
+  .settler.active { box-shadow: inset 0 0 0 2px var(--px-gold), 0 3px var(--px-ink); background: var(--panel-2); }
+  .settler.active::after { content: ''; position: absolute; top: 0; right: 0; width: 7px; height: 7px; background: var(--px-ivory); animation: pixel-pulse 1s steps(2, end) infinite; }
+  .player-main { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px; }
+  .portrait { display: grid; place-items: center; height: 46px; background: var(--px-deep); border: 2px solid var(--px-ink); box-shadow: inset 0 -3px var(--px-piece); }
+  .identity { min-width: 0; }
+  .player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; line-height: 1.15; }
+  .seat-label { font: 650 10px var(--font-label); color: var(--muted); text-transform: uppercase; }
+  .score { display: grid; min-width: 28px; justify-items: center; gap: 4px; color: var(--px-gold); font: 750 9px var(--font-label); }
+  .score :global(.pixel-word) { height: 12px; animation: score-pop .24s steps(3, end); }
+  @keyframes score-pop { 50% { scale: 1.3; } }
+  .player-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 8px 8px; background: var(--px-ink); padding: 4px; }
+  .player-counts span, .awards span { display: flex; align-items: center; justify-content: center; gap: 4px; font: 650 11px var(--font-label); }
+  .awards { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; color: var(--px-gold); }
+  @media (max-width: 1040px) { .rail { grid-template-columns: repeat(2, minmax(0,1fr)); } h2 { grid-column: 1 / -1; } }
+</style>

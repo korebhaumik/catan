@@ -1,0 +1,177 @@
+<script lang="ts">
+  import { onDestroy, onMount } from 'svelte';
+  import { page } from '$app/state';
+  import { RemoteSession } from '$lib/game/remoteSession.svelte';
+  import GameTable from '$lib/components/GameTable.svelte';
+
+  import LobbyShell from '$lib/components/LobbyShell.svelte';
+  import PixelSprite from '$lib/sprites/PixelSprite.svelte';
+  import PixelButton from '$lib/ui/PixelButton.svelte';
+  import { tableAvatar, playerMarks } from '$lib/ui/presentation';
+  import { getSettings } from '$lib/ui/settings.svelte';
+
+  const settings = getSettings();
+
+  let session = $state<RemoteSession | null>(null);
+  let name = $state('Player');
+  let roomCodeInput = $state('');
+  let copied = $state(false);
+  let copyError = $state<string | null>(null);
+
+  const room = $derived(session?.room ?? null);
+  const connectionLabel = $derived(
+    session?.connection === 'online'
+      ? null
+      : session?.connection === 'connecting'
+        ? 'Connecting…'
+        : 'Reconnecting…',
+  );
+  const viewerSeat = $derived(room?.players.findIndex((player) => player.id === session?.humanId));
+  const isHost = $derived(Boolean(room && session?.humanId === room.hostId));
+
+  onMount(() => {
+    const queryName = page.url.searchParams.get('name')?.trim();
+    const storedName = (() => {
+      try {
+        return localStorage.getItem('catan.playerName');
+      } catch {
+        return null;
+      }
+    })();
+    name = queryName || storedName || 'Player';
+    session = new RemoteSession({
+      name,
+      roomCode: page.url.searchParams.get('room'),
+    });
+    session.connect();
+  });
+
+  onDestroy(() => {
+    session?.disconnect();
+  });
+
+  function createRoom() {
+    session?.createRoom(name);
+  }
+
+  function joinRoom() {
+    session?.joinRoom(roomCodeInput, name);
+  }
+
+  async function copyInvite() {
+    if (!room) return;
+    const url = `${window.location.origin}/online?room=${room.code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+      copyError = null;
+      setTimeout(() => {
+        copied = false;
+      }, 1600);
+    } catch {
+      copyError = 'Could not copy the invite link. Copy the room code instead.';
+    }
+  }
+
+  function leaveRoom() {
+    session?.leaveRoom();
+  }
+</script>
+
+<svelte:head><title>Catan · Online harbor</title></svelte:head>
+
+{#if session && room && (room.status === 'playing' || room.status === 'finished') && session.view}
+  <GameTable {session} roomCode={room.code} {connectionLabel}
+    onLeave={room.status === 'finished' ? leaveRoom : null}
+    onDownloadReplay={() => session?.downloadReplay()} />
+{:else}
+  <LobbyShell online>
+    <div class="pixel-label harbor-label"><PixelSprite name="ship" scale={1.3} /> Online harbor</div>
+    <h2>{room ? 'Assemble your crew' : 'Meet at the harbor'}</h2>
+
+    {#if !session || connectionLabel}<p class="connection" role="status">{session ? connectionLabel : 'Connecting…'}</p>{/if}
+    {#if session?.error}<p class="error" role="alert">{session.error}</p>{/if}
+
+    {#if room}
+      <div class="invite">
+        <div><span class="pixel-label">Room code</span><div class="text-4xl room-code">{room.code}</div></div>
+        <PixelButton icon="book" onclick={copyInvite}>{copied ? 'Copied!' : 'Copy invite link'}</PixelButton>
+      </div>
+      {#if copyError}<p class="error" role="alert">{copyError}</p>{/if}
+
+      <div class="room-heading"><h3 class="pixel-label">Players · {room.players.length}/4</h3><span>{isHost ? 'You are the host' : 'Waiting for the host'}</span></div>
+      <ul class="seats">
+        {#each room.players as player, index (player.id)}
+          <li style:--seat-color={`var(--player-${player.color})`}>
+            <PixelSprite name={tableAvatar(index, viewerSeat === -1 ? undefined : viewerSeat, settings.portrait)} scale={1.9} />
+            <span class="identity">
+              <strong><span class="marker" aria-label={player.color}>{playerMarks[player.color]}</span> {player.name}</strong>
+              <small>{player.id === session?.humanId ? 'You · ' : ''}{player.isHost ? 'Host' : player.isBot ? 'Bot' : player.connected ? 'Settler' : 'Offline'}</small>
+            </span>
+            {#if isHost && player.isBot}
+              <PixelButton aria-label={`Remove ${player.name}`} onclick={() => session?.removeBot(player.id)}>Remove</PixelButton>
+            {/if}
+          </li>
+        {/each}
+        {#if room.players.length < 4}<li class="open-seat">Open seat · Invite a settler or add a bot</li>{/if}
+      </ul>
+
+      <p class="hint">{isHost && room.canStart ? 'Your crew is ready to sail.'
+        : isHost && room.players.length >= 3 ? 'Waiting for every settler to reconnect.'
+        : 'A voyage needs at least three settlers.'}</p>
+      <div class="room-actions">
+        {#if isHost && room.players.length < 4}
+          <PixelButton icon="settlement" onclick={() => session?.addBot()}>Add bot</PixelButton>
+        {/if}
+        {#if isHost}
+          <PixelButton primary icon="ship" disabled={!room.canStart} onclick={() => session?.startGame()}>Start game</PixelButton>
+        {/if}
+        <PixelButton onclick={leaveRoom}>Leave room</PixelButton>
+      </div>
+    {:else}
+      <p class="hint">Host a new voyage or enter a friend’s room code. Your seat stays reserved if you reconnect.</p>
+      <label class="field">
+        <span class="pixel-label">Your name</span>
+        <input bind:value={name} maxlength="24" placeholder="Player" />
+      </label>
+      <PixelButton primary class="create" icon="ship" disabled={session?.connection !== 'online'} onclick={createRoom}>Create room</PixelButton>
+
+      <form class="join" onsubmit={(event) => { event.preventDefault(); joinRoom(); }}>
+        <label class="field">
+          <span class="pixel-label">Room code</span>
+          <input class="code-input" bind:value={roomCodeInput} maxlength="5" placeholder="ABCDE" autocapitalize="characters" />
+        </label>
+        <PixelButton type="submit" disabled={session?.connection !== 'online' || roomCodeInput.trim().length < 5}>Join</PixelButton>
+      </form>
+      <a class="btn local" href={`/play?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play locally</a>
+    {/if}
+  </LobbyShell>
+{/if}
+
+<style>
+  .harbor-label { display: flex; align-items: center; gap: 8px; }
+  h2 { font-weight: 900; font-size: clamp(24px, 2.5vw, 35px); letter-spacing: -.045em; line-height: 1.1; margin: 8px 0 12px; }
+  .connection, .error { padding: 6px 8px; background: var(--px-ink); margin-bottom: 8px; }
+  .connection { color: var(--px-gold); }
+  .error { color: var(--danger); }
+  .invite, .room-heading, .room-actions, .seats li, .join { display: flex; align-items: center; gap: 8px; }
+  .invite { padding: 8px 10px; background: var(--px-deep); border: 2px solid var(--px-ink); justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .room-code { color: var(--px-gold); font: 900 clamp(1.55rem, 2.5vw, 2.2rem)/1.2 var(--font-label); letter-spacing: .1em; }
+  .room-heading { justify-content: space-between; margin-top: 14px; flex-wrap: wrap; }
+  .room-heading span, .hint { color: var(--muted); font-size: var(--small); }
+  .hint { margin: 8px 0 12px; }
+  .room-actions { flex-wrap: wrap; }
+  .seats { display: grid; gap: 4px; margin-top: 6px; }
+  .seats li { min-height: 42px; background: var(--panel-2); padding: 5px 8px; border-left: 3px solid var(--seat-color, var(--line)); }
+  .identity { display: grid; flex: 1; min-width: 0; }
+  .identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .identity small, .open-seat { color: var(--muted); }
+  .marker { color: var(--seat-color); }
+  .field { display: grid; gap: 6px; flex: 1; min-width: 0; }
+  .field input { width: 100%; }
+  .join { align-items: end; margin: 15px 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .join :global(.btn) { min-height: 38px; }
+  .code-input { text-transform: uppercase; font-family: var(--font-label); letter-spacing: .13em; }
+  :global(.btn.create) { margin-top: 10px; width: 100%; }
+  .local { width: 100%; }
+</style>

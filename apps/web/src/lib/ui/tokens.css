@@ -1,0 +1,61 @@
+:root {
+  /* Shared ink, paper, timber, landscape, and maritime swatches. */
+  --px-ink: #17232a;
+  --px-shadow: #34313b;
+  --px-bark: #513427;
+  --px-wood: #946039;
+  --px-tan: #c99961;
+  --px-paper: #e8c893;
+  --px-ivory: #fff0cc;
+  --px-gold: #f5ce70;
+  --px-amber: #bd843c;
+  --px-red: #a44338;
+  --px-clay: #cc6b43;
+  --px-coral: #e89362;
+  --px-pine: #173d37;
+  --px-forest: #2e6545;
+  --px-leaf: #478752;
+  --px-grass: #75a45a;
+  --px-lime: #adc36e;
+  --px-slate: #4d6570;
+  --px-stone: #82959b;
+  --px-snow: #d8e4d9;
+  --px-deep: #14383f;
+  --px-ocean: #20565a;
+  --px-surf: #367b78;
+  --px-foam: #77aba0;
+  --px-violet: #665572;
+  --px-skin: #e4ad7f;
+  --px-piece: var(--px-red);
+  --px-piece-light: var(--px-coral);
+
+  --player-red: #dc735e;
+  --player-blue: #61b6d4;
+  --player-white: var(--px-snow);
+  --player-orange: #ebaa56;
+  --player-green: var(--px-lime);
+  --player-brown: var(--px-tan);
+
+  --bg: var(--px-ink);
+  --panel: #23343a;
+  --panel-2: #2a4044;
+  --line: var(--px-slate);
+  --text: var(--px-ivory);
+  --muted: #b9c5ba;
+  --accent: var(--px-gold);
+  --accent-2: var(--px-foam);
+  --danger: #ffab99;
+  --pixel: 4px;
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-6: 24px;
+  --gap-8: 32px;
+  --small: .75rem;
+  --body: .875rem;
+  --font-body: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --font-label: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --z-overlay: 40;
+  --z-controls: 5;
+}

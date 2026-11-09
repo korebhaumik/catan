@@ -1,0 +1,701 @@
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { WebSocket } from 'ws';
+import {
+  applyCommand,
+  chooseBotCommand,
+  createGame,
+  toView,
+  type CommandEnvelope,
+  type GameCommand,
+  type GameConfig,
+  type GameState,
+  type PlayerColor,
+  type PlayerId,
+  type PlayerInput,
+} from '@catan/game-engine';
+import {
+  PROTOCOL_VERSION,
+  ROOM_CODE_LENGTH,
+  parseClientMessage,
+  serializeMessage,
+  type ClientMessage,
+  type GameConfigPatch,
+  type ReplayData,
+  type RoomPlayerView,
+  type RoomStatus,
+  type RoomView,
+  type ServerErrorCode,
+  type ServerMessage,
+} from '@catan/protocol';
+
+const SEAT_COLORS: PlayerColor[] = ['red', 'blue', 'white', 'orange'];
+const BOT_NAMES = ['Ada', 'Boris', 'Cleo', 'Dara'];
+const MAX_PLAYERS = 4;
+const MIN_PLAYERS = 3;
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export interface Session {
+  playerId: PlayerId;
+  token: string;
+  name: string | null;
+  socket: WebSocket;
+  roomCode: string | null;
+}
+
+interface RoomPlayer {
+  id: PlayerId;
+  name: string;
+  isBot: boolean;
+  isHost: boolean;
+  connected: boolean;
+}
+
+interface Room {
+  code: string;
+  hostId: PlayerId;
+  players: RoomPlayer[];
+  status: RoomStatus;
+  createdAt: number;
+  startedAt: number | null;
+  config: Partial<GameConfig>;
+  game: GameState | null;
+  gamePlayers: PlayerInput[];
+  commands: CommandEnvelope[];
+  seenCommandIds: Set<string>;
+  botTimer: ReturnType<typeof setTimeout> | null;
+}
+
+export interface RoomManagerOptions {
+  botDelayMs?: number;
+  onLog?: (message: string) => void;
+}
+
+export class RoomManager {
+  private readonly rooms = new Map<string, Room>();
+  private readonly sessionsByToken = new Map<string, Session>();
+  private readonly sessionsByPlayer = new Map<PlayerId, Session>();
+  private readonly botDelayMs: number;
+  private readonly onLog: (message: string) => void;
+
+  constructor(options: RoomManagerOptions = {}) {
+    this.botDelayMs = options.botDelayMs ?? 450;
+    this.onLog = options.onLog ?? (() => {});
+  }
+
+  get roomCount(): number {
+    return this.rooms.size;
+  }
+
+  get sessionCount(): number {
+    return this.sessionsByPlayer.size;
+  }
+
+  connect(socket: WebSocket): Session {
+    const token = randomBytes(24).toString('base64url');
+    const session: Session = {
+      playerId: `p_${randomUUID()}`,
+      token,
+      name: null,
+      socket,
+      roomCode: null,
+    };
+    this.sessionsByToken.set(token, session);
+    this.sessionsByPlayer.set(session.playerId, session);
+    this.send(session, this.welcomeMessage(session));
+    return session;
+  }
+
+  disconnect(session: Session): void {
+    if (this.sessionsByPlayer.get(session.playerId) !== session) return;
+    // Keep the token -> session tombstone so a reconnect can restore this identity.
+    this.sessionsByPlayer.delete(session.playerId);
+    const room = session.roomCode ? this.rooms.get(session.roomCode) : null;
+    if (!room) {
+      session.roomCode = null;
+      return;
+    }
+    const player = room.players.find((candidate) => candidate.id === session.playerId);
+    if (!player) {
+      session.roomCode = null;
+      return;
+    }
+    player.connected = false;
+    this.broadcastRoom(room);
+    this.broadcastView(room);
+  }
+
+  handleRaw(session: Session, raw: string): void {
+    const message = parseClientMessage(raw);
+    if (!message) {
+      this.fail(session, 'BAD_MESSAGE', 'The message could not be parsed.');
+      return;
+    }
+    this.handleMessage(session, message);
+  }
+
+  dispose(): void {
+    for (const room of this.rooms.values()) {
+      if (room.botTimer) clearTimeout(room.botTimer);
+    }
+    this.rooms.clear();
+    this.sessionsByToken.clear();
+    this.sessionsByPlayer.clear();
+  }
+
+  private handleMessage(session: Session, message: ClientMessage): void {
+    switch (message.type) {
+      case 'auth':
+        this.handleAuth(session, message.token, message.name);
+        return;
+      case 'createRoom':
+        this.handleCreateRoom(session, message.name, message.config);
+        return;
+      case 'joinRoom':
+        this.handleJoinRoom(session, message.roomCode, message.name);
+        return;
+      case 'leaveRoom':
+        this.handleLeaveRoom(session);
+        return;
+      case 'addBot':
+        this.handleAddBot(session);
+        return;
+      case 'removeBot':
+        this.handleRemoveBot(session, message.playerId);
+        return;
+      case 'startGame':
+        this.handleStartGame(session);
+        return;
+      case 'rematch':
+        this.handleRematch(session);
+        return;
+      case 'command':
+        this.handleCommand(session, message.commandId, message.command);
+        return;
+      case 'requestReplay':
+        this.handleReplayRequest(session);
+        return;
+      case 'ping':
+        this.send(session, { type: 'pong', at: message.at });
+        return;
+      default: {
+        const exhaustive: never = message;
+        this.onLog(`Unhandled message ${String(exhaustive)}`);
+      }
+    }
+  }
+
+  private handleAuth(session: Session, token: string | undefined, name: string | undefined): void {
+    if (token) {
+      const existing = this.sessionsByToken.get(token);
+      if (existing && existing !== session) {
+        this.transferIdentity(session, existing);
+      }
+    }
+    if (name) session.name = name;
+    if (session.roomCode && !this.rooms.has(session.roomCode)) {
+      session.roomCode = null;
+    }
+    this.send(session, this.welcomeMessage(session));
+    if (session.roomCode) {
+      const room = this.rooms.get(session.roomCode);
+      if (room) {
+        const player = room.players.find((candidate) => candidate.id === session.playerId);
+        if (player) player.connected = true;
+        this.broadcastRoom(room);
+        this.sendViewTo(session, room);
+      }
+    }
+  }
+
+  private transferIdentity(session: Session, existing: Session): void {
+    this.sessionsByToken.delete(session.token);
+    this.sessionsByPlayer.delete(session.playerId);
+    this.sessionsByToken.delete(existing.token);
+    this.sessionsByPlayer.delete(existing.playerId);
+    session.playerId = existing.playerId;
+    session.token = existing.token;
+    session.name = existing.name;
+    session.roomCode = existing.roomCode;
+    this.sessionsByToken.set(session.token, session);
+    this.sessionsByPlayer.set(session.playerId, session);
+    try {
+      existing.socket.close(4001, 'Replaced by a new connection');
+    } catch {
+      existing.socket.terminate();
+    }
+    this.onLog(`Session ${session.playerId} reconnected`);
+  }
+
+  private handleCreateRoom(
+    session: Session,
+    name: string,
+    config: GameConfigPatch | undefined,
+  ): void {
+    if (session.roomCode) {
+      this.fail(session, 'INVALID_STATE', 'You are already in a room.');
+      return;
+    }
+    const code = this.allocateRoomCode();
+    const room: Room = {
+      code,
+      hostId: session.playerId,
+      players: [
+        {
+          id: session.playerId,
+          name,
+          isBot: false,
+          isHost: true,
+          connected: true,
+        },
+      ],
+      status: 'lobby',
+      createdAt: Date.now(),
+      startedAt: null,
+      config: this.normalizeConfig(config),
+      game: null,
+      gamePlayers: [],
+      commands: [],
+      seenCommandIds: new Set(),
+      botTimer: null,
+    };
+    this.rooms.set(code, room);
+    session.name = name;
+    session.roomCode = code;
+    this.onLog(`Room ${code} created by ${name}`);
+    this.broadcastRoom(room);
+  }
+
+  private handleJoinRoom(session: Session, roomCode: string, name: string): void {
+    const room = this.rooms.get(roomCode);
+    if (!room) {
+      this.fail(session, 'ROOM_NOT_FOUND', `Room ${roomCode} does not exist.`);
+      return;
+    }
+    if (session.roomCode === room.code) {
+      session.name = name;
+      const player = room.players.find((candidate) => candidate.id === session.playerId);
+      if (player) player.name = name;
+      this.broadcastRoom(room);
+      this.sendViewTo(session, room);
+      return;
+    }
+    if (session.roomCode) {
+      this.fail(session, 'INVALID_STATE', 'You are already in a room.');
+      return;
+    }
+    if (room.status !== 'lobby') {
+      this.fail(session, 'GAME_IN_PROGRESS', 'That game has already started.');
+      return;
+    }
+    if (room.players.length >= MAX_PLAYERS) {
+      this.fail(session, 'ROOM_FULL', 'That room is full.');
+      return;
+    }
+    room.players.push({
+      id: session.playerId,
+      name,
+      isBot: false,
+      isHost: false,
+      connected: true,
+    });
+    session.name = name;
+    session.roomCode = room.code;
+    this.onLog(`${name} joined room ${room.code}`);
+    this.broadcastRoom(room);
+  }
+
+  private handleLeaveRoom(session: Session): void {
+    const room = session.roomCode ? this.rooms.get(session.roomCode) : null;
+    if (!room) {
+      session.roomCode = null;
+      this.send(session, { type: 'leftRoom' });
+      return;
+    }
+    if (room.status === 'playing') {
+      this.fail(session, 'INVALID_STATE', 'You cannot leave a game in progress. Close the tab to disconnect.');
+      return;
+    }
+    session.roomCode = null;
+    this.removePlayerFromRoom(room, session.playerId);
+    this.send(session, { type: 'leftRoom' });
+    this.broadcastRoom(room);
+  }
+
+  private removePlayerFromRoom(room: Room, playerId: PlayerId): void {
+    room.players = room.players.filter((player) => player.id !== playerId);
+    const humans = room.players.filter((player) => !player.isBot);
+    if (humans.length === 0) {
+      this.destroyRoom(room);
+      return;
+    }
+    if (room.hostId === playerId) {
+      const nextHost = humans[0];
+      if (nextHost) {
+        room.hostId = nextHost.id;
+        room.players = room.players.map((player) => ({
+          ...player,
+          isHost: player.id === nextHost.id,
+        }));
+      }
+    }
+  }
+
+  private handleAddBot(session: Session): void {
+    const room = this.requireHostedLobby(session);
+    if (!room) return;
+    if (room.players.length >= MAX_PLAYERS) {
+      this.fail(session, 'INVALID_STATE', 'The room is already full.');
+      return;
+    }
+    const name =
+      BOT_NAMES.find((candidate) => !room.players.some((player) => player.name === candidate)) ??
+      `Bot ${room.players.length + 1}`;
+    room.players.push({
+      id: `bot_${randomUUID()}`,
+      name,
+      isBot: true,
+      isHost: false,
+      connected: true,
+    });
+    this.broadcastRoom(room);
+  }
+
+  private handleRemoveBot(session: Session, playerId: PlayerId): void {
+    const room = this.requireHostedLobby(session);
+    if (!room) return;
+    const player = room.players.find((candidate) => candidate.id === playerId);
+    if (!player || !player.isBot) {
+      this.fail(session, 'INVALID_STATE', 'That player is not a bot in this room.');
+      return;
+    }
+    room.players = room.players.filter((candidate) => candidate.id !== playerId);
+    this.broadcastRoom(room);
+  }
+
+  private handleStartGame(session: Session): void {
+    const room = this.requireHostedLobby(session);
+    if (!room) return;
+    if (room.players.length < MIN_PLAYERS || room.players.length > MAX_PLAYERS) {
+      this.fail(
+        session,
+        'INVALID_STATE',
+        `A game needs ${MIN_PLAYERS} to ${MAX_PLAYERS} players. Add bots to fill empty seats.`,
+      );
+      return;
+    }
+    if (room.players.some((player) => !player.isBot && !player.connected)) {
+      this.fail(session, 'INVALID_STATE', 'Every human player must be connected before the game starts.');
+      return;
+    }
+    const gamePlayers: PlayerInput[] = room.players.map((player, seat) => ({
+      id: player.id,
+      name: player.name,
+      color: SEAT_COLORS[seat] ?? 'green',
+      isBot: player.isBot,
+    }));
+    room.gamePlayers = gamePlayers;
+    room.game = createGame({
+      seed: `${Date.now()}-${randomUUID()}`,
+      config: room.config,
+      players: gamePlayers,
+    });
+    room.status = 'playing';
+    room.startedAt = Date.now();
+    room.commands = [];
+    room.seenCommandIds.clear();
+    this.onLog(`Room ${room.code} started with ${gamePlayers.length} players`);
+    this.afterGameChange(room);
+  }
+
+  private handleRematch(session: Session): void {
+    const room = session.roomCode ? this.rooms.get(session.roomCode) : null;
+    if (!room) {
+      this.fail(session, 'NOT_IN_ROOM', 'You are not in a room.');
+      return;
+    }
+    if (room.hostId !== session.playerId) {
+      this.fail(session, 'NOT_HOST', 'Only the host can start a rematch.');
+      return;
+    }
+    if (room.status !== 'finished') {
+      this.fail(session, 'INVALID_STATE', 'The game is not finished yet.');
+      return;
+    }
+    if (room.botTimer) clearTimeout(room.botTimer);
+    room.botTimer = null;
+    room.game = null;
+    room.gamePlayers = [];
+    room.commands = [];
+    room.seenCommandIds.clear();
+    room.status = 'lobby';
+    room.startedAt = null;
+    this.broadcastRoom(room);
+  }
+
+  private handleCommand(session: Session, commandId: string, command: GameCommand): void {
+    const room = session.roomCode ? this.rooms.get(session.roomCode) : null;
+    if (!room) {
+      this.fail(session, 'NOT_IN_ROOM', 'You are not in a room.');
+      return;
+    }
+    if (room.status !== 'playing' || !room.game) {
+      this.fail(session, 'GAME_NOT_STARTED', 'The game has not started.');
+      return;
+    }
+    const player = room.players.find(
+      (candidate) => candidate.id === session.playerId && !candidate.isBot,
+    );
+    if (!player) {
+      this.fail(session, 'INVALID_STATE', 'You are not a player in this game.');
+      return;
+    }
+    if (room.seenCommandIds.has(commandId)) {
+      this.sendViewTo(session, room);
+      return;
+    }
+    const result = applyCommand(room.game, session.playerId, command);
+    if (!result.ok) {
+      this.send(session, {
+        type: 'commandRejected',
+        commandId,
+        error: result.error,
+      });
+      return;
+    }
+    room.seenCommandIds.add(commandId);
+    room.commands.push({ commandId, playerId: session.playerId, command });
+    room.game = result.state;
+    this.afterGameChange(room);
+  }
+
+  private handleReplayRequest(session: Session): void {
+    const room = session.roomCode ? this.rooms.get(session.roomCode) : null;
+    if (!room || !room.game) {
+      this.fail(session, 'GAME_NOT_STARTED', 'There is no game to replay.');
+      return;
+    }
+    if (room.status !== 'finished') {
+      this.fail(session, 'GAME_IN_PROGRESS', 'Replays are available after the game ends.');
+      return;
+    }
+    const replay: ReplayData = {
+      gameId: room.game.gameId,
+      seed: room.game.seed,
+      config: room.game.config,
+      players: room.gamePlayers,
+      commands: room.commands,
+    };
+    this.send(session, { type: 'replay', replay });
+  }
+
+  private afterGameChange(room: Room): void {
+    if (room.game?.phase.kind === 'gameOver' && room.status !== 'finished') {
+      room.status = 'finished';
+      if (room.botTimer) clearTimeout(room.botTimer);
+      room.botTimer = null;
+      this.onLog(`Room ${room.code} finished. Winner: ${room.game.winnerId}`);
+    }
+    this.broadcastRoom(room);
+    this.broadcastView(room);
+    if (room.status === 'playing') this.scheduleBots(room);
+  }
+
+  private scheduleBots(room: Room): void {
+    if (room.botTimer) {
+      clearTimeout(room.botTimer);
+      room.botTimer = null;
+    }
+    if (room.status !== 'playing' || !room.game) return;
+    const actorId = this.nextBotActor(room);
+    if (!actorId) return;
+    room.botTimer = setTimeout(() => {
+      room.botTimer = null;
+      if (room.status !== 'playing' || !room.game) return;
+      const command = chooseBotCommand(room.game, actorId);
+      if (!command) {
+        this.onLog(`Bot ${actorId} found no legal command`);
+        return;
+      }
+      const result = applyCommand(room.game, actorId, command);
+      if (!result.ok) {
+        this.onLog(
+          `Bot ${actorId} produced an illegal command ${command.type}: ${result.error.code} ${result.error.message}`,
+        );
+        return;
+      }
+      room.commands.push({
+        commandId: `bot-${room.commands.length + 1}`,
+        playerId: actorId,
+        command,
+      });
+      room.game = result.state;
+      this.afterGameChange(room);
+    }, this.botDelayMs);
+  }
+
+  private nextBotActor(room: Room): PlayerId | null {
+    const game = room.game;
+    if (!game) return null;
+    const phase = game.phase;
+    if (phase.kind === 'gameOver') return null;
+    if (phase.kind === 'setup') {
+      const player = room.players[phase.seatIndex];
+      return player?.isBot ? player.id : null;
+    }
+    if (phase.kind === 'discard') {
+      const pending = phase.pending;
+      const player = room.players.find(
+        (candidate) => candidate.isBot && pending[candidate.id] !== undefined,
+      );
+      return player?.id ?? null;
+    }
+    if (phase.kind === 'robber' || phase.kind === 'steal') {
+      const player = room.players.find((candidate) => candidate.id === phase.playerId);
+      return player?.isBot ? player.id : null;
+    }
+    if (phase.kind === 'turn') {
+      if (game.trade) {
+        const responder = room.players.find(
+          (candidate) =>
+            candidate.isBot &&
+            candidate.id !== game.trade?.proposer &&
+            game.trade?.responses[candidate.id] === undefined,
+        );
+        if (responder) return responder.id;
+      }
+      const player = room.players.find((candidate) => candidate.id === phase.playerId);
+      return player?.isBot ? player.id : null;
+    }
+    return null;
+  }
+
+  private requireHostedLobby(session: Session): Room | null {
+    const room = session.roomCode ? this.rooms.get(session.roomCode) : null;
+    if (!room) {
+      this.fail(session, 'NOT_IN_ROOM', 'You are not in a room.');
+      return null;
+    }
+    if (room.hostId !== session.playerId) {
+      this.fail(session, 'NOT_HOST', 'Only the host can do that.');
+      return null;
+    }
+    if (room.status !== 'lobby') {
+      this.fail(session, 'INVALID_STATE', 'That action is only available in the lobby.');
+      return null;
+    }
+    return room;
+  }
+
+  private toRoomView(room: Room): RoomView {
+    const players: RoomPlayerView[] = room.players.map((player, seat) => ({
+      id: player.id,
+      name: player.name,
+      seat,
+      color: SEAT_COLORS[seat] ?? 'green',
+      isBot: player.isBot,
+      isHost: player.isHost,
+      connected: player.connected,
+    }));
+    return {
+      code: room.code,
+      status: room.status,
+      hostId: room.hostId,
+      players,
+      canStart:
+        room.status === 'lobby' &&
+        room.players.length >= MIN_PLAYERS &&
+        room.players.length <= MAX_PLAYERS &&
+        room.players.every((player) => player.isBot || player.connected),
+      createdAt: room.createdAt,
+      startedAt: room.startedAt,
+    };
+  }
+
+  private welcomeMessage(session: Session): ServerMessage {
+    return {
+      type: 'welcome',
+      protocolVersion: PROTOCOL_VERSION,
+      token: session.token,
+      playerId: session.playerId,
+      name: session.name,
+      roomCode: session.roomCode,
+    };
+  }
+
+  private broadcastRoom(room: Room): void {
+    if (!this.rooms.has(room.code)) return;
+    const message: ServerMessage = { type: 'room', room: this.toRoomView(room) };
+    for (const player of room.players) {
+      if (player.isBot) continue;
+      this.sendToPlayer(player.id, message);
+    }
+  }
+
+  private broadcastView(room: Room): void {
+    if (!room.game) return;
+    for (const player of room.players) {
+      if (player.isBot) continue;
+      const session = this.sessionsByPlayer.get(player.id);
+      if (session) this.sendViewTo(session, room);
+    }
+  }
+
+  private sendViewTo(session: Session, room: Room): void {
+    if (!room.game) return;
+    const view = toView(room.game, session.playerId);
+    view.players = view.players.map((player) => {
+      const roomPlayer = room.players.find((candidate) => candidate.id === player.id);
+      return { ...player, connected: roomPlayer?.connected ?? player.connected };
+    });
+    this.send(session, { type: 'view', view });
+  }
+
+  private sendToPlayer(playerId: PlayerId, message: ServerMessage): void {
+    const session = this.sessionsByPlayer.get(playerId);
+    if (session) this.send(session, message);
+  }
+
+  private send(session: Session, message: ServerMessage): void {
+    if (session.socket.readyState !== WebSocket.OPEN) return;
+    session.socket.send(serializeMessage(message));
+  }
+
+  private fail(session: Session, code: ServerErrorCode, message: string): void {
+    this.send(session, { type: 'error', code, message });
+  }
+
+  private normalizeConfig(patch: GameConfigPatch | undefined): Partial<GameConfig> {
+    if (!patch) return {};
+    const config: Partial<GameConfig> = {};
+    if (patch.victoryPoints !== undefined) config.victoryPoints = patch.victoryPoints;
+    if (patch.bankScarcity !== undefined) config.bankScarcity = patch.bankScarcity;
+    if (patch.friendlyRobber !== undefined) config.friendlyRobber = patch.friendlyRobber;
+    if (patch.hiddenVictoryPoints !== undefined) {
+      config.hiddenVictoryPoints = patch.hiddenVictoryPoints;
+    }
+    if (patch.allowDomesticTrade !== undefined) config.allowDomesticTrade = patch.allowDomesticTrade;
+    if (patch.allowTradeBeforeRoll !== undefined) {
+      config.allowTradeBeforeRoll = patch.allowTradeBeforeRoll;
+    }
+    if (patch.discardLimit !== undefined) config.discardLimit = patch.discardLimit;
+    return config;
+  }
+
+  private allocateRoomCode(): string {
+    for (let attempt = 0; attempt < 1000; attempt += 1) {
+      let code = '';
+      for (let index = 0; index < ROOM_CODE_LENGTH; index += 1) {
+        code += ROOM_CODE_ALPHABET[randomInt(ROOM_CODE_ALPHABET.length)];
+      }
+      if (!this.rooms.has(code)) return code;
+    }
+    throw new Error('Could not allocate a room code');
+  }
+
+  private destroyRoom(room: Room): void {
+    if (room.botTimer) clearTimeout(room.botTimer);
+    room.botTimer = null;
+    this.rooms.delete(room.code);
+    this.onLog(`Room ${room.code} closed`);
+  }
+}

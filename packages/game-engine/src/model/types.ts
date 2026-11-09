@@ -1,0 +1,351 @@
+export const RESOURCES = ['wood', 'brick', 'sheep', 'wheat', 'ore'] as const;
+
+export type Resource = (typeof RESOURCES)[number];
+export type ResourceMap = Record<Resource, number>;
+
+export type Terrain =
+  | 'forest'
+  | 'hill'
+  | 'pasture'
+  | 'field'
+  | 'mountain'
+  | 'desert';
+
+export type DevCardType =
+  | 'knight'
+  | 'victoryPoint'
+  | 'roadBuilding'
+  | 'yearOfPlenty'
+  | 'monopoly';
+
+export type PlayerColor = 'red' | 'blue' | 'white' | 'orange' | 'green' | 'brown';
+
+export type PlayerId = string;
+export type HexId = string;
+export type VertexId = string;
+export type EdgeId = string;
+export type PortId = string;
+
+export interface Hex {
+  id: HexId;
+  q: number;
+  r: number;
+  x: number;
+  y: number;
+  terrain: Terrain;
+  token: number | null;
+}
+
+export interface Vertex {
+  id: VertexId;
+  x: number;
+  y: number;
+  hexes: HexId[];
+  edges: EdgeId[];
+}
+
+export interface Edge {
+  id: EdgeId;
+  v1: VertexId;
+  v2: VertexId;
+  hexes: HexId[];
+}
+
+export interface Port {
+  id: PortId;
+  edgeId: EdgeId;
+  vertices: [VertexId, VertexId];
+  ratio: 2 | 3;
+  resource?: Resource;
+  x: number;
+  y: number;
+}
+
+export interface Building {
+  playerId: PlayerId;
+  kind: 'settlement' | 'city';
+}
+
+export interface BoardState {
+  hexes: Record<HexId, Hex>;
+  vertices: Record<VertexId, Vertex>;
+  edges: Record<EdgeId, Edge>;
+  ports: Record<PortId, Port>;
+  buildings: Record<VertexId, Building>;
+  roads: Record<EdgeId, PlayerId>;
+  robberHex: HexId;
+}
+
+export interface GameConfig {
+  playerCount: number;
+  victoryPoints: number;
+  bankScarcity: boolean;
+  friendlyRobber: boolean;
+  hiddenVictoryPoints: boolean;
+  allowDomesticTrade: boolean;
+  allowOffersToActiveBot?: boolean;
+  allowTradeBeforeRoll: boolean;
+  discardLimit: number;
+}
+
+export interface PlayerInput {
+  id: PlayerId;
+  name: string;
+  color: PlayerColor;
+  isBot?: boolean;
+}
+
+export interface DevCardInstance {
+  id: string;
+  type: DevCardType;
+  boughtOnTurn: number;
+}
+
+export interface PlayerState {
+  id: PlayerId;
+  seat: number;
+  name: string;
+  color: PlayerColor;
+  isBot: boolean;
+  resources: ResourceMap;
+  devCards: DevCardInstance[];
+  knightsPlayed: number;
+  connected: boolean;
+}
+
+export interface TurnState {
+  playerId: PlayerId;
+  hasRolled: boolean;
+  devCardPlayed: boolean;
+  freeRoads: number;
+}
+
+export type SetupStep = 'settlement' | 'road';
+
+export type Phase =
+  | {
+      kind: 'setup';
+      round: 1 | 2;
+      seatIndex: number;
+      step: SetupStep;
+      lastSettlement: VertexId | null;
+    }
+  | {
+      kind: 'turn';
+      playerId: PlayerId;
+      hasRolled: boolean;
+      devCardPlayed: boolean;
+      freeRoads: number;
+    }
+  | {
+      kind: 'discard';
+      pending: Record<PlayerId, number>;
+    }
+  | {
+      kind: 'robber';
+      playerId: PlayerId;
+      reason: 'seven' | 'knight';
+    }
+  | {
+      kind: 'steal';
+      playerId: PlayerId;
+      hexId: HexId;
+      candidates: PlayerId[];
+      reason: 'seven' | 'knight';
+    }
+  | {
+      kind: 'gameOver';
+      winnerId: PlayerId;
+    };
+
+export interface TradeOffer {
+  id: string;
+  proposer: PlayerId;
+  offer: ResourceMap;
+  request: ResourceMap;
+  responses: Record<PlayerId, 'accepted' | 'declined'>;
+}
+
+export interface Awards {
+  longestRoad: PlayerId | null;
+  largestArmy: PlayerId | null;
+}
+
+export interface RngState {
+  value: number;
+}
+
+export interface GameState {
+  schemaVersion: 1;
+  gameId: string;
+  config: GameConfig;
+  seed: string;
+  rng: RngState;
+  board: BoardState;
+  players: PlayerState[];
+  bank: ResourceMap;
+  devDeck: DevCardType[];
+  devCardCounter: number;
+  turnNumber: number;
+  turn: TurnState;
+  phase: Phase;
+  trade: TradeOffer | null;
+  awards: Awards;
+  winnerId: PlayerId | null;
+  lastDice: [number, number] | null;
+  seq: number;
+  log: GameEvent[];
+}
+
+export type GameEventType =
+  | 'gameCreated'
+  | 'setupSettlementPlaced'
+  | 'setupRoadPlaced'
+  | 'turnStarted'
+  | 'diceRolled'
+  | 'resourcesProduced'
+  | 'discardRequired'
+  | 'resourcesDiscarded'
+  | 'robberMoved'
+  | 'resourceStolen'
+  | 'roadBuilt'
+  | 'settlementBuilt'
+  | 'cityBuilt'
+  | 'devCardBought'
+  | 'devCardPlayed'
+  | 'knightPlayed'
+  | 'roadBuildingStarted'
+  | 'yearOfPlentyUsed'
+  | 'monopolyUsed'
+  | 'maritimeTrade'
+  | 'tradeOffered'
+  | 'tradeAccepted'
+  | 'tradeDeclined'
+  | 'tradeCancelled'
+  | 'longestRoadChanged'
+  | 'largestArmyChanged'
+  | 'turnEnded'
+  | 'gameWon';
+
+export interface GameEvent {
+  seq: number;
+  type: GameEventType;
+  message: string;
+  playerId?: PlayerId;
+  data?: Record<string, unknown>;
+  privateTo?: PlayerId[];
+}
+
+export type GameCommand =
+  | { type: 'placeSetupSettlement'; vertexId: VertexId }
+  | { type: 'placeSetupRoad'; edgeId: EdgeId }
+  | { type: 'rollDice' }
+  | { type: 'buildRoad'; edgeId: EdgeId }
+  | { type: 'buildSettlement'; vertexId: VertexId }
+  | { type: 'buildCity'; vertexId: VertexId }
+  | { type: 'buyDevCard' }
+  | { type: 'playKnight' }
+  | { type: 'playRoadBuilding' }
+  | { type: 'playYearOfPlenty'; resources: [Resource, Resource] }
+  | { type: 'playMonopoly'; resource: Resource }
+  | { type: 'maritimeTrade'; give: Resource; receive: Resource }
+  | { type: 'offerTrade'; offer: ResourceMap; request: ResourceMap }
+  | { type: 'respondTrade'; offerId: string; accept: boolean }
+  | { type: 'cancelTrade'; offerId: string }
+  | { type: 'discard'; resources: Partial<ResourceMap> }
+  | { type: 'moveRobber'; hexId: HexId }
+  | { type: 'steal'; targetPlayerId: PlayerId }
+  | { type: 'endTurn' };
+
+export type CommandErrorCode =
+  | 'NOT_YOUR_TURN'
+  | 'WRONG_PHASE'
+  | 'INVALID_COMMAND'
+  | 'INSUFFICIENT_RESOURCES'
+  | 'INVALID_PLACEMENT'
+  | 'PIECE_LIMIT'
+  | 'CARD_NOT_PLAYABLE'
+  | 'TRADE_INVALID'
+  | 'BANK_EMPTY'
+  | 'GAME_OVER'
+  | 'INVARIANT';
+
+export interface CommandError {
+  code: CommandErrorCode;
+  message: string;
+}
+
+export type CommandResult =
+  | { ok: true; state: GameState; events: GameEvent[] }
+  | { ok: false; error: CommandError };
+
+export interface LegalBuildHints {
+  roads: EdgeId[];
+  settlements: VertexId[];
+  cities: VertexId[];
+}
+
+export interface LegalSetupHints {
+  settlements: VertexId[];
+  roads: EdgeId[];
+}
+
+export interface LegalHints {
+  commands: GameCommand[];
+  build: LegalBuildHints;
+  setup: LegalSetupHints;
+  robberHexes: HexId[];
+  stealTargets: PlayerId[];
+  discardAmount: number | null;
+  playableDevCardIds: string[];
+  canRespondToTrade: boolean;
+}
+
+export interface PublicPlayer {
+  id: PlayerId;
+  seat: number;
+  name: string;
+  color: PlayerColor;
+  isBot: boolean;
+  resourceCount: number;
+  devCardCount: number;
+  publicVictoryPoints: number;
+  roadsLeft: number;
+  settlementsLeft: number;
+  citiesLeft: number;
+  knightsPlayed: number;
+  connected: boolean;
+}
+
+export interface PrivatePlayer {
+  id: PlayerId;
+  resources: ResourceMap;
+  devCards: Array<DevCardInstance & { playable: boolean }>;
+  totalVictoryPoints: number;
+}
+
+export interface GameView {
+  schemaVersion: 1;
+  gameId: string;
+  seq: number;
+  config: GameConfig;
+  viewerId: PlayerId | null;
+  board: BoardState;
+  players: PublicPlayer[];
+  me: PrivatePlayer | null;
+  turn: TurnState;
+  turnNumber: number;
+  phase: Phase;
+  trade: TradeOffer | null;
+  awards: Awards;
+  lastDice: [number, number] | null;
+  log: GameEvent[];
+  legal: LegalHints;
+  winnerId: PlayerId | null;
+}
+
+export interface CommandEnvelope {
+  commandId: string;
+  playerId: PlayerId;
+  command: GameCommand;
+}

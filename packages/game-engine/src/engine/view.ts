@@ -1,0 +1,83 @@
+import type {
+  GameEvent,
+  GameState,
+  GameView,
+  PlayerId,
+  PublicPlayer,
+  ResourceMap,
+} from '../model/types';
+import { resourceTotal } from '../model/resources';
+import {
+  calculatePublicVictoryPoints,
+  calculateVictoryPoints,
+} from '../rules/scoring';
+import { countPlayerBuildings, countPlayerCities, countPlayerRoads } from '../rules/placement';
+import { getLegalHints } from './legal';
+
+function publicPlayer(state: GameState, playerId: PlayerId): PublicPlayer {
+  const player = state.players.find((candidate) => candidate.id === playerId);
+  if (!player) throw new Error('Unknown player');
+  const buildings = countPlayerBuildings(state.board, playerId);
+  return {
+    id: player.id,
+    seat: player.seat,
+    name: player.name,
+    color: player.color,
+    isBot: player.isBot,
+    resourceCount: resourceTotal(player.resources),
+    devCardCount: player.devCards.length,
+    publicVictoryPoints: calculatePublicVictoryPoints(state, playerId),
+    roadsLeft: Math.max(0, 15 - countPlayerRoads(state.board, playerId)),
+    settlementsLeft: Math.max(0, 5 - buildings),
+    citiesLeft: Math.max(0, 4 - countPlayerCities(state.board, playerId)),
+    knightsPlayed: player.knightsPlayed,
+    connected: player.connected,
+  };
+}
+
+function redactEvent(event: GameEvent, viewerId: PlayerId | null): GameEvent {
+  if (!event.privateTo) return event;
+  if (viewerId && event.privateTo.includes(viewerId)) return event;
+  const { data: _data, privateTo: _privateTo, ...publicEvent } = event;
+  return publicEvent;
+}
+
+export function toView(state: GameState, viewerId: PlayerId | null): GameView {
+  const viewer = viewerId ? state.players.find((player) => player.id === viewerId) : null;
+  const me = viewer
+    ? {
+        id: viewer.id,
+        resources: { ...viewer.resources } as ResourceMap,
+        devCards: viewer.devCards.map((card) => ({
+          ...card,
+          playable:
+            state.phase.kind === 'turn' &&
+            state.phase.playerId === viewer.id &&
+            !state.turn.devCardPlayed &&
+            card.type !== 'victoryPoint' &&
+            card.boughtOnTurn < state.turnNumber,
+        })),
+        totalVictoryPoints: calculateVictoryPoints(state, viewer.id),
+      }
+    : null;
+
+  return {
+    schemaVersion: 1,
+    gameId: state.gameId,
+    seq: state.seq,
+    config: state.config,
+    viewerId,
+    board: state.board,
+    players: state.players.map((player) => publicPlayer(state, player.id)),
+    me,
+    turn: state.turn,
+    turnNumber: state.turnNumber,
+    phase: state.phase,
+    trade: state.trade,
+    awards: state.awards,
+    lastDice: state.lastDice,
+    log: state.log.map((event) => redactEvent(event, viewerId)),
+    legal: getLegalHints(state, viewerId),
+    winnerId: state.winnerId,
+  };
+}

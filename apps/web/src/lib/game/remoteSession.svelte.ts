@@ -1,0 +1,343 @@
+import type { GameCommand, GameView } from '@catan/game-engine';
+import {
+  parseServerMessage,
+  serializeMessage,
+  type ClientMessage,
+  type ReplayData,
+  type RoomView,
+  type ServerMessage,
+} from '@catan/protocol';
+import type { GameSession } from './session';
+
+const TOKEN_KEY = 'catan.guestToken';
+const NAME_KEY = 'catan.playerName';
+
+type ConnectionState = 'connecting' | 'online' | 'offline';
+
+function resolveSocketUrl(): string {
+  const configured = import.meta.env.VITE_WS_URL as string | undefined;
+  if (configured) return configured;
+  if (typeof window === 'undefined') return 'ws://127.0.0.1:8787/ws';
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.hostname}:8787/ws`;
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Private mode or storage disabled: the session still works for this tab.
+  }
+}
+
+function randomId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+export interface RemoteSessionOptions {
+  url?: string;
+  roomCode?: string | null;
+  name?: string | null;
+}
+
+export class RemoteSession implements GameSession {
+  view = $state<GameView | null>(null);
+  room = $state<RoomView | null>(null);
+  error = $state<string | null>(null);
+  lastMessage = $state('');
+  connection = $state<ConnectionState>('connecting');
+  humanId = $state<string | null>(null);
+  replay = $state<ReplayData | null>(null);
+
+  private socket: WebSocket | null = null;
+  private token: string | null = null;
+  private storedName: string | null = null;
+  private pendingRoomCode: string | null;
+  private pendingName: string | null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectAttempts = 0;
+  private closed = false;
+  private awaitingInitialWelcome = false;
+  private awaitingAuthWelcome = false;
+  private autoDownloadReplay = false;
+  private readonly url: string;
+
+  constructor(options: RemoteSessionOptions = {}) {
+    this.url = options.url ?? resolveSocketUrl();
+    this.token = readStorage(TOKEN_KEY);
+    this.storedName = options.name ?? readStorage(NAME_KEY);
+    this.pendingRoomCode = options.roomCode?.trim().toUpperCase() || null;
+    this.pendingName = this.storedName;
+  }
+
+  get canRestart(): boolean {
+    return this.room?.status === 'finished' && this.room.hostId === this.humanId;
+  }
+
+  get restartLabel(): string {
+    return this.canRestart ? 'Play another game' : 'Waiting for the host';
+  }
+
+  get playerName(): string | null {
+    return this.storedName;
+  }
+
+  connect(): void {
+    if (this.closed) return;
+    if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    this.connection = 'connecting';
+    this.awaitingInitialWelcome = true;
+    this.awaitingAuthWelcome = false;
+    const socket = new WebSocket(this.url);
+    this.socket = socket;
+
+    socket.addEventListener('open', () => {
+      if (this.socket !== socket) return;
+      this.connection = 'online';
+      this.reconnectAttempts = 0;
+    });
+
+    socket.addEventListener('message', (event) => {
+      if (this.socket !== socket) return;
+      const message = parseServerMessage(String(event.data));
+      if (message) this.handleMessage(message);
+    });
+
+    socket.addEventListener('close', () => {
+      if (this.socket !== socket) return;
+      this.socket = null;
+      this.connection = 'offline';
+      this.scheduleReconnect();
+    });
+
+    socket.addEventListener('error', () => {
+      if (this.socket !== socket) return;
+      this.error = 'The game server is unreachable. Retrying…';
+    });
+  }
+
+  disconnect(): void {
+    this.closed = true;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.socket?.close();
+    this.socket = null;
+    this.connection = 'offline';
+  }
+
+  send(command: GameCommand): void {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+      this.error = 'Not connected to the game server.';
+      return;
+    }
+    this.error = null;
+    const message: ClientMessage = {
+      type: 'command',
+      commandId: randomId(),
+      command,
+    };
+    this.socket.send(serializeMessage(message));
+  }
+
+  restart(): void {
+    if (this.room?.status !== 'finished') return;
+    if (!this.canRestart) {
+      this.error = 'Only the host can start a rematch.';
+      return;
+    }
+    this.sendMessage({ type: 'rematch' });
+  }
+
+  createRoom(name: string): void {
+    this.rememberName(name);
+    this.sendMessage({ type: 'createRoom', name: this.storedName ?? 'Player' });
+  }
+
+  joinRoom(roomCode: string, name: string): void {
+    this.rememberName(name);
+    const code = roomCode.trim().toUpperCase();
+    if (!code) {
+      this.error = 'Enter a room code.';
+      return;
+    }
+    this.sendMessage({ type: 'joinRoom', roomCode: code, name: this.storedName ?? 'Player' });
+  }
+
+  leaveRoom(): void {
+    this.sendMessage({ type: 'leaveRoom' });
+  }
+
+  addBot(): void {
+    this.sendMessage({ type: 'addBot' });
+  }
+
+  removeBot(playerId: string): void {
+    this.sendMessage({ type: 'removeBot', playerId });
+  }
+
+  startGame(): void {
+    this.sendMessage({ type: 'startGame' });
+  }
+
+  requestReplay(): void {
+    this.sendMessage({ type: 'requestReplay' });
+  }
+
+  downloadReplay(): void {
+    if (!this.replay) {
+      this.autoDownloadReplay = true;
+      this.requestReplay();
+      return;
+    }
+    this.saveReplay(this.replay);
+  }
+
+  private saveReplay(replay: ReplayData): void {
+    const blob = new Blob([JSON.stringify(replay, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `catan-replay-${replay.gameId}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private rememberName(name: string): void {
+    const trimmed = name.trim().slice(0, 24) || 'Player';
+    this.storedName = trimmed;
+    writeStorage(NAME_KEY, trimmed);
+  }
+
+  private sendMessage(message: ClientMessage): void {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+      this.error = 'Not connected to the game server.';
+      return;
+    }
+    this.error = null;
+    this.socket.send(serializeMessage(message));
+  }
+
+  private scheduleReconnect(): void {
+    if (this.closed || this.reconnectTimer) return;
+    const delay = Math.min(1000 * 2 ** this.reconnectAttempts, 10_000);
+    this.reconnectAttempts += 1;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connect();
+    }, delay);
+  }
+
+  private handleMessage(message: ServerMessage): void {
+    switch (message.type) {
+      case 'welcome':
+        this.handleWelcome(message);
+        return;
+      case 'room':
+        if (message.room.status === 'lobby') this.replay = null;
+        this.room = message.room;
+        return;
+      case 'view': {
+        const previousSeq = this.view?.seq ?? -1;
+        if (this.view && this.view.gameId !== message.view.gameId) this.replay = null;
+        this.view = message.view;
+        if (message.view.seq > previousSeq) this.error = null;
+        const latest = message.view.log.at(-1);
+        if (latest) this.lastMessage = latest.message;
+        return;
+      }
+      case 'leftRoom':
+        this.room = null;
+        this.view = null;
+        this.replay = null;
+        this.lastMessage = '';
+        this.error = null;
+        this.pendingRoomCode = null;
+        return;
+      case 'commandRejected':
+        this.autoDownloadReplay = false;
+        this.error = `${message.error.code}: ${message.error.message}`;
+        return;
+      case 'error':
+        this.autoDownloadReplay = false;
+        this.error = `${message.code}: ${message.message}`;
+        return;
+      case 'replay':
+        this.replay = message.replay;
+        if (this.autoDownloadReplay) {
+          this.autoDownloadReplay = false;
+          this.saveReplay(message.replay);
+        }
+        return;
+      case 'pong':
+        return;
+      default: {
+        const exhaustive: never = message;
+        void exhaustive;
+      }
+    }
+  }
+
+  private handleWelcome(message: Extract<ServerMessage, { type: 'welcome' }>): void {
+    if (this.awaitingInitialWelcome) {
+      this.awaitingInitialWelcome = false;
+      if (this.token) {
+        this.awaitingAuthWelcome = true;
+        this.sendMessage({ type: 'auth', token: this.token, name: this.storedName ?? undefined });
+        return;
+      }
+      this.acceptWelcome(message);
+      return;
+    }
+    if (this.awaitingAuthWelcome) {
+      this.awaitingAuthWelcome = false;
+      this.acceptWelcome(message);
+      return;
+    }
+    this.acceptWelcome(message);
+  }
+
+  private acceptWelcome(message: Extract<ServerMessage, { type: 'welcome' }>): void {
+    const previousPlayer = this.humanId;
+    this.humanId = message.playerId;
+    this.token = message.token;
+    writeStorage(TOKEN_KEY, message.token);
+    this.connection = 'online';
+    if (message.name) {
+      this.storedName = message.name;
+      writeStorage(NAME_KEY, message.name);
+    }
+    if (message.roomCode) {
+      this.pendingRoomCode = null;
+      return;
+    }
+    if (previousPlayer && this.room) {
+      this.room = null;
+      this.view = null;
+      this.error = 'Your previous session expired. Create or join a room again.';
+      return;
+    }
+    if (this.pendingRoomCode) {
+      const code = this.pendingRoomCode;
+      this.pendingRoomCode = null;
+      this.sendMessage({
+        type: 'joinRoom',
+        roomCode: code,
+        name: this.pendingName ?? this.storedName ?? 'Player',
+      });
+    }
+  }
+}
