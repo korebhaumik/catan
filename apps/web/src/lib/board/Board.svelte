@@ -2,10 +2,13 @@
   import { untrack } from 'svelte';
   import type { EdgeId, GameEvent, GameView, HexId, PlayerColor, VertexId } from '@catan/game-engine';
   import { TERRAIN_RESOURCE } from '@catan/game-engine';
-  import { resourceLabels } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
-  import PixelWord from '$lib/sprites/PixelWord.svelte';
+  import BuildingSprite from '$lib/sprites/BuildingSprite.svelte';
+  import HarborSprite from '$lib/sprites/HarborSprite.svelte';
+  import PixelSpan from '$lib/sprites/PixelSpan.svelte';
+  import { pieceStyle, roadPatterns } from '$lib/sprites/pieces';
+  import { mapPortVertices } from './portVertices';
   import HexTile from './HexTile.svelte';
 
   let { view, mode, onVertex, onEdge, onHex, production, built }: {
@@ -42,17 +45,7 @@
     return { x: map.vertices[id].x * radius, y: map.vertices[id].y * radius };
   }
 
-  function piece(color: PlayerColor) {
-    return `--px-piece:var(--player-${color});--px-piece-light:color-mix(in srgb,var(--player-${color}) 66%,var(--px-ivory))`;
-  }
-
-  const roadPatterns: Record<PlayerColor, string> = {
-    red: '3 6', blue: '9 4', white: '2 3 2 9', orange: '15 4', green: '3 3 8 5', brown: '2 2',
-  };
-  const pieceMarks: Record<PlayerColor, string> = {
-    red: 'M0 -5l4 4-4 4-4-4Z', blue: 'M-2 -5h4v1h2v4H2v2h-4V0h-2v-4h2Z', white: 'M-3 -4h6v6h-6Z',
-    orange: 'M0 -6l5 8h-10Z', green: 'M-4 -2h8v3h-8Zm3-3h2v9h-2Z', brown: 'M-4 -4h3v3h-3Zm5 4h3v3H1Z',
-  };
+  const portVertices = new Set(map.ports.flatMap((port) => port.vertices));
 
   function activate(event: KeyboardEvent, action: () => void) {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -62,7 +55,7 @@
   }
 
   const boardWidth = 724;
-  const boardHeight = 632;
+  const boardHeight = 660;
   let frame: HTMLElement;
   let viewportSize = $state<DOMRectReadOnly>();
   let zoom = $state(1);
@@ -108,13 +101,19 @@
     if (!gestureMoved && Math.hypot(x - last.x, y - last.y) < 5 && !other) return;
     gestureMoved = true;
     frame.setPointerCapture(event.pointerId);
+    const rect = frame.getBoundingClientRect();
+    const layoutScale = (viewportSize?.width ?? frame.clientWidth) / rect.width;
     if (other) {
       const before = Math.hypot(last.x - other.x, last.y - other.y);
       const next = Math.hypot(x - other.x, y - other.y);
-      const rect = frame.getBoundingClientRect();
-      if (before) magnify(zoom * next / before, (x + other.x) / 2 - rect.left - rect.width / 2, (y + other.y) / 2 - rect.top - rect.height / 2);
+      if (before) magnify(
+        zoom * next / before,
+        ((x + other.x) / 2 - rect.left - rect.width / 2) * layoutScale,
+        ((y + other.y) / 2 - rect.top - rect.height / 2) * layoutScale,
+      );
     }
-    constrain(pan.x + (x - last.x) / (other ? 2 : 1), pan.y + (y - last.y) / (other ? 2 : 1), zoom);
+    const dragScale = layoutScale / (other ? 2 : 1);
+    constrain(pan.x + (x - last.x) * dragScale, pan.y + (y - last.y) * dragScale, zoom);
     pointers.set(event.pointerId, { x, y });
   }
 
@@ -139,7 +138,13 @@
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       const box = node.getBoundingClientRect();
-      magnify(zoom * (event.deltaY > 0 ? .91 : 1.1), event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
+      // Pointer coordinates are measured after CSS zoom. Pan is in layout pixels.
+      const layoutScale = (viewportSize?.width ?? node.clientWidth) / box.width;
+      magnify(
+        zoom * (event.deltaY > 0 ? .91 : 1.1),
+        (event.clientX - box.left - box.width / 2) * layoutScale,
+        (event.clientY - box.top - box.height / 2) * layoutScale,
+      );
     };
     node.addEventListener('wheel', wheel, { passive: false });
     return { destroy: () => node.removeEventListener('wheel', wheel) };
@@ -224,47 +229,33 @@
       {/if}
 
       {#each map.ports as port (port.id)}
-        {@const point = portPosition(port.x, port.y)}
-        {@const portName = `${port.ratio}:1 ${port.resource ? resourceLabels[port.resource] : 'Any resource'} port`}
-        <g class="map-port" role="img" aria-label={portName} transform={`translate(${point.x} ${point.y})`}>
-          <title>{portName}</title>
-          <path d={`M${port.x * radius - point.x} ${port.y * radius - point.y}L0 0`} stroke="var(--px-bark)" stroke-width="9" />
-          <path d={`M${port.x * radius - point.x} ${port.y * radius - point.y}L0 0`} stroke="var(--px-tan)" stroke-width="5" stroke-dasharray="3 2" />
-          <PixelSprite name="ship" scale={2} x={-16} y={-25} />
-          <path d="M-22 -1h44v17h-44Z" fill="var(--px-ink)" />
-          <path d="M-20 1h40v12h-40Z" fill="var(--px-bark)" />
-          <svg x={port.resource ? -17 : -12} y="3" width="24" height="9"><PixelWord text={`${port.ratio}:1`} /></svg>
-          {#if port.resource}<PixelSprite name={port.resource} scale={.8} x={7} y={1} />{/if}
-        </g>
+        {@const dock = portPosition(port.x, port.y)}
+        {@const claimedVertex = port.vertices.find((id) => board.buildings[id])}
+        {@const building = claimedVertex ? board.buildings[claimedVertex] : undefined}
+        <HarborSprite {dock} vertices={mapPortVertices(port, position)} ratio={port.ratio}
+          resource={port.resource} patterned={settings.patterns} claim={building ? {
+            side: claimedVertex === port.vertices[0] ? 0 : 1,
+            color: players.get(building.playerId)?.color ?? 'red',
+            kind: building.kind,
+            placing: built?.data?.vertexId === claimedVertex,
+          } : undefined} />
       {/each}
 
       {#each Object.entries(board.roads) as [edgeId, owner] (edgeId)}
         {@const edge = map.edges[edgeId]}
-        {@const a = position(edge.v1)}
-        {@const b = position(edge.v2)}
         {@const color = players.get(owner)?.color ?? 'red'}
-        <g style={piece(color)}>
-          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--px-ink)" stroke-width="11" />
-          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--px-piece)" stroke-width="7" />
-          <line class="road-grain" x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--px-piece-light)" stroke-width="2" stroke-dasharray="2 6" />
-          {#if settings.patterns}
-            <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--px-ink)" stroke-width="2" stroke-dasharray={roadPatterns[color]} />
-          {/if}
+        <g style={pieceStyle(color)}>
+          <PixelSpan a={position(edge.v1)} b={position(edge.v2)} kind="road" placing={built?.data?.edgeId === edgeId}
+            patterned={settings.patterns} pattern={roadPatterns[color]} />
         </g>
       {/each}
 
       {#each Object.entries(board.buildings) as [vertexId, building] (vertexId)}
         {@const point = position(vertexId)}
         {@const color = players.get(building.playerId)?.color ?? 'red'}
-        <g transform={`translate(${point.x} ${point.y})`} style={piece(color)}>
+        <g transform={`translate(${point.x} ${point.y})`}>
           <title>{players.get(building.playerId)?.name} · {building.kind}</title>
-          <PixelSprite name={building.kind} scale={2.05} x={-15} y={-20} />
-          {#if building.kind === 'city'}
-            <path class="city-flag" d="M1 -21h9v4H1Z" fill="var(--px-ivory)" />
-          {:else}
-            <rect class="window" x="0" y="-3" width="3" height="3" fill="var(--px-gold)" />
-          {/if}
-          {#if settings.patterns}<path d={pieceMarks[color]} fill="var(--px-ink)" transform="translate(-1 -8)" />{/if}
+          <BuildingSprite kind={building.kind} {color} patterned={settings.patterns} placing={built?.data?.vertexId === vertexId} />
         </g>
       {/each}
 
@@ -315,23 +306,23 @@
         {@const edge = map.edges[edgeId]}
         {@const a = position(edge.v1)}
         {@const b = position(edge.v2)}
-        <g class="spot road-spot" style={piece(myColor)} role="button" tabindex="0"
+        <g class="spot road-spot" style={pieceStyle(myColor)} role="button" tabindex="0"
           aria-label={`Build road at ${edgeId}`}
           onclick={(event) => clicked(event, () => onEdge(edgeId))} onkeydown={(event) => activate(event, () => onEdge(edgeId))}>
           <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" stroke-width="26" />
           <line class="road-dots" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
-          <line class="road-preview" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+          <g class="road-preview"><PixelSpan {a} {b} kind="road" patterned={settings.patterns} pattern={roadPatterns[myColor]} /></g>
         </g>
       {/each}
 
       {#each vertices as vertexId (vertexId)}
         {@const point = position(vertexId)}
-        <g class="spot vertex-spot" transform={`translate(${point.x} ${point.y})`} style={piece(myColor)}
+        <g class="spot vertex-spot" class:port-spot={portVertices.has(vertexId) && !board.buildings[vertexId]} transform={`translate(${point.x} ${point.y})`} style={pieceStyle(myColor)}
           role="button" tabindex="0" aria-label={`Place ${mode === 'city' ? 'city' : 'settlement'} at ${vertexId}`}
           onclick={(event) => clicked(event, () => onVertex(vertexId))} onkeydown={(event) => activate(event, () => onVertex(vertexId))}>
           <rect x="-14" y="-14" width="28" height="28" fill="transparent" />
           <path class="vertex-dot" d="M-3-7h6v2h2v2h2v6H5v2H3v2h-6V5h-2V3h-2v-6h2v-2h2Z" />
-          <PixelSprite name={mode === 'city' ? 'city' : 'settlement'} scale={2.1} x={-15} y={-21} class="ghost" />
+          <g class="ghost"><BuildingSprite kind={mode === 'city' ? 'city' : 'settlement'} color={myColor} patterned={settings.patterns} ghost /></g>
         </g>
       {/each}
     </svg>
@@ -352,25 +343,23 @@
   .viewport { touch-action: none; overflow: hidden; cursor: grab; background: var(--px-ocean); }
   .viewport:active { cursor: grabbing; }
   .viewport:focus-visible { outline-offset: -6px; }
-  .board-svg { display: block; width: 100%; height: clamp(358px, calc(100svh - 410px), 740px); user-select: none; }
+  .board-svg { display: block; width: 100%; height: clamp(358px, calc(100svh / var(--interface-zoom) - 410px), 740px); user-select: none; }
   .evening .board-svg { filter: sepia(.26) hue-rotate(329deg) brightness(.82); }
   .waves { animation: tide 4s steps(4, end) infinite alternate; }
   @keyframes tide { to { transform: translate(8px, 2px); } }
-  .map-port { color: var(--px-ivory); }
-  .map-port :global(.pixel-word) { width: 100%; height: 100%; }
   .spot { cursor: pointer; outline: none; }
   .spot :global(.ghost), .road-preview { opacity: 0; pointer-events: none; }
   .spot:is(:hover, :focus-visible) :global(.ghost), .spot:is(:hover, :focus-visible) .road-preview { opacity: .9; }
   .vertex-dot { fill: var(--px-ivory); stroke: var(--px-bark); stroke-width: 2; animation: pixel-pulse 1.2s steps(2, end) infinite; shape-rendering: crispEdges; }
   .vertex-spot:is(:hover, :focus-visible) .vertex-dot { fill: var(--px-gold); stroke: var(--px-ivory); stroke-width: 6; }
+  .port-spot .vertex-dot { fill: none; stroke: var(--px-ivory); stroke-width: 1; }
+  .port-spot:is(:hover, :focus-visible) .vertex-dot { fill: none; stroke: var(--px-gold); stroke-width: 2; }
   .road-dots { stroke: var(--px-ivory); stroke-width: 6; stroke-dasharray: 5 5; animation: pixel-pulse 1.2s steps(2, end) infinite; }
-  .road-preview { stroke: var(--px-piece); stroke-width: 9; }
   .road-spot:focus-visible .road-dots { stroke-width: 15; }
   .robber-spot use { fill: #f5ce7015; stroke: var(--px-gold); stroke-width: 3; stroke-dasharray: 5 5; }
   .robber-spot:is(:hover, :focus-visible) use { fill: #f5ce7044; stroke-width: 6; stroke-dasharray: none; }
   .robber, .harvest-icon, .harvest-light, .build-smoke, .ambient { pointer-events: none; }
-  :global(.robber-idle), .city-flag { animation: pixel-bob 1s steps(2, end) infinite; }
-  .window, .road-grain { animation: pixel-pulse 1.65s steps(2, end) infinite; }
+  :global(.robber-idle) { animation: pixel-bob 1s steps(2, end) infinite; }
   .hop { animation: robber-hop 400ms steps(6, end) both; }
   @keyframes robber-hop {
     from { transform: translate(var(--dx), var(--dy)); }
@@ -398,7 +387,7 @@
   }
   @media (max-width: 600px) {
     .board-frame { padding-bottom: 18px; }
-    .board-svg { height: clamp(320px, 96vw, 468px); }
+    .board-svg { height: clamp(320px, calc(96vw / var(--interface-zoom)), 468px); }
     .map-tools button { width: 40px; min-height: 40px; }
     .compass { top: 10px; right: 10px; }
   }

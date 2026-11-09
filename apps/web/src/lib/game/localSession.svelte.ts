@@ -98,7 +98,7 @@ export class LocalGameSession implements GameSession {
     return createGame({
       seed: this.setup.seed ?? instance,
       gameId: `game-${instance}`,
-      config: { allowOffersToActiveBot: true },
+      config: { allowOffersToActiveBot: true, closeDeclinedTrades: true },
       players: [
         { id: this.humanId, name: humanName, color },
         ...botColors.map((color, index) => ({

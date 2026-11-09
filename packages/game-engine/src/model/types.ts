@@ -84,6 +84,8 @@ export interface GameConfig {
   hiddenVictoryPoints: boolean;
   allowDomesticTrade: boolean;
   allowOffersToActiveBot?: boolean;
+  // Older replay configs leave declined offers open until the proposer cancels.
+  closeDeclinedTrades?: boolean;
   allowTradeBeforeRoll: boolean;
   discardLimit: number;
 }

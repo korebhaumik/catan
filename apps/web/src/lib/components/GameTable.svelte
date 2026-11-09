@@ -19,6 +19,7 @@
   import PlayerRail from './PlayerRail.svelte';
   import Hand from './Hand.svelte';
   import TradePanel from './TradePanel.svelte';
+  import ActiveTrade from './ActiveTrade.svelte';
   import EventLog from './EventLog.svelte';
   import DiscardModal from './DiscardModal.svelte';
   import GameOverModal from './GameOverModal.svelte';
@@ -37,6 +38,7 @@
   let mode = $state<'idle' | 'settlement' | 'road' | 'city' | 'robber'>('idle');
   let devModal = $state<'yearOfPlenty' | 'monopoly' | null>(null);
   let tradeOpen = $state(false);
+  let tradePopup: HTMLElement | undefined = $state();
   let drawer = $state<'settlers' | 'journal' | null>(null);
 
   const view = $derived(session.view);
@@ -49,7 +51,6 @@
   const stealTargets = $derived(phase?.kind === 'steal' && phase.playerId === session.humanId ? phase.candidates : []);
   const moveRobber = $derived(phase?.kind === 'robber' && phase.playerId === session.humanId);
   const forced = $derived(discardAmount > 0 || stealTargets.length > 0 || moveRobber || phase?.kind === 'gameOver');
-  const tradeWaiting = $derived(view?.trade && view.trade.proposer !== view.viewerId && !view.trade.responses[view.viewerId ?? '']);
   const phaseLabel = $derived(phase?.kind === 'setup' ? `Setup / Round ${phase.round}`
     : phase?.kind === 'discard' || phase?.kind === 'robber' || phase?.kind === 'steal' ? 'Robber'
     : phase?.kind === 'gameOver' ? 'Voyage complete' : `Turn ${view?.turnNumber ?? 1}`);
@@ -81,10 +82,8 @@
     devModal = null;
   });
   $effect(() => {
-    if (forced) {
-      tradeOpen = false;
-      drawer = null;
-    }
+    if (forced || view?.trade) tradeOpen = false;
+    if (forced) drawer = null;
   });
 
   let seenGame: string | undefined;
@@ -276,22 +275,28 @@
             <span>{guidance}</span>
           </div>
 
-          {#key view.gameId}
-            <Board {view} {mode} {onVertex} {onEdge} {onHex} {production} {built} />
-          {/key}
+          <div class="map-stage">
+            {#key view.gameId}
+              <Board {view} {mode} {onVertex} {onEdge} {onHex} {production} {built} />
+            {/key}
+            {#if view.trade && !forced}
+              <aside class="trade-popup panel frame-corners" aria-label="Active trade" tabindex="-1" bind:this={tradePopup}>
+                <ActiveTrade {view} trade={view.trade}
+                  onRespond={(offerId, accept) => session.send({ type: 'respondTrade', offerId, accept })}
+                  onCancel={(offerId) => session.send({ type: 'cancelTrade', offerId })} />
+              </aside>
+            {/if}
+          </div>
           <ActionBar {view} {mode}
             onRoll={() => session.send({ type: 'rollDice' })}
             onEndTurn={() => session.send({ type: 'endTurn' })}
             onBuild={(kind) => mode = mode === kind ? 'idle' : kind}
             onBuyDev={() => session.send({ type: 'buyDevCard' })}
-            onTrade={() => tradeOpen = true} />
+            onTrade={() => {
+              if (view.trade) tradePopup?.focus();
+              else tradeOpen = true;
+            }} />
         </div>
-
-        {#if tradeWaiting && !forced}
-          <button class="btn btn-primary trade-notice" onclick={() => tradeOpen = true}>
-            <PixelSprite name="monopoly" scale={1.2} /> Review incoming trade
-          </button>
-        {/if}
 
         <Hand {view} onPlay={onPlayDevCard} {gains} {forced} />
         <nav class="drawers" aria-label="Table panels">
@@ -325,14 +330,12 @@
     </PixelModal>
   {/if}
 
-  {#if tradeOpen && !forced}
+  {#if tradeOpen && !forced && !view.trade}
     <PixelModal title="Trade harbor" eyebrow="Exchange resources" icon="ship" wide onClose={() => tradeOpen = false}>
       {#if session.turnDeadline != null}<TurnClock deadline={session.turnDeadline} />{/if}
       <TradePanel {view} error={session.error}
         onMaritimeTrade={(give, receive) => session.send({ type: 'maritimeTrade', give, receive })}
-        onOfferTrade={(offer, request) => session.send({ type: 'offerTrade', offer, request })}
-        onRespondTrade={(offerId, accept) => session.send({ type: 'respondTrade', offerId, accept })}
-        onCancelTrade={(offerId) => session.send({ type: 'cancelTrade', offerId })} />
+        onOfferTrade={(offer, request) => session.send({ type: 'offerTrade', offer, request })} />
     </PixelModal>
   {/if}
 
@@ -390,6 +393,17 @@
   .turn-strip { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 12px; color: var(--px-ink); background: var(--px-paper); border-block: 2px solid var(--px-bark); font-size: var(--small); font-weight: 700; }
   .turn-tag { flex: none; color: var(--px-bark); font: 850 .82em var(--font-label); text-transform: uppercase; padding-right: 8px; border-right: 1px solid var(--px-wood); }
   .robber-step { background: var(--px-coral); }
+  .map-stage { position: relative; }
+  .trade-popup {
+    position: absolute;
+    z-index: var(--z-controls);
+    top: 12px;
+    right: 12px;
+    width: min(244px, calc(100% - 24px));
+    max-height: calc(100% - 68px);
+    overflow: auto;
+    padding: 10px;
+  }
   .table-stamp { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px dashed var(--line); margin-top: 14px; padding: 9px 6px; color: var(--muted); font: 700 10px var(--font-label); letter-spacing: .08em; }
   .port-note { display: flex; align-items: center; gap: 10px; padding: 12px 8px; color: var(--muted); font-size: var(--small); }
   .port-note b { color: var(--px-gold); }

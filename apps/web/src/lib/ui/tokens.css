@@ -27,7 +27,9 @@
   --px-violet: #665572;
   --px-skin: #e4ad7f;
   --px-piece: var(--px-red);
-  --px-piece-light: var(--px-coral);
+  --px-piece-tone: 64%;
+  --px-piece-light: color-mix(in srgb, var(--px-piece) var(--px-piece-tone), var(--px-ivory));
+  --px-piece-dark: color-mix(in srgb, var(--px-piece) var(--px-piece-tone), var(--px-ink));
 
   --player-red: #dc735e;
   --player-blue: #61b6d4;

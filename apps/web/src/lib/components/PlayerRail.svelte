@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { GameView } from '@catan/game-engine';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
+  import { pieceStyle } from '$lib/sprites/pieces';
   import CountDisplay from '$lib/ui/CountDisplay.svelte';
   import PixelWord from '$lib/sprites/PixelWord.svelte';
   import { tableAvatar, playerMarks } from '$lib/ui/presentation';
@@ -16,7 +17,7 @@
   {#each view.players as player (player.id)}
     {@const mine = player.id === view.viewerId}
     {@const vp = mine ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints}
-    <article class="settler" class:active={player.id === activeId} style:--px-piece={`var(--player-${player.color})`}>
+    <article class="settler" class:active={player.id === activeId} style={pieceStyle(player.color)}>
       <div class="player-main">
         <div class="portrait"><PixelSprite name={tableAvatar(player.seat, viewerSeat, settings.portrait)} scale={2.5} /></div>
         <div class="identity">
@@ -34,7 +35,7 @@
       </div>
       {#if view.awards.longestRoad === player.id || view.awards.largestArmy === player.id}
         <div class="awards">
-          {#if view.awards.longestRoad === player.id}<span><PixelSprite name="longestRoad" scale={1} /> Longest Road</span>{/if}
+          {#if view.awards.longestRoad === player.id}<span><PixelSprite name="road" scale={1} /> Longest Road</span>{/if}
           {#if view.awards.largestArmy === player.id}<span><PixelSprite name="army" scale={1} /> Largest Army</span>{/if}
         </div>
       {/if}

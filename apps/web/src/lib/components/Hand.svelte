@@ -1,6 +1,7 @@
 <script lang="ts">
   import { RESOURCES, type DevCardInstance, type GameView, type Resource } from '@catan/game-engine';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
+  import { pieceStyle } from '$lib/sprites/pieces';
   import PixelWord from '$lib/sprites/PixelWord.svelte';
   import { devCards } from '$lib/ui/presentation';
   import PixelButton from '$lib/ui/PixelButton.svelte';
@@ -37,7 +38,7 @@
     </div>
     <div class="inventory">
       <div class="score"><PixelSprite name="crown" scale={1.3} /><strong>{view.me.totalVictoryPoints} / {view.config.victoryPoints}</strong> <span>VP</span></div>
-      <div class="pieces" aria-label="Pieces remaining" style:--px-piece={`var(--player-${player.color})`}>
+      <div class="pieces" aria-label="Pieces remaining" style={pieceStyle(player.color)}>
         <span title="Roads remaining"><PixelSprite name="road" scale={1.2} label="Roads remaining" />{player.roadsLeft}</span>
         <span title="Settlements remaining"><PixelSprite name="settlement" scale={1.2} label="Settlements remaining" />{player.settlementsLeft}</span>
         <span title="Cities remaining"><PixelSprite name="city" scale={1.2} label="Cities remaining" />{player.citiesLeft}</span>

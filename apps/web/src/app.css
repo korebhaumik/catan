@@ -11,12 +11,15 @@ button, a, input, select, summary { touch-action: manipulation; }
 ::selection { color: var(--px-ink); background: var(--accent); }
 
 .app-surface {
-  min-height: 100dvh;
+  --interface-zoom: 1;
+  zoom: var(--interface-zoom);
+  min-height: calc(100dvh / var(--interface-zoom));
   background-color: var(--bg);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath fill='%23ffffff' opacity='.035' d='M0 0h2v2H0zM4 4h2v2H4z'/%3E%3C/svg%3E");
 }
-.app-surface[data-scale='2'] { --body: 1rem; --small: .875rem; --pixel: 6px; }
-.app-surface[data-scale='3'] { --body: 1.125rem; --small: 1rem; --pixel: 8px; }
+.app-surface[data-scale='compact'] { --interface-zoom: .9; }
+.app-surface[data-scale='large'] { --body: 1rem; --small: .875rem; --pixel: 6px; }
+.app-surface[data-scale='extra-large'] { --body: 1.125rem; --small: 1rem; --pixel: 8px; }
 .app-surface { font-size: var(--body); }
 [data-palette='patterns'] {
   --player-red: #e88678;

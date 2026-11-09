@@ -17,7 +17,14 @@
       if (typeof saved.volume === 'number' && saved.volume >= 0 && saved.volume <= 100) {
         settings.volume = saved.volume;
       }
-      if ([1, 2, 3].includes(saved.scale)) settings.scale = saved.scale;
+      // The old 1× setting was saved automatically. Let it pick up the new default.
+      switch (saved.scale) {
+        case 'standard': settings.scale = 'standard'; break;
+        case 'large':
+        case 2: settings.scale = 'large'; break;
+        case 'extra-large':
+        case 3: settings.scale = 'extra-large'; break;
+      }
       if ([0, 1, 2, 3].includes(saved.portrait)) settings.portrait = saved.portrait;
     } catch {
       // Preferences are optional in private sessions.

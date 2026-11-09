@@ -509,6 +509,11 @@ function applyRespondTrade(
     emit(state, 'tradeDeclined', `${responder.name} declined the trade`, actorId, {
       tradeId: trade.id,
     });
+    if (state.config.closeDeclinedTrades && state.players.every((player) =>
+      !isTradeResponder(state, player.id) || trade.responses[player.id] === 'declined',
+    )) {
+      state.trade = null;
+    }
   }
 }
 

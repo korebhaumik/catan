@@ -17,7 +17,7 @@
   <dl>
     {#each costs as build (build.name)}
       <div>
-        <dt>{build.name}</dt>
+        <dt><PixelSprite name={build.art} size={14} /> {build.name}</dt>
         <dd>
           {#each RESOURCES.filter((resource) => build.cost[resource]) as resource (resource)}
             <span title={`${build.cost[resource]} ${resourceLabels[resource]}`}>

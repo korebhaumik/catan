@@ -39,8 +39,11 @@
     {/if}
     {#each recent as event (event.seq)}
       {@const player = view.players.find((item) => item.id === event.playerId)}
+      {@const icon = icons[event.type]}
       <div class="entry">
-        <PixelSprite name={icons[event.type] ?? 'sparkle'} scale={1.1} />
+        <span class="entry-icon">
+          <PixelSprite name={icon ?? 'sparkle'} scale={1.1} class={icon ? '' : 'journal-sparkle'} />
+        </span>
         <span>
           {#if player && event.message.startsWith(player.name)}
             <strong data-player={player.color}>{player.name}</strong>{event.message.slice(player.name.length)}
@@ -58,7 +61,12 @@
   .journal-heading { justify-content: space-between; color: var(--px-bark); padding-bottom: 6px; border-bottom: 2px solid #51342755; }
   .journal-heading span { font: 750 10px var(--font-label); }
   .entries { min-height: 124px; max-height: 244px; overflow: auto; scrollbar-color: var(--px-wood) var(--px-paper); }
-  .entry { display: flex; align-items: flex-start; gap: 7px; padding: 6px 0; border-bottom: 1px dashed #51342744; font-size: var(--small); line-height: 1.4; }
+  .entry { display: flex; align-items: center; gap: 7px; padding: 6px 0; border-bottom: 1px dashed #51342744; font-size: var(--small); line-height: 1.4; }
+  .entry-icon { display: grid; place-items: center; flex: 0 0 18px; }
+  .entry :global(.journal-sparkle) {
+    --px-ivory: var(--px-bark);
+    --px-gold: var(--px-ink);
+  }
   .empty { padding: 22px 4px; text-align: center; color: var(--px-bark); font-size: var(--small); }
   .empty p { margin-top: 7px; }
   strong { font-weight: 850; }

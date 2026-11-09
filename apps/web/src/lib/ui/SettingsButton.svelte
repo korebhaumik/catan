@@ -38,7 +38,12 @@
       <label><span>Ambient particles</span><input type="checkbox" bind:checked={settings.particles} /></label>
       <label><span>Evening at sea</span><input type="checkbox" bind:checked={settings.evening} /></label>
       <label><span>Interface scale</span>
-        <select bind:value={settings.scale}><option value={1}>1×</option><option value={2}>2×</option><option value={3}>3×</option></select>
+        <select bind:value={settings.scale}>
+          <option value="compact">90% (default)</option>
+          <option value="standard">100%</option>
+          <option value="large">Large text</option>
+          <option value="extra-large">Extra large text</option>
+        </select>
       </label>
     </div>
   </PixelModal>

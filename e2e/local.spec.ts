@@ -110,16 +110,28 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await page.clock.runFor(5000);
   await expect(page.getByText('You can offer a trade to Ada.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Trade', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Trade harbor' });
-  await dialog.locator('.terms').nth(0).getByRole('button', { name: 'Brick: 0' }).click();
-  await dialog.locator('.terms').nth(1).getByRole('button', { name: 'Lumber: 0' }).click();
-  await dialog.getByRole('button', { name: 'Offer trade' }).click();
-  await expect(dialog.getByText('Ada')).toBeVisible();
-  await expect(dialog.getByText('Boris')).toHaveCount(0);
+  const popup = page.getByRole('complementary', { name: 'Active trade' });
+  async function offerTrade(wanted: 'Ore' | 'Brick') {
+    await page.getByRole('button', { name: 'Trade', exact: true }).click();
+    await dialog.getByRole('button', { name: `${wanted}: 0` }).first().click();
+    await dialog.getByRole('button', { name: 'Lumber: 0' }).last().click();
+    await dialog.getByRole('button', { name: 'Offer trade' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(popup.getByText('Ada', { exact: true })).toBeVisible();
+    await expect(popup.getByText('Waiting')).toBeVisible();
+    await expect(popup.getByText('Boris')).toHaveCount(0);
+  }
+
+  await offerTrade('Ore');
+  await page.clock.runFor(750);
+  await expect(popup).toBeHidden();
+  await expect(page.getByText('Ada declined the trade')).toBeVisible();
+
+  await offerTrade('Brick');
   const beforeAcceptance = await voices();
   await page.clock.runFor(750);
-  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(popup).toBeHidden();
   await expect(page.getByText('Ada accepted the trade')).toBeVisible();
   await expect.poll(async () => (await voices()).tones).toBeGreaterThan(beforeAcceptance.tones);
 

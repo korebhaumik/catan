@@ -431,7 +431,7 @@ describe('trade and port scenarios', () => {
   });
 
   it('accepts, declines and cancels domestic offers', () => {
-    let state = makeGame();
+    let state = makeGame(3, { closeDeclinedTrades: true });
     setTurn(state, 'p0');
     give(state, 'p0', 'wood', 2);
     give(state, 'p1', 'ore', 2);
@@ -464,6 +464,14 @@ describe('trade and port scenarios', () => {
     state = structuredClone(declined.state);
     expect(state.trade?.responses.p1).toBe('declined');
     expect(state.trade).not.toBeNull();
+
+    const rejected = applyCommand(state, 'p2', {
+      type: 'respondTrade',
+      offerId: tradeId as string,
+      accept: false,
+    });
+    expect(rejected.ok).toBe(true);
+    if (rejected.ok) expect(rejected.state.trade).toBeNull();
 
     const cancelled = applyCommand(state, 'p0', {
       type: 'cancelTrade',
@@ -501,7 +509,7 @@ describe('trade and port scenarios', () => {
   });
 
   it('lets an off-turn offer reach only the active bot when enabled', () => {
-    const state = makeGame(3, { allowOffersToActiveBot: true });
+    const state = makeGame(3, { allowOffersToActiveBot: true, closeDeclinedTrades: true });
     const bot = state.players[1];
     if (!bot) throw new Error('Expected a bot seat');
     bot.isBot = true;
@@ -525,8 +533,9 @@ describe('trade and port scenarios', () => {
 
     const decline = applyCommand(offered.state, 'p1', { ...accept, accept: false });
     if (!decline.ok) throw new Error('Expected the bot to be able to decline');
+    expect(decline.state.trade).toBeNull();
     expect(chooseBotCommand(decline.state, 'p1')?.type).toBe('endTurn');
-    expect(getLegalCommands(decline.state, 'p0')).toContainEqual({ type: 'cancelTrade', offerId });
+    expect(getLegalCommands(offered.state, 'p0')).toContainEqual({ type: 'cancelTrade', offerId });
 
     const accepted = applyCommand(offered.state, 'p1', accept);
     if (!accepted.ok) throw new Error('Expected the bot to be able to accept');

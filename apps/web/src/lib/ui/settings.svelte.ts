@@ -1,5 +1,7 @@
 import { getContext, setContext } from 'svelte';
 
+type InterfaceScale = 'compact' | 'standard' | 'large' | 'extra-large';
+
 export function createSettings() {
   const settings = $state({
     sound: true,
@@ -7,7 +9,7 @@ export function createSettings() {
     ambience: false,
     reduced: false,
     patterns: false,
-    scale: 1,
+    scale: 'compact' as InterfaceScale,
     particles: true,
     evening: false,
     portrait: 0,

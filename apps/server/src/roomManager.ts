@@ -396,7 +396,7 @@ export class RoomManager {
     room.gamePlayers = gamePlayers;
     room.game = createGame({
       seed: `${Date.now()}-${randomUUID()}`,
-      config: room.config,
+      config: { ...room.config, closeDeclinedTrades: true },
       players: gamePlayers,
     });
     room.status = 'playing';

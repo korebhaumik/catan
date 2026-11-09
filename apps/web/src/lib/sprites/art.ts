@@ -3,7 +3,7 @@ export const ink = {
   x: 'ink', d: 'shadow', b: 'bark', w: 'wood', t: 'tan', p: 'paper', i: 'ivory',
   y: 'gold', a: 'amber', r: 'red', o: 'clay', c: 'coral', f: 'pine', g: 'forest',
   l: 'leaf', m: 'grass', h: 'lime', s: 'slate', z: 'stone', n: 'snow', u: 'deep',
-  v: 'ocean', e: 'surf', q: 'foam', k: 'violet', j: 'skin', A: 'piece', B: 'piece-light',
+  v: 'ocean', e: 'surf', q: 'foam', k: 'violet', j: 'skin', A: 'piece', B: 'piece-light', C: 'piece-dark',
 } as const;
 export type Ink = keyof typeof ink;
 export type Bitmap = string[];
@@ -267,34 +267,47 @@ const ore = bitmap(`
 `);
 
 const settlement = bitmap(`
-.......x.......
-......xBx......
-.....xBABx.....
-....xBAAABx....
-...xBAAAAABx...
-..xBAAABAAABx..
-.xBAAABAAABABx.
-xxxxxxxxxxxxxxx
-..xppptpptx....
-..xptxptppx....
-..xpppbpptx....
-..xpptbpptx....
-..xxxxxxxxx....
+..........xxx...
+..........xzx...
+.......x..xsx...
+......xBx.xsx...
+.....xBABxwsx...
+....xBABAACx....
+...xBABAAACCx...
+..xBABAAAACCCx..
+.xBABAAAACCCCCx.
+xxxxxxxxxxxxxxxx
+..xipppppptttx..
+..xpyxppxxxptx..
+..xpxxppxwxbtx..
+..xippppxybxtx..
+.sxpppppxwbxxxg.
+sdxxxxxxxxxxxfgd
+.ddddddddddddd..
 `);
 const city = bitmap(`
-........xx.....
-........xBBx...
-...x....xAAx...
-..xBx...xx.....
-.xBABx..xpx....
-xBAAABxxxpxxx..
-xxxxxxxxppppx..
-.xpipppptptpx..
-.xptpxpptptpx..
-.xppppppxpppx..
-.xpxptppbpppx..
-.xppppppbpppx..
-.xxxxxxxxxxxx..
+..............x........
+..............xBBBxx...
+..............xAAACx...
+..............xCCxx....
+..............x........
+..........x..xxx..x....
+..........xxxxzxxxx....
+..........xnzzzzzsx....
+......x...xnzyxzzsx....
+.....xBx..xnzxxzzsx....
+....xBABx.xnzzzzzsx....
+...xBAAAACxnxzyxzsx....
+..xBAAAAACCxzxxzzsxxxx.
+.xBAAAAACCCCxzzzsxpppx.
+xxxxxxxxxxxxxxzssxiptx.
+..xnzyxzzzzzsxssssxptx.
+..xnzxxzzzzzxxxxxxxptx.
+..xnzzzzzzzxwwwxzzxptx.
+..xnzyxzzzzxwywxzsxptx.
+.sxnzxxzzzzxwwwxzxxppxd
+sdxxxxxxxxxxxxxxxxxxxxd
+.dddddddddddddddddddd..
 `);
 const robber = bitmap(`
 ......xxxx......
@@ -314,12 +327,52 @@ const robber = bitmap(`
 xxxxxxxxxxxxxxxx
 `);
 const road = bitmap(`
-..xxxxxxxxxxx..
-.xBBBBBBBBBBBx.
-.xAAwAAwAAwAAx.
-.xAAwAAwAAwAAx.
-.xbbbbbbbbbbbx.
-..xxxxxxxxxxx..
+..xxxxxxxxxxxx..
+.xBBAAAAAAAAAAx.
+xBptwptwptwptACx
+xAtbytbwtbwtbwCx
+xAwbbwbbwbbwbwCx
+.xCCCCCCCCCCCCx.
+..xxxxxxxxxxxx..
+`);
+const harborDeck = bitmap(`
+...xxxxxxxxxxxxxx...
+..xwtpttttttttptwx..
+.xwxxxwwwwwwxxxwwx.
+.xwxixbttttbxixwwx.
+xwtxwxwwwwwwxwxwtwx
+xwwxxxbttttbxxxwwbx
+xwtttttwwwwtttttwbx
+xwxxxwwwwwwwwxxxwbx
+xwxytxbttttbxptxwbx
+xwxbbxbwwwwbxwbxwbx
+xwxxxwwwwwwwwxxxwbx
+xwttttttttttttttwbx
+xxbbbbbbbbbbbbbbbxx
+.xxbxxbbbbbbxxbxx..
+...xxx......xxx....
+`);
+const harborShed = bitmap(`
+.....xxxx.....
+...xxaayaxx...
+..xyaaaaayax..
+.xyaaaaaaayax.
+xyaaaaaaaaayax
+xxxxxxxxxxxxxx
+.xpxpppypxwx.
+.xpxppxxpxwx.
+.xpxppbbpxwx.
+.xpxppbbpxwx.
+.xxxxxxxxxxx.
+`);
+const harborShip = ship.map((row, y) => y === 1 ? '.......wBBCA...' : row);
+const mooring = bitmap(`
+..xxx..
+.xytyx.
+.xwtbx.
+.xwtbx.
+xwwbbbx
+xxxxxxx
 `);
 const crown = bitmap(`
 ................
@@ -531,7 +584,7 @@ function die(value: number) {
 }
 
 const source = {
-  wood, brick, sheep: wool, wheat: grain, ore, settlement, city, road, robber, ship, dock,
+  wood, brick, sheep: wool, wheat: grain, ore, settlement, city, road, robber, ship, dock, harborDeck, harborShed, harborShip, mooring,
   crown, knight, monopoly, hourglass, back, sparkle, smoke, compass, menu, book, army, longestRoad,
   pine, oak, peak, cactus, kiln, clay, skull, wheatPlant: wheat, rock, sheepAnimal: sheep,
   avatar0: avatar('r', 'c', 'j', 0), avatar1: avatar('v', 'e', 't', 1),
