@@ -79,6 +79,7 @@ export interface BoardState {
 export interface GameConfig {
   playerCount: number;
   victoryPoints: number;
+  hideBankCounts?: boolean;
   bankScarcity: boolean;
   friendlyRobber: boolean;
   hiddenVictoryPoints: boolean;
@@ -333,6 +334,8 @@ export interface GameView {
   config: GameConfig;
   viewerId: PlayerId | null;
   board: BoardState;
+  bank?: ResourceMap;
+  devCardsRemaining?: number;
   players: PublicPlayer[];
   me: PrivatePlayer | null;
   turn: TurnState;

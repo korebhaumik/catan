@@ -36,8 +36,29 @@ test('local game completes setup, rolls dice and survives the robber flow', asyn
   const errors = watchErrors(page);
 
   await page.goto('/play?name=Player');
-  await expect(page.locator('svg[aria-label="Catan board"]')).toBeVisible();
+  const board = page.locator('svg[aria-label="Catan board"]');
+  await expect(board).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Bank inventory' })).toHaveCount(0);
+  const ada = page.getByRole('button', { name: 'Highlight Ada on the map' });
+  await ada.click();
+  await expect(ada).toHaveAttribute('aria-pressed', 'true');
   await finishSetup(page);
+  await expect(board.locator('.presence-road')).toHaveCount(2);
+  await expect(board.locator('.presence-building').locator('..').locator('title')).toHaveText(['Ada · settlement', 'Ada · settlement']);
+  await expect(board.locator('.dimmed-piece')).toHaveCount(12);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const settlers = page.getByRole('button', { name: 'Settlers', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Settlers' });
+  await settlers.click();
+  const boris = drawer.getByRole('button', { name: 'Highlight Boris on the map' });
+  await boris.click();
+  await expect(drawer).toBeHidden();
+  await expect(board.locator('.presence-building').locator('..').locator('title')).toHaveText(['Boris · settlement', 'Boris · settlement']);
+  await settlers.click();
+  await boris.press('Enter');
+  await expect(board.locator('.presence-road, .presence-building, .dimmed-piece')).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 1100 });
 
   await expect(page.getByRole('button', { name: 'Roll dice' })).toBeVisible();
   await page.getByRole('button', { name: 'Roll dice' }).click();
@@ -86,12 +107,33 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await page.goto('/');
   expect(await voices()).toEqual({ tones: 0, bursts: 0, loops: 0 });
   await page.getByRole('button', { name: '3 players' }).click();
-  await page.getByLabel('Turn limit (seconds)').fill('45');
-  await page.getByText('Board & bot options').click();
-  await page.getByLabel('World seed (optional)').fill('timed-1');
+  const optionsButton = page.getByRole('button', { name: 'Board & bot options' });
+  const options = page.getByRole('dialog', { name: 'Board & bot options' });
+  await optionsButton.click();
+  await options.getByLabel('Victory points to win').fill('15');
+  await options.press('Escape');
+  await expect(options).toBeHidden();
+  await expect(optionsButton).toBeFocused();
+
+  await optionsButton.click();
+  await expect(options.getByLabel('Victory points to win')).toHaveValue('10');
+  await options.getByLabel('Victory points to win').fill('12');
+  await options.getByLabel('Turn limit (seconds)').fill('45');
+  await options.getByLabel('World seed (optional)').fill('timed-1');
+  await options.getByLabel('Hide bank card counts').uncheck();
+  await options.getByRole('button', { name: 'Save options' }).click();
   await page.getByRole('button', { name: 'Start local game' }).click();
 
   const clock = page.getByRole('timer');
+  const dialog = page.getByRole('dialog', { name: 'Trade harbor' });
+  await expect(page.getByText('FIRST TO 12 VP')).toBeVisible();
+  const bank = page.getByRole('region', { name: 'Bank inventory' });
+  await expect(bank.locator('dt')).toHaveText(['Lumber', 'Brick', 'Wool', 'Grain', 'Ore', 'Dev cards']);
+  await expect(bank.locator('dd')).toHaveText(['19', '19', '19', '19', '19', '25']);
+  await page.getByRole('button', { name: 'Trade', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Bank & ports' }).click();
+  await expect(dialog.getByRole('button', { name: 'Lumber: 19', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await expect(clock).toHaveCount(0);
   for (let round = 0; round < 2; round++) {
     await page.getByRole('button', { name: /Place settlement at/ }).first().dispatchEvent('click');
@@ -110,7 +152,6 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await page.clock.runFor(5000);
   await expect(page.getByText('You can offer a trade to Ada.')).toBeVisible();
 
-  const dialog = page.getByRole('dialog', { name: 'Trade harbor' });
   const popup = page.getByRole('complementary', { name: 'Active trade' });
   async function offerTrade(wanted: 'Ore' | 'Brick') {
     await page.getByRole('button', { name: 'Trade', exact: true }).click();

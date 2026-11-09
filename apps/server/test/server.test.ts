@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import type { GameView } from '@catan/game-engine';
+import { createBoard, createRng, type GameView } from '@catan/game-engine';
 import type { ClientMessage, ServerMessage } from '@catan/protocol';
 import { createCatanServer, type CatanServer } from '../src/server';
 
@@ -151,6 +151,7 @@ describe('catan websocket server', () => {
     expect(serializedHostView).not.toContain('"rng"');
     expect(serializedHostView).not.toContain('"devDeck"');
     expect(serializedHostView).not.toContain('"bank"');
+    expect(serializedHostView).not.toContain('"devCardsRemaining"');
     expect(guestViewMessage.view.players.every((player) => !('resources' in player))).toBe(true);
 
     host.send({ type: 'command', commandId: 'illegal-1', command: { type: 'rollDice' } });
@@ -290,4 +291,63 @@ describe('catan websocket server', () => {
     const invalid = await host.waitFor('error');
     expect(invalid.code).toBe('INVALID_STATE');
   }, 10_000);
+
+  it('enforces host-only options and advances an expired turn on the server', async () => {
+    const host = await connect();
+    const { playerId } = await host.waitFor('welcome');
+    host.send({ type: 'createRoom', name: 'Host' });
+    const { room: { code } } = await host.waitFor('room');
+
+    const guest = await connect();
+    await guest.waitFor('welcome');
+    guest.send({ type: 'joinRoom', roomCode: code, name: 'Guest' });
+    await guest.waitFor('room');
+
+    host.send({ type: 'addBot' });
+    const { room } = await host.waitFor('room', ({ room }) => room.canStart);
+    const bot = room.players.find((player) => player.isBot);
+    if (!bot) throw new Error('Expected a bot');
+    const options = {
+      type: 'updateRoomOptions',
+      config: { victoryPoints: 8, hideBankCounts: false },
+      boardSeed: 'shared-island',
+      turnSeconds: 1,
+      bots: [{ playerId: bot.id, name: 'Sage' }],
+    } satisfies ClientMessage;
+
+    guest.send(options);
+    expect((await guest.waitFor('error')).code).toBe('NOT_HOST');
+    host.send({ ...options, config: { victoryPoints: 21 } });
+    expect((await host.waitFor('error')).code).toBe('BAD_MESSAGE');
+    host.send(options);
+    const updated = await guest.waitFor('room', ({ room }) => room.config.victoryPoints === 8);
+    expect(updated.room.players.find((player) => player.id === bot.id)?.name).toBe('Sage');
+    expect(updated.room.turnSeconds).toBe(1);
+
+    host.send({ type: 'startGame' });
+    const initial = await host.waitFor('view');
+    expect(initial.turnDeadline).toBeNull();
+    expect(initial.view.board).toEqual(createBoard(createRng('shared-island')));
+    expect(initial.view.bank?.wood).toBe(19);
+    expect(initial.view.devCardsRemaining).toBe(25);
+    expect(initial.view).not.toHaveProperty('devDeck');
+    host.send(options);
+    expect((await host.waitFor('error')).code).toBe('INVALID_STATE');
+
+    for (const [index, client] of [host, guest, guest, host].entries()) {
+      const { view: settlement } = index === 0 ? initial : await client.waitFor('view', ({ view }) => view.legal.setup.settlements.length > 0);
+      client.send({ type: 'command', commandId: `settlement-${index}`, command: { type: 'placeSetupSettlement', vertexId: settlement.legal.setup.settlements[0]! } });
+      const { view: road } = await client.waitFor('view', ({ view }) => view.legal.setup.roads.length > 0);
+      client.send({ type: 'command', commandId: `road-${index}`, command: { type: 'placeSetupRoad', edgeId: road.legal.setup.roads[0]! } });
+    }
+
+    const first = await guest.waitFor('view', ({ view }) => view.turnNumber === 1);
+    expect(first.view.turn.playerId).toBe(playerId);
+    expect(first.view.config.victoryPoints).toBe(8);
+    expect(first.turnDeadline).toEqual(expect.any(Number));
+    const next = await guest.waitFor('view', ({ view }) => view.turnNumber === 2);
+    expect(next.view.turn.playerId).toBe(next.view.viewerId);
+    expect(next.view.log.some((event) => event.type === 'diceRolled' && event.playerId === playerId)).toBe(true);
+    expect(next.turnDeadline).toBeGreaterThan(first.turnDeadline!);
+  });
 });

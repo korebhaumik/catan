@@ -2,6 +2,7 @@ import {
   applyCommand,
   chooseBotCommand,
   createGame,
+  expiredTurnMove,
   isTradeResponder,
   toView,
   type GameCommand,
@@ -10,30 +11,26 @@ import {
   type PlayerColor,
   type PlayerId,
 } from '@catan/game-engine';
-import { DEFAULT_TURN_SECONDS, MAX_TURN_SECONDS, type GameSession } from './session';
+import type { GameSession } from './session';
+import { DEFAULT_LOCAL_TURN_SECONDS, readVoyageOptions, type VoyageOptions } from './voyageOptions';
 
 const BOT_NAMES = ['Ada', 'Boris', 'Cleo'];
 const COLORS: PlayerColor[] = ['red', 'blue', 'white', 'orange'];
 const BOT_TRADE_WINDOW_MS = 15_000;
 
-type LocalSetup = {
+type LocalSetup = Partial<VoyageOptions> & {
   playerCount?: 3 | 4;
   color?: PlayerColor;
   botNames?: string[];
-  seed?: string;
-  turnSeconds?: number;
 };
 
 export function localSetup(params: URLSearchParams): LocalSetup {
   const color = COLORS.find((entry) => entry === params.get('color'));
-  const seconds = Number(params.get('turnSeconds')?.trim() || DEFAULT_TURN_SECONDS);
-  const validTime = Number.isInteger(seconds) && seconds >= 0 && seconds <= MAX_TURN_SECONDS;
   return {
+    ...readVoyageOptions(params),
     playerCount: params.get('players') === '3' ? 3 : 4,
     color,
     botNames: BOT_NAMES.map((fallback, index) => params.get(`bot${index + 1}`)?.trim().slice(0, 18) || fallback),
-    seed: params.get('seed')?.trim().slice(0, 48) || undefined,
-    turnSeconds: validTime ? seconds : DEFAULT_TURN_SECONDS,
   };
 }
 
@@ -96,9 +93,9 @@ export class LocalGameSession implements GameSession {
     const botColors = COLORS.filter((entry) => entry !== color).slice(0, (this.setup.playerCount ?? 4) - 1);
     const instance = `${Date.now()}-${Math.random()}`;
     return createGame({
-      seed: this.setup.seed ?? instance,
+      seed: this.setup.seed || instance,
       gameId: `game-${instance}`,
-      config: { allowOffersToActiveBot: true, closeDeclinedTrades: true },
+      config: { ...this.setup.rules, allowOffersToActiveBot: true, closeDeclinedTrades: true },
       players: [
         { id: this.humanId, name: humanName, color },
         ...botColors.map((color, index) => ({
@@ -176,7 +173,7 @@ export class LocalGameSession implements GameSession {
     if (turnNumber !== this.scheduledTurn) {
       this.scheduledTurn = turnNumber;
       this.botTradeUntil = 0;
-      const seconds = this.setup.turnSeconds ?? DEFAULT_TURN_SECONDS;
+      const seconds = this.setup.turnSeconds ?? DEFAULT_LOCAL_TURN_SECONDS;
       this.turnDeadline = seconds > 0 ? now + seconds * 1000 : null;
     }
     if (this.turnDeadline !== null) {
@@ -213,20 +210,12 @@ export class LocalGameSession implements GameSession {
   }
 
   private advanceExpiredTurn(): void {
-    const { phase, turn } = this.state;
-    if (this.turnDeadline === null || phase.kind === 'gameOver' || phase.kind === 'setup') return;
+    if (this.turnDeadline === null) return;
     if (Date.now() < this.turnDeadline) {
       this.schedule();
       return;
     }
-    if (phase.kind === 'turn') {
-      this.apply(turn.playerId, { type: turn.hasRolled ? 'endTurn' : 'rollDice' });
-      return;
-    }
-
-    // Finish required robber actions before advancing an expired turn.
-    const actor = phase.kind === 'discard' ? Object.keys(phase.pending)[0] : phase.playerId;
-    const command = actor && chooseBotCommand(this.state, actor);
-    if (command) this.apply(actor, command);
+    const move = expiredTurnMove(this.state);
+    if (move) this.apply(move.actorId, move.command);
   }
 }

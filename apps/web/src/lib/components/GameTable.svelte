@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { canOfferToActiveBot } from '@catan/game-engine';
-  import type { DevCardInstance, EdgeId, GameEvent, HexId, Resource, ResourceMap, VertexId } from '@catan/game-engine';
+  import type { DevCardInstance, EdgeId, GameEvent, HexId, PlayerId, Resource, ResourceMap, VertexId } from '@catan/game-engine';
   import type { GameSession } from '$lib/game/session';
   import Board from '$lib/board/Board.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
@@ -14,6 +14,7 @@
   import { playCue, stopEffects } from '$lib/audio/mixer';
   import { playGameCues } from '$lib/audio/gameCues';
   import ActionBar from './ActionBar.svelte';
+  import BankInventory from './BankInventory.svelte';
   import BuildCosts from './BuildCosts.svelte';
   import Dice from './Dice.svelte';
   import PlayerRail from './PlayerRail.svelte';
@@ -40,6 +41,7 @@
   let tradeOpen = $state(false);
   let tradePopup: HTMLElement | undefined = $state();
   let drawer = $state<'settlers' | 'journal' | null>(null);
+  let highlightedPlayerId = $state<PlayerId | null>(null);
 
   const view = $derived(session.view);
   const phase = $derived(view?.phase);
@@ -123,6 +125,7 @@
         rolling = false;
         production = null;
         built = null;
+        highlightedPlayerId = null;
         if (seq === 0 && playLive) playCue('launch');
         return;
       }
@@ -219,6 +222,11 @@
     tradeOpen = false;
     session.restart();
   }
+
+  function togglePlayerHighlight(playerId: PlayerId) {
+    highlightedPlayerId = highlightedPlayerId === playerId ? null : playerId;
+    if (drawer === 'settlers') drawer = null;
+  }
 </script>
 
 {#if view}
@@ -252,7 +260,7 @@
 
     <main class="table-grid">
       <aside class="settlers desktop-rail" aria-label="Settlers">
-        <PlayerRail {view} activeId={active?.id ?? ''} />
+        <PlayerRail {view} activeId={active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
         <div class="table-stamp"><PixelSprite name="compass" scale={1} /><span>FIRST TO {view.config.victoryPoints} VP</span></div>
       </aside>
 
@@ -277,7 +285,7 @@
 
           <div class="map-stage">
             {#key view.gameId}
-              <Board {view} {mode} {onVertex} {onEdge} {onHex} {production} {built} />
+              <Board {view} {mode} {onVertex} {onEdge} {onHex} {production} {built} {highlightedPlayerId} />
             {/key}
             {#if view.trade && !forced}
               <aside class="trade-popup panel frame-corners" aria-label="Active trade" tabindex="-1" bind:this={tradePopup}>
@@ -308,6 +316,7 @@
       <aside class="ledger desktop-rail" aria-label="Island journal">
         <h2 class="pixel-section-title"><PixelSprite name="compass" scale={1.1} /><PixelWord text="CAPTAINS DESK" /><span class="sr-only">Captain’s desk</span></h2>
         <EventLog {view} />
+        {#if view.bank}<BankInventory bank={view.bank} devCardsRemaining={view.devCardsRemaining} />{/if}
         <BuildCosts />
         <div class="port-note">
           <PixelSprite name="ship" scale={2.2} />
@@ -325,8 +334,14 @@
 
   {#if drawer && !forced}
     <PixelModal title={drawer === 'settlers' ? 'Settlers' : 'Captain’s desk'} icon={drawer === 'settlers' ? 'crown' : 'book'} onClose={() => drawer = null}>
-      {#if drawer === 'settlers'}<PlayerRail {view} activeId={active?.id ?? ''} />
-      {:else}<div class="ledger"><EventLog {view} /><BuildCosts /></div>{/if}
+      {#if drawer === 'settlers'}<PlayerRail {view} activeId={active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
+      {:else}
+        <div class="ledger">
+          <EventLog {view} />
+          {#if view.bank}<BankInventory bank={view.bank} devCardsRemaining={view.devCardsRemaining} />{/if}
+          <BuildCosts />
+        </div>
+      {/if}
     </PixelModal>
   {/if}
 

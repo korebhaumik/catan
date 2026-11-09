@@ -52,6 +52,7 @@ export interface RemoteSessionOptions {
 
 export class RemoteSession implements GameSession {
   view = $state<GameView | null>(null);
+  turnDeadline = $state<number | null>(null);
   room = $state<RoomView | null>(null);
   error = $state<string | null>(null);
   lastMessage = $state('');
@@ -187,6 +188,10 @@ export class RemoteSession implements GameSession {
     this.sendMessage({ type: 'removeBot', playerId });
   }
 
+  updateRoomOptions(options: Omit<Extract<ClientMessage, { type: 'updateRoomOptions' }>, 'type'>): void {
+    this.sendMessage({ type: 'updateRoomOptions', ...options });
+  }
+
   startGame(): void {
     this.sendMessage({ type: 'startGame' });
   }
@@ -247,13 +252,18 @@ export class RemoteSession implements GameSession {
         this.handleWelcome(message);
         return;
       case 'room':
-        if (message.room.status === 'lobby') this.replay = null;
+        if (message.room.status === 'lobby') {
+          this.replay = null;
+          this.view = null;
+          this.turnDeadline = null;
+        }
         this.room = message.room;
         return;
       case 'view': {
         const previousSeq = this.view?.seq ?? -1;
         if (this.view && this.view.gameId !== message.view.gameId) this.replay = null;
         this.view = message.view;
+        this.turnDeadline = message.turnDeadline ?? null;
         if (message.view.seq > previousSeq) this.error = null;
         const latest = message.view.log.at(-1);
         if (latest) this.lastMessage = latest.message;
@@ -262,6 +272,7 @@ export class RemoteSession implements GameSession {
       case 'leftRoom':
         this.room = null;
         this.view = null;
+        this.turnDeadline = null;
         this.replay = null;
         this.lastMessage = '';
         this.error = null;
@@ -327,6 +338,7 @@ export class RemoteSession implements GameSession {
     if (previousPlayer && this.room) {
       this.room = null;
       this.view = null;
+      this.turnDeadline = null;
       this.error = 'Your previous session expired. Create or join a room again.';
       return;
     }

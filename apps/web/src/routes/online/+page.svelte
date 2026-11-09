@@ -3,6 +3,8 @@
   import { page } from '$app/state';
   import { RemoteSession } from '$lib/game/remoteSession.svelte';
   import GameTable from '$lib/components/GameTable.svelte';
+  import GameOptionsModal from '$lib/components/GameOptionsModal.svelte';
+  import { voyageRules } from '$lib/game/voyageOptions';
 
   import LobbyShell from '$lib/components/LobbyShell.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
@@ -17,6 +19,7 @@
   let roomCodeInput = $state('');
   let copied = $state(false);
   let copyError = $state<string | null>(null);
+  let optionsOpen = $state(false);
 
   const room = $derived(session?.room ?? null);
   const connectionLabel = $derived(
@@ -28,6 +31,7 @@
   );
   const viewerSeat = $derived(room?.players.findIndex((player) => player.id === session?.humanId));
   const isHost = $derived(Boolean(room && session?.humanId === room.hostId));
+  const options = $derived({ rules: voyageRules(room?.config), seed: room?.boardSeed ?? '', turnSeconds: room?.turnSeconds ?? 0 });
 
   onMount(() => {
     const queryName = page.url.searchParams.get('name')?.trim();
@@ -116,14 +120,22 @@
         {#if room.players.length < 4}<li class="open-seat">Open seat · Invite a settler or add a bot</li>{/if}
       </ul>
 
-      <p class="hint">{isHost && room.canStart ? 'Your crew is ready to sail.'
-        : isHost && room.players.length >= 3 ? 'Waiting for every settler to reconnect.'
+      <p class="rules-summary">
+        First to {options.rules.victoryPoints} VP · {options.turnSeconds ? `${options.turnSeconds}s per turn` : 'No turn limit'} ·
+        Bank counts {options.rules.hideBankCounts ? 'hidden' : 'visible'}
+        {#if options.rules.friendlyRobber} · Friendly robber{/if}
+        {#if !options.rules.allowDomesticTrade} · Bank and port trades only{/if}
+      </p>
+      <p class="hint">{room.canStart ? (isHost ? 'Your crew is ready to sail.' : 'The crew is ready. The host can start the game.')
+        : room.players.length >= 3 ? 'Waiting for every settler to reconnect.'
         : 'A voyage needs at least three settlers.'}</p>
       <div class="room-actions">
         {#if isHost && room.players.length < 4}
           <PixelButton icon="settlement" onclick={() => session?.addBot()}>Add bot</PixelButton>
         {/if}
         {#if isHost}
+          <PixelButton icon="compass" aria-haspopup="dialog" disabled={session?.connection !== 'online'}
+            onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
           <PixelButton primary icon="ship" disabled={!room.canStart} onclick={() => session?.startGame()}>Start game</PixelButton>
         {/if}
         <PixelButton onclick={leaveRoom}>Leave room</PixelButton>
@@ -143,9 +155,17 @@
         </label>
         <PixelButton type="submit" disabled={session?.connection !== 'online' || roomCodeInput.trim().length < 5}>Join</PixelButton>
       </form>
-      <a class="btn local" href={`/play?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play locally</a>
+      <a class="btn local" href={`/?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play locally</a>
     {/if}
   </LobbyShell>
+{/if}
+
+{#if optionsOpen && room?.status === 'lobby' && isHost}
+  <GameOptionsModal {options} bots={room.players.filter((player) => player.isBot)} onClose={() => optionsOpen = false}
+    onSave={(saved, bots) => {
+      session?.updateRoomOptions({ config: saved.rules, boardSeed: saved.seed, turnSeconds: saved.turnSeconds, bots });
+      optionsOpen = false;
+    }} />
 {/if}
 
 <style>
@@ -160,6 +180,7 @@
   .room-heading { justify-content: space-between; margin-top: 14px; flex-wrap: wrap; }
   .room-heading span, .hint { color: var(--muted); font-size: var(--small); }
   .hint { margin: 8px 0 12px; }
+  .rules-summary { margin-top: 12px; font-size: var(--small); }
   .room-actions { flex-wrap: wrap; }
   .seats { display: grid; gap: 4px; margin-top: 6px; }
   .seats li { min-height: 42px; background: var(--panel-2); padding: 5px 8px; border-left: 3px solid var(--seat-color, var(--line)); }

@@ -331,8 +331,8 @@ describe('development card scenarios', () => {
     expect(state.phase.kind).toBe('robber');
   });
 
-  it('wins immediately when a bought victory-point card reaches ten points', () => {
-    const state = makeGame();
+  it.each([10, 11])('wins only when a bought victory-point card reaches the %i-point target', (victoryPoints) => {
+    const state = makeGame(3, { victoryPoints });
     setTurn(state, 'p0');
     state.turnNumber = 2;
     const vertices = Object.values(state.board.vertices).slice(0, 5);
@@ -354,8 +354,8 @@ describe('development card scenarios', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(calculateVictoryPoints(result.state, 'p0')).toBe(10);
-    expect(result.state.phase.kind).toBe('gameOver');
-    expect(result.state.winnerId).toBe('p0');
+    expect(result.state.phase.kind).toBe(victoryPoints === 10 ? 'gameOver' : 'turn');
+    expect(result.state.winnerId).toBe(victoryPoints === 10 ? 'p0' : null);
   });
 });
 

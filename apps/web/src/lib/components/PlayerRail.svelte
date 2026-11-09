@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { GameView } from '@catan/game-engine';
+  import type { GameView, PlayerId } from '@catan/game-engine';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import { pieceStyle } from '$lib/sprites/pieces';
   import CountDisplay from '$lib/ui/CountDisplay.svelte';
@@ -7,7 +7,12 @@
   import { tableAvatar, playerMarks } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
 
-  let { view, activeId }: { view: GameView; activeId: string } = $props();
+  let { view, activeId, highlightedPlayerId, onHighlight }: {
+    view: GameView;
+    activeId: string;
+    highlightedPlayerId: PlayerId | null;
+    onHighlight: (playerId: PlayerId) => void;
+  } = $props();
   const settings = getSettings();
   const viewerSeat = $derived(view.players.find((player) => player.id === view.viewerId)?.seat);
 </script>
@@ -17,11 +22,15 @@
   {#each view.players as player (player.id)}
     {@const mine = player.id === view.viewerId}
     {@const vp = mine ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints}
-    <article class="settler" class:active={player.id === activeId} style={pieceStyle(player.color)}>
+    <article class="settler" class:active={player.id === activeId} class:highlighted={player.id === highlightedPlayerId} style={pieceStyle(player.color)}>
       <div class="player-main">
         <div class="portrait"><PixelSprite name={tableAvatar(player.seat, viewerSeat, settings.portrait)} scale={2.5} /></div>
         <div class="identity">
-          <div class="player-name"><span class="player-mark" aria-label={player.color}>{playerMarks[player.color]}</span> {player.name}</div>
+          <button type="button" class="player-name" aria-label={`Highlight ${player.name} on the map`}
+            title={`Highlight ${player.name} on the map`} aria-pressed={player.id === highlightedPlayerId}
+            onclick={() => onHighlight(player.id)}>
+            <span class="player-mark" aria-hidden="true">{playerMarks[player.color]}</span> {player.name}
+          </button>
           <span class="seat-label">{mine ? 'You' : player.isBot ? 'Rival · Bot' : player.connected ? 'Rival' : 'Offline'}</span>
         </div>
         <div class="score" role="img" aria-label={`${vp} victory points`}>
@@ -48,11 +57,13 @@
   h2 { padding: 0 0 4px 4px; min-height: 24px; }
   .settler { background: var(--panel); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 2px var(--px-slate), 0 3px var(--px-ink); min-width: 0; position: relative; }
   .settler.active { box-shadow: inset 0 0 0 2px var(--px-gold), 0 3px var(--px-ink); background: var(--panel-2); }
+  .settler.highlighted { border-color: var(--px-foam); }
   .settler.active::after { content: ''; position: absolute; top: 0; right: 0; width: 7px; height: 7px; background: var(--px-ivory); animation: pixel-pulse 1s steps(2, end) infinite; }
   .player-main { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px; }
   .portrait { display: grid; place-items: center; height: 46px; background: var(--px-deep); border: 2px solid var(--px-ink); box-shadow: inset 0 -3px var(--px-piece); }
   .identity { min-width: 0; }
-  .player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; line-height: 1.15; }
+  .player-name { display: block; max-width: 100%; min-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 800; line-height: 1.15; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .player-name:is(:hover, [aria-pressed='true']) { color: var(--px-foam); text-decoration-style: solid; }
   .seat-label { font: 650 10px var(--font-label); color: var(--muted); text-transform: uppercase; }
   .score { display: grid; min-width: 28px; justify-items: center; gap: 4px; color: var(--px-gold); font: 750 9px var(--font-label); }
   .score :global(.pixel-word) { height: 12px; animation: score-pop .24s steps(3, end); }

@@ -68,6 +68,9 @@ export function toView(state: GameState, viewerId: PlayerId | null): GameView {
     config: state.config,
     viewerId,
     board: state.board,
+    ...(state.config.hideBankCounts === false
+      ? { bank: { ...state.bank }, devCardsRemaining: state.devDeck.length }
+      : {}),
     players: state.players.map((player) => publicPlayer(state, player.id)),
     me,
     turn: state.turn,

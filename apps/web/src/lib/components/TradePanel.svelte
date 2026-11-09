@@ -107,9 +107,10 @@
     {/each}
   </div>
   <h3 class="pixel-label">You receive</h3>
+  {#if view.bank}<p class="muted trade-note">Counts show how many cards are left in the bank.</p>{/if}
   <div class="terms">
     {#each RESOURCES as resource (resource)}
-      <ResourceCard {resource} selected={receive === resource} onclick={() => receive = resource} />
+      <ResourceCard {resource} count={view.bank?.[resource]} selected={receive === resource} onclick={() => receive = resource} />
     {/each}
   </div>
   <div class="trade-actions"><PixelButton primary disabled={!canExchange} onclick={() => onMaritimeTrade(give, receive)}>

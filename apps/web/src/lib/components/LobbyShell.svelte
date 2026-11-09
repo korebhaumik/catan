@@ -38,7 +38,7 @@
   <div class="lobby-footer" aria-label="Game information">
     <div><PixelSprite name="settlement" scale={2} /><span><b>Settle the island</b><small>Build across six distinct landscapes</small></span></div>
     <div><PixelSprite name="ship" scale={2.2} /><span><b>Trade at the harbor</b><small>Barter with rivals or sail to port</small></span></div>
-    <div><PixelSprite name="crown" scale={2.2} /><span><b>First to ten</b><small>Win with 10 victory points</small></span></div>
+    <div><PixelSprite name="crown" scale={2.2} /><span><b>Race for victory</b><small>Reach the table’s victory point target</small></span></div>
   </div>
 </div>
 

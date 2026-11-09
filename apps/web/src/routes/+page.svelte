@@ -1,14 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import type { PlayerColor } from '@catan/game-engine';
   import LobbyShell from '$lib/components/LobbyShell.svelte';
+  import GameOptionsModal from '$lib/components/GameOptionsModal.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import PixelWord from '$lib/sprites/PixelWord.svelte';
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import { avatarName, playerMarks, portraitNames } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
-  import { DEFAULT_TURN_SECONDS, MAX_TURN_SECONDS } from '$lib/game/session';
+  import { DEFAULT_LOCAL_TURN_SECONDS, voyageRules, writeVoyageOptions, type VoyageOptions } from '$lib/game/voyageOptions';
 
   const settings = getSettings();
   const colors: PlayerColor[] = ['red', 'blue', 'white', 'orange'];
@@ -16,19 +18,21 @@
   let playerCount = $state(4);
   let color = $state<PlayerColor>('red');
   let botNames = $state(['Ada', 'Boris', 'Cleo']);
-  let seed = $state('');
-  let turnSeconds = $state<number | undefined>(DEFAULT_TURN_SECONDS);
+  let options = $state<VoyageOptions>({ rules: voyageRules(), seed: '', turnSeconds: DEFAULT_LOCAL_TURN_SECONDS });
+  let optionsOpen = $state(false);
   let starting = $state(false);
   let ready = $state(false);
-  onMount(() => { ready = true; });
+  onMount(() => {
+    name = page.url.searchParams.get('name')?.trim().slice(0, 18) || name;
+    ready = true;
+  });
 
   async function startLocalGame() {
     if (!ready || starting) return;
     starting = true;
     const params = new URLSearchParams({ name: name.trim() || 'Player', players: String(playerCount), color });
-    params.set('turnSeconds', String(turnSeconds ?? DEFAULT_TURN_SECONDS));
+    writeVoyageOptions(params, options);
     botNames.slice(0, playerCount - 1).forEach((bot, i) => params.set(`bot${i + 1}`, bot.trim()));
-    if (seed.trim()) params.set('seed', seed.trim());
     try { await goto(`/play?${params}`); } finally { starting = false; }
   }
 </script>
@@ -38,7 +42,7 @@
 <LobbyShell>
   <div class="pixel-label voyage"><PixelSprite name="ship" scale={1.2} /> Local voyage</div>
   <h2>Chart a new game</h2>
-  <p class="intro">Pick your crew and set sail. The first settler to 10 victory points wins.</p>
+  <p class="intro">Pick your crew and set sail. The first settler to {options.rules.victoryPoints} victory points wins.</p>
 
   <form onsubmit={(event) => { event.preventDefault(); void startLocalGame(); }}>
     <label class="field"><span class="pixel-label">Your name</span><input name="name" bind:value={name} maxlength="18" placeholder="Player" /></label>
@@ -75,25 +79,20 @@
       </fieldset>
     </div>
 
-    <label class="field">
-      <span class="pixel-label">Turn limit (seconds)</span>
-      <input type="number" min="0" max={MAX_TURN_SECONDS} step="1" required bind:value={turnSeconds} />
-      <small class="muted">When time runs out, the game finishes required moves and passes the turn. Use 0 for no limit. Setup is untimed.</small>
-    </label>
-
-    <details class="voyage-options">
-      <summary>Board &amp; bot options</summary>
-      <label class="field"><span>World seed (optional)</span><input maxlength="48" bind:value={seed} placeholder="Random each voyage" /></label>
-      <p class="muted">Reuse a seed to repeat the map and the starting random sequence.</p>
-      {#each botNames.slice(0, playerCount - 1) as _, i (i)}
-        <label class="field"><span>Bot {i + 1} name</span><input maxlength="18" bind:value={botNames[i]} /></label>
-      {/each}
-    </details>
-
+    <PixelButton icon="compass" disabled={!ready} aria-haspopup="dialog" onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
     <PixelButton type="submit" primary icon="ship" disabled={!ready || starting}>{starting ? 'Setting sail…' : 'Start local game'}</PixelButton>
     <a class="btn" href={`/online?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play online <span aria-hidden="true">→</span></a>
   </form>
 </LobbyShell>
+
+{#if optionsOpen}
+  <GameOptionsModal {options} bots={botNames.slice(0, playerCount - 1).map((name, index) => ({ id: String(index), name }))}
+    onClose={() => optionsOpen = false} onSave={(saved, bots) => {
+      options = saved;
+      for (const bot of bots) botNames[Number(bot.playerId)] = bot.name;
+      optionsOpen = false;
+    }} />
+{/if}
 
 <style>
   .voyage { display: flex; align-items: center; gap: 8px; }
@@ -111,9 +110,5 @@
   .color, .count { padding-inline: 0; width: 30px; min-height: 33px; }
   .color { color: var(--swatch); }
   .count { color: var(--px-gold); }
-  .voyage-options { border-top: 1px dashed var(--line); padding: 8px 0 0; }
-  .voyage-options > * + * { margin-top: 6px; }
-  .voyage-options summary { font-weight: 800; font-size: var(--small); color: var(--muted); }
-  .voyage-options p { font-size: var(--small); }
   form > :global(.btn) { min-height: 42px; }
 </style>

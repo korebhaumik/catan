@@ -8,11 +8,13 @@ import type {
   PlayerInput,
   ResourceMap,
 } from '@catan/game-engine';
-import { RESOURCES } from '@catan/game-engine';
+import { MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, RESOURCES } from '@catan/game-engine';
 
 export const PROTOCOL_VERSION = 1;
 
 export const ROOM_CODE_LENGTH = 5;
+export const MAX_TURN_SECONDS = 600;
+export const MAX_BOARD_SEED_LENGTH = 48;
 
 export const resourceSchema = z.enum(RESOURCES);
 
@@ -83,7 +85,8 @@ export const gameCommandSchema = z.discriminatedUnion('type', [
 export type ParsedGameCommand = z.infer<typeof gameCommandSchema>;
 
 export const gameConfigPatchSchema = z.object({
-  victoryPoints: z.number().int().min(5).max(20).optional(),
+  victoryPoints: z.number().int().min(MIN_VICTORY_POINTS).max(MAX_VICTORY_POINTS).optional(),
+  hideBankCounts: z.boolean().optional(),
   bankScarcity: z.boolean().optional(),
   friendlyRobber: z.boolean().optional(),
   hiddenVictoryPoints: z.boolean().optional(),
@@ -124,6 +127,13 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('leaveRoom') }),
   z.object({ type: z.literal('addBot') }),
   z.object({ type: z.literal('removeBot'), playerId: idSchema }),
+  z.object({
+    type: z.literal('updateRoomOptions'),
+    config: gameConfigPatchSchema,
+    boardSeed: z.string().trim().max(MAX_BOARD_SEED_LENGTH),
+    turnSeconds: z.number().int().min(0).max(MAX_TURN_SECONDS),
+    bots: z.array(z.object({ playerId: idSchema, name: nameSchema })).max(3),
+  }),
   z.object({ type: z.literal('startGame') }),
   z.object({ type: z.literal('rematch') }),
   z.object({
@@ -155,6 +165,9 @@ export interface RoomView {
   status: RoomStatus;
   hostId: string;
   players: RoomPlayerView[];
+  config: GameConfigPatch;
+  boardSeed: string;
+  turnSeconds: number;
   canStart: boolean;
   createdAt: number;
   startedAt: number | null;
@@ -163,6 +176,7 @@ export interface RoomView {
 export interface ReplayData {
   gameId: string;
   seed: string;
+  boardSeed?: string;
   config: GameConfig;
   players: PlayerInput[];
   commands: CommandEnvelope[];
@@ -190,7 +204,7 @@ export type ServerMessage =
     }
   | { type: 'room'; room: RoomView }
   | { type: 'leftRoom' }
-  | { type: 'view'; view: GameView }
+  | { type: 'view'; view: GameView; turnDeadline?: number | null }
   | { type: 'commandRejected'; commandId: string; error: CommandError }
   | { type: 'error'; code: ServerErrorCode; message: string }
   | { type: 'replay'; replay: ReplayData }

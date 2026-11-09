@@ -4,9 +4,13 @@ import { createBoard } from '../board/topology';
 import { emptyResources } from '../model/resources';
 import { createDevDeck } from '../rules/development';
 
+export const MIN_VICTORY_POINTS = 5;
+export const MAX_VICTORY_POINTS = 20;
+
 export const DEFAULT_CONFIG: GameConfig = {
   playerCount: 4,
   victoryPoints: 10,
+  hideBankCounts: true,
   bankScarcity: true,
   friendlyRobber: false,
   hiddenVictoryPoints: true,
@@ -18,6 +22,7 @@ export const DEFAULT_CONFIG: GameConfig = {
 export interface CreateGameOptions {
   gameId?: string;
   seed?: string;
+  boardSeed?: string;
   config?: Partial<GameConfig>;
   players: PlayerInput[];
 }
@@ -29,7 +34,7 @@ export function createGame(options: CreateGameOptions): GameState {
   }
   const seed = options.seed ?? `${Date.now()}-${Math.random()}`;
   const rng = createRng(seed);
-  const board = createBoard(rng);
+  const board = createBoard(options.boardSeed ? createRng(options.boardSeed) : rng);
   const bank = { wood: 19, brick: 19, sheep: 19, wheat: 19, ore: 19 };
   const players: PlayerState[] = options.players.map((player, seat) => ({
     id: player.id,

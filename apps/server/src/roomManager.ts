@@ -4,6 +4,7 @@ import {
   applyCommand,
   chooseBotCommand,
   createGame,
+  expiredTurnMove,
   toView,
   type CommandEnvelope,
   type GameCommand,
@@ -58,11 +59,16 @@ interface Room {
   createdAt: number;
   startedAt: number | null;
   config: Partial<GameConfig>;
+  boardSeed: string;
+  turnSeconds: number;
+  turnDeadline: number | null;
+  timedTurn: number;
   game: GameState | null;
   gamePlayers: PlayerInput[];
   commands: CommandEnvelope[];
   seenCommandIds: Set<string>;
   botTimer: ReturnType<typeof setTimeout> | null;
+  turnTimer: ReturnType<typeof setTimeout> | null;
 }
 
 export interface RoomManagerOptions {
@@ -136,6 +142,7 @@ export class RoomManager {
   dispose(): void {
     for (const room of this.rooms.values()) {
       if (room.botTimer) clearTimeout(room.botTimer);
+      if (room.turnTimer) clearTimeout(room.turnTimer);
     }
     this.rooms.clear();
     this.sessionsByToken.clear();
@@ -161,6 +168,9 @@ export class RoomManager {
         return;
       case 'removeBot':
         this.handleRemoveBot(session, message.playerId);
+        return;
+      case 'updateRoomOptions':
+        this.handleUpdateRoomOptions(session, message);
         return;
       case 'startGame':
         this.handleStartGame(session);
@@ -252,11 +262,16 @@ export class RoomManager {
       createdAt: Date.now(),
       startedAt: null,
       config: this.normalizeConfig(config),
+      boardSeed: '',
+      turnSeconds: 0,
+      turnDeadline: null,
+      timedTurn: 0,
       game: null,
       gamePlayers: [],
       commands: [],
       seenCommandIds: new Set(),
       botTimer: null,
+      turnTimer: null,
     };
     this.rooms.set(code, room);
     session.name = name;
@@ -372,6 +387,21 @@ export class RoomManager {
     this.broadcastRoom(room);
   }
 
+  private handleUpdateRoomOptions(session: Session, options: Extract<ClientMessage, { type: 'updateRoomOptions' }>): void {
+    const room = this.requireHostedLobby(session);
+    if (!room) return;
+    const names = new Map(options.bots.map(({ playerId, name }) => [playerId, name]));
+    if ([...names.keys()].some((id) => !room.players.some((player) => player.id === id && player.isBot))) {
+      this.fail(session, 'INVALID_STATE', 'You can only rename bots in this room.');
+      return;
+    }
+    room.config = { ...room.config, ...this.normalizeConfig(options.config) };
+    room.boardSeed = options.boardSeed;
+    room.turnSeconds = options.turnSeconds;
+    for (const player of room.players) player.name = names.get(player.id) ?? player.name;
+    this.broadcastRoom(room);
+  }
+
   private handleStartGame(session: Session): void {
     const room = this.requireHostedLobby(session);
     if (!room) return;
@@ -395,11 +425,15 @@ export class RoomManager {
     }));
     room.gamePlayers = gamePlayers;
     room.game = createGame({
+      // The public game ID and board seed must not reveal the gameplay RNG seed.
+      gameId: `game-${randomUUID()}`,
       seed: `${Date.now()}-${randomUUID()}`,
+      ...(room.boardSeed ? { boardSeed: room.boardSeed } : {}),
       config: { ...room.config, closeDeclinedTrades: true },
       players: gamePlayers,
     });
     room.status = 'playing';
+    room.timedTurn = 0;
     room.startedAt = Date.now();
     room.commands = [];
     room.seenCommandIds.clear();
@@ -453,6 +487,11 @@ export class RoomManager {
       this.sendViewTo(session, room);
       return;
     }
+    if (room.turnDeadline !== null && Date.now() >= room.turnDeadline) {
+      this.advanceExpiredTurn(room);
+      this.fail(session, 'INVALID_STATE', 'The turn timer expired.');
+      return;
+    }
     const result = applyCommand(room.game, session.playerId, command);
     if (!result.ok) {
       this.send(session, {
@@ -481,6 +520,7 @@ export class RoomManager {
     const replay: ReplayData = {
       gameId: room.game.gameId,
       seed: room.game.seed,
+      ...(room.boardSeed ? { boardSeed: room.boardSeed } : {}),
       config: room.game.config,
       players: room.gamePlayers,
       commands: room.commands,
@@ -495,9 +535,51 @@ export class RoomManager {
       room.botTimer = null;
       this.onLog(`Room ${room.code} finished. Winner: ${room.game.winnerId}`);
     }
+    this.scheduleTurn(room);
     this.broadcastRoom(room);
     this.broadcastView(room);
     if (room.status === 'playing') this.scheduleBots(room);
+  }
+
+  private scheduleTurn(room: Room): void {
+    if (room.status !== 'playing' || !room.game || room.turnSeconds === 0) {
+      if (room.turnTimer) clearTimeout(room.turnTimer);
+      room.turnTimer = null;
+      room.turnDeadline = null;
+      return;
+    }
+    if (room.timedTurn === room.game.turnNumber) return;
+    if (room.turnTimer) clearTimeout(room.turnTimer);
+    room.timedTurn = room.game.turnNumber;
+    room.turnDeadline = Date.now() + room.turnSeconds * 1000;
+    const deadline = room.turnDeadline;
+    const expire = () => {
+      const remaining = deadline - Date.now();
+      if (remaining > 0) room.turnTimer = setTimeout(expire, remaining);
+      else this.advanceExpiredTurn(room);
+    };
+    room.turnTimer = setTimeout(expire, room.turnSeconds * 1000);
+  }
+
+  private advanceExpiredTurn(room: Room): void {
+    if (room.status !== 'playing' || !room.game) return;
+    if (room.turnTimer) clearTimeout(room.turnTimer);
+    room.turnTimer = null;
+    const turnNumber = room.game.turnNumber;
+    while (room.game.turnNumber === turnNumber && room.game.phase.kind !== 'gameOver') {
+      const move = expiredTurnMove(room.game);
+      if (!move) break;
+      const { actorId, command } = move;
+      const result = applyCommand(room.game, actorId, command);
+      if (!result.ok) {
+        this.onLog(`Expired turn command ${command.type} failed: ${result.error.code} ${result.error.message}`);
+        break;
+      }
+      room.commands.push({ commandId: `timeout-${room.commands.length + 1}`, playerId: actorId, command });
+      room.game = result.state;
+    }
+    if (room.game.turnNumber === turnNumber) room.turnDeadline = null;
+    this.afterGameChange(room);
   }
 
   private scheduleBots(room: Room): void {
@@ -511,6 +593,10 @@ export class RoomManager {
     room.botTimer = setTimeout(() => {
       room.botTimer = null;
       if (room.status !== 'playing' || !room.game) return;
+      if (room.turnDeadline !== null && Date.now() >= room.turnDeadline) {
+        this.advanceExpiredTurn(room);
+        return;
+      }
       const command = chooseBotCommand(room.game, actorId);
       if (!command) {
         this.onLog(`Bot ${actorId} found no legal command`);
@@ -601,6 +687,9 @@ export class RoomManager {
       status: room.status,
       hostId: room.hostId,
       players,
+      config: room.config,
+      boardSeed: room.boardSeed,
+      turnSeconds: room.turnSeconds,
       canStart:
         room.status === 'lobby' &&
         room.players.length >= MIN_PLAYERS &&
@@ -647,7 +736,7 @@ export class RoomManager {
       const roomPlayer = room.players.find((candidate) => candidate.id === player.id);
       return { ...player, connected: roomPlayer?.connected ?? player.connected };
     });
-    this.send(session, { type: 'view', view });
+    this.send(session, { type: 'view', view, turnDeadline: room.turnDeadline });
   }
 
   private sendToPlayer(playerId: PlayerId, message: ServerMessage): void {
@@ -668,6 +757,7 @@ export class RoomManager {
     if (!patch) return {};
     const config: Partial<GameConfig> = {};
     if (patch.victoryPoints !== undefined) config.victoryPoints = patch.victoryPoints;
+    if (patch.hideBankCounts !== undefined) config.hideBankCounts = patch.hideBankCounts;
     if (patch.bankScarcity !== undefined) config.bankScarcity = patch.bankScarcity;
     if (patch.friendlyRobber !== undefined) config.friendlyRobber = patch.friendlyRobber;
     if (patch.hiddenVictoryPoints !== undefined) {
@@ -694,6 +784,7 @@ export class RoomManager {
 
   private destroyRoom(room: Room): void {
     if (room.botTimer) clearTimeout(room.botTimer);
+    if (room.turnTimer) clearTimeout(room.turnTimer);
     room.botTimer = null;
     this.rooms.delete(room.code);
     this.onLog(`Room ${room.code} closed`);

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { EdgeId, GameEvent, GameView, HexId, PlayerColor, VertexId } from '@catan/game-engine';
+  import type { EdgeId, GameEvent, GameView, HexId, PlayerColor, PlayerId, VertexId } from '@catan/game-engine';
   import { TERRAIN_RESOURCE } from '@catan/game-engine';
   import { getSettings } from '$lib/ui/settings.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
@@ -11,7 +11,7 @@
   import { mapPortVertices } from './portVertices';
   import HexTile from './HexTile.svelte';
 
-  let { view, mode, onVertex, onEdge, onHex, production, built }: {
+  let { view, mode, onVertex, onEdge, onHex, production, built, highlightedPlayerId }: {
     view: GameView;
     mode: 'idle' | 'settlement' | 'road' | 'city' | 'robber';
     onVertex: (vertexId: VertexId) => void;
@@ -19,6 +19,7 @@
     onHex: (hexId: HexId) => void;
     production: GameEvent | null;
     built: GameEvent | null;
+    highlightedPlayerId: PlayerId | null;
   } = $props();
 
   const settings = getSettings();
@@ -243,9 +244,14 @@
 
       {#each Object.entries(board.roads) as [edgeId, owner] (edgeId)}
         {@const edge = map.edges[edgeId]}
+        {@const a = position(edge.v1)}
+        {@const b = position(edge.v2)}
         {@const color = players.get(owner)?.color ?? 'red'}
-        <g style={pieceStyle(color)}>
-          <PixelSpan a={position(edge.v1)} b={position(edge.v2)} kind="road" placing={built?.data?.edgeId === edgeId}
+        <g class:dimmed-piece={highlightedPlayerId !== null && owner !== highlightedPlayerId} style={pieceStyle(color)}>
+          {#if owner === highlightedPlayerId}
+            <line class="presence-road" x1={a.x} y1={a.y} x2={b.x} y2={b.y} aria-hidden="true" />
+          {/if}
+          <PixelSpan {a} {b} kind="road" placing={built?.data?.edgeId === edgeId}
             patterned={settings.patterns} pattern={roadPatterns[color]} />
         </g>
       {/each}
@@ -253,8 +259,14 @@
       {#each Object.entries(board.buildings) as [vertexId, building] (vertexId)}
         {@const point = position(vertexId)}
         {@const color = players.get(building.playerId)?.color ?? 'red'}
-        <g transform={`translate(${point.x} ${point.y})`}>
+        {@const city = building.kind === 'city'}
+        <g class:dimmed-piece={highlightedPlayerId !== null && building.playerId !== highlightedPlayerId}
+          transform={`translate(${point.x} ${point.y})`}>
           <title>{players.get(building.playerId)?.name} · {building.kind}</title>
+          {#if building.playerId === highlightedPlayerId}
+            <rect class="presence-building" x={city ? -24 : -17} y={city ? -36 : -26}
+              width={city ? 48 : 34} height={city ? 43 : 32} aria-hidden="true" />
+          {/if}
           <BuildingSprite kind={building.kind} {color} patterned={settings.patterns} placing={built?.data?.vertexId === vertexId} />
         </g>
       {/each}
@@ -347,6 +359,10 @@
   .evening .board-svg { filter: sepia(.26) hue-rotate(329deg) brightness(.82); }
   .waves { animation: tide 4s steps(4, end) infinite alternate; }
   @keyframes tide { to { transform: translate(8px, 2px); } }
+  .dimmed-piece { opacity: .42; }
+  .presence-road, .presence-building { stroke: var(--px-ivory); filter: drop-shadow(0 0 2px var(--px-ink)); pointer-events: none; }
+  .presence-road { stroke-width: 16; stroke-linecap: round; }
+  .presence-building { fill: #17232a70; stroke-width: 3; }
   .spot { cursor: pointer; outline: none; }
   .spot :global(.ghost), .road-preview { opacity: 0; pointer-events: none; }
   .spot:is(:hover, :focus-visible) :global(.ghost), .spot:is(:hover, :focus-visible) .road-preview { opacity: .9; }

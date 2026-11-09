@@ -84,12 +84,39 @@ test('two players complete an online game turn and the host reconnects', async (
     await expect(host.getByText('Players · 3/4')).toBeVisible();
     await expect(guest.getByText('Players · 3/4')).toBeVisible();
 
+    await expect(guest.getByRole('button', { name: 'Board & bot options' })).toHaveCount(0);
+    await host.getByRole('button', { name: 'Board & bot options' }).click();
+    const options = host.getByRole('dialog', { name: 'Board & bot options' });
+    await options.getByLabel('Victory points to win').fill('12');
+    await options.getByLabel('Turn limit (seconds)').fill('120');
+    await options.getByLabel('World seed (optional)').fill('online-island');
+    await options.getByLabel('Bot 1 name').fill('Sage');
+    await options.getByLabel('Hide bank card counts').uncheck();
+    await options.getByRole('button', { name: 'Save options' }).click();
+    await expect(guest.getByText('First to 12 VP · 120s per turn · Bank counts visible')).toBeVisible();
+    await expect(guest.getByRole('listitem').filter({ hasText: 'Sage' })).toBeVisible();
+
     await host.getByRole('button', { name: 'Start game' }).click();
     await expect(host.locator('svg[aria-label="Catan board"]')).toBeVisible();
     await expect(guest.locator('svg[aria-label="Catan board"]')).toBeVisible();
     await expect(host.getByText(`Room ${roomCode}`)).toBeVisible();
+    await expect(guest.getByText('FIRST TO 12 VP')).toBeVisible();
+    await expect(guest.getByRole('timer')).toHaveCount(0);
+    await guest.setViewportSize({ width: 390, height: 844 });
+    await guest.getByRole('button', { name: 'Log & build costs' }).click();
+    const desk = guest.getByRole('dialog', { name: 'Captain’s desk' });
+    await expect(desk.getByRole('region', { name: 'Bank inventory' }).locator('dd')).toHaveText(['19', '19', '19', '19', '19', '25']);
+    await desk.getByRole('button', { name: 'Close dialog' }).click();
+    await guest.setViewportSize({ width: 1440, height: 1100 });
+    await guest.getByRole('button', { name: 'Trade', exact: true }).click();
+    const trade = guest.getByRole('dialog', { name: 'Trade harbor' });
+    await trade.getByRole('button', { name: 'Bank & ports' }).click();
+    await expect(trade.getByRole('button', { name: 'Lumber: 19', exact: true })).toBeVisible();
+    await trade.getByRole('button', { name: 'Close dialog' }).click();
 
     await finishOnlineSetup(host, guest);
+    await expect(host.getByRole('timer')).toBeVisible();
+    await expect(guest.getByRole('timer')).toBeVisible();
     await takeTurn(host);
     await expect(guest.getByRole('button', { name: 'Roll dice' })).toBeVisible();
     await takeTurn(guest);
