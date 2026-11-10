@@ -6,6 +6,7 @@
   import PixelModal from './PixelModal.svelte';
 
   const settings = getSettings();
+  const volumeId = $props.id();
   let open = $state(false);
   let ready = $state(false);
   onMount(() => { ready = true; });
@@ -27,9 +28,10 @@
         configureAudio(settings);
         if (settings.sound) preview();
       }} /></label>
-      <label class="volume">
-        <span>Volume <output>{settings.volume}%</output></span>
-        <input type="range" min="0" max="100" bind:value={settings.volume} disabled={!settings.sound} />
+      <label for={volumeId}>
+        <span>Volume <output aria-hidden="true">{settings.volume}%</output></span>
+        <input id={volumeId} type="range" min="0" max="100" bind:value={settings.volume}
+          style:--volume={`${settings.volume}%`} disabled={!settings.sound} />
       </label>
       <label><span>Harbor ambience</span><input type="checkbox" bind:checked={settings.ambience} disabled={!settings.sound} /></label>
       <PixelButton icon="hourglass" disabled={!settings.sound || settings.volume === 0} onclick={preview}>Test sound</PixelButton>
@@ -53,6 +55,32 @@
   .preferences { display: grid; gap: 4px; }
   label { display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 4px 8px; background: var(--panel-2); gap: 12px; }
   input[type='checkbox'] { width: 18px; height: 18px; }
-  input[type='range'] { width: min(42%, 128px); accent-color: var(--px-gold); }
+  input[type='range'] { width: min(55%, 176px); height: 44px; accent-color: var(--px-gold); }
+  input[type='range']:disabled { opacity: .56; }
+  @media (forced-colors: none) {
+    input[type='range'] {
+      --thumb-width: 16px;
+      appearance: none;
+      background: linear-gradient(to right, var(--px-gold) var(--volume), var(--px-stone) var(--volume))
+        center / calc(100% - var(--thumb-width)) 6px no-repeat;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      appearance: none;
+      width: var(--thumb-width);
+      height: 18px;
+      border: 2px solid var(--px-ink);
+      background: var(--px-gold);
+      box-shadow: inset 0 2px var(--px-ivory);
+    }
+    input[type='range']::-moz-range-thumb {
+      box-sizing: border-box;
+      width: var(--thumb-width);
+      height: 18px;
+      border: 2px solid var(--px-ink);
+      border-radius: 0;
+      background: var(--px-gold);
+      box-shadow: inset 0 2px var(--px-ivory);
+    }
+  }
   output { color: var(--accent); margin-left: 4px; font-variant-numeric: tabular-nums; }
 </style>

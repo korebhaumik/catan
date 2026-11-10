@@ -168,6 +168,7 @@
     y: ((i * 83 + 18) % waveHeight) - waveHeight / 2,
     opacity: i % 3 ? .32 : .55,
   }));
+  const currents = [0, 1, 2].map((phase) => waves.filter((_, index) => index % 3 === phase));
   const leaves = Array.from({ length: 12 }, (_, i) => ({ x: (i * 89 % 710) - 355, y: (i * 67 % 510) - 255 }));
 
   let robber = $state<{ x: number; y: number; dx: number; dy: number; moved: boolean }>();
@@ -195,10 +196,14 @@
           <path d="M0 0h40M0 0v40" stroke="var(--px-foam)" stroke-opacity=".13" stroke-dasharray="2 3" />
         </pattern>
       </defs>
-      <g class="waves" aria-hidden="true">
-        {#each waves as wave, i (i)}
-          <path d="M0 2h8V0h9v2h9v2h-10V2H9v2H0Z" fill="var(--px-foam)"
-            shape-rendering="crispEdges" opacity={wave.opacity} transform={`translate(${wave.x} ${wave.y})`} />
+      <g aria-hidden="true" pointer-events="none">
+        {#each currents as current, phase (phase)}
+          <g class="waves" style:animation-delay={`${-phase * 2.4}s`}>
+            {#each current as wave, i (i)}
+              <path d="M0 2h8V0h9v2h9v2h-10V2H9v2H0Z" fill="var(--px-foam)"
+                shape-rendering="crispEdges" opacity={wave.opacity} transform={`translate(${wave.x} ${wave.y})`} />
+            {/each}
+          </g>
         {/each}
       </g>
       <rect x={-(boardWidth + 94) / 2} y={-(boardHeight - 36) / 2} width={boardWidth + 94} height={boardHeight - 36}
@@ -365,8 +370,12 @@
   .viewport:focus-visible { outline-offset: -6px; }
   .board-svg { display: block; width: 100%; height: clamp(358px, calc(100svh / var(--interface-zoom) - 410px), 740px); user-select: none; }
   .evening .board-svg { filter: sepia(.26) hue-rotate(329deg) brightness(.82); }
-  .waves { animation: tide 4s steps(4, end) infinite alternate; }
-  @keyframes tide { to { transform: translate(8px, 2px); } }
+  .waves { animation: tide 7.2s steps(18, end) infinite; }
+  @keyframes tide {
+    0%, 100% { opacity: 0; }
+    22%, 76% { opacity: 1; }
+    100% { transform: translateX(-36px); }
+  }
   .dimmed-piece { opacity: .42; }
   .presence-road, .presence-building { stroke: var(--px-ivory); filter: drop-shadow(0 0 2px var(--px-ink)); pointer-events: none; }
   .presence-road { stroke-width: 16; stroke-linecap: round; }
