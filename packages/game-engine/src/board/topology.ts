@@ -1,5 +1,8 @@
 import { shuffle } from '../rng';
+import { BOARD_MAPS, supportsBoardMap } from './presets';
+import { DEFAULT_TABLE_SIZE, MAX_TABLE_SIZE } from '../model/types';
 import type {
+  BoardMapId,
   BoardState,
   Edge,
   EdgeId,
@@ -33,6 +36,12 @@ const TERRAIN_COUNTS: Record<Terrain, number> = {
 };
 
 const NUMBER_TOKENS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+const EXPANDED_TERRAIN_COUNTS: Record<Terrain, number> = {
+  forest: 6, hill: 5, pasture: 6, field: 6, mountain: 5, desert: 2,
+};
+const EXPANDED_TOKENS = [...NUMBER_TOKENS, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
+const EXTRA_TERRAIN: Terrain[] = ['hill', 'mountain', 'pasture', 'field', 'forest', 'desert'];
+const EXTRA_TOKENS = [9, 4, 10, 5, 3];
 
 const PORT_TYPES: Array<{ ratio: 2 | 3; resource?: Resource }> = [
   { ratio: 3 },
@@ -70,7 +79,29 @@ function edgeKey(a: VertexId, b: VertexId): string {
   return a < b ? `e:${a}|${b}` : `e:${b}|${a}`;
 }
 
-function buildBaseTopology(): {
+function boardCoordinates(mapId: BoardMapId, expanded: boolean): Array<[number, number]> {
+  const preset = BOARD_MAPS[mapId];
+  const rows = expanded ? preset.expandedRows : preset.rows;
+  if (rows) {
+    return rows.flatMap((row, r) => Array.from(row).flatMap((cell, column): Array<[number, number]> =>
+      cell === '#' ? [[column - Math.floor(r / 2), r]] : []));
+  }
+  const coordinates: Array<[number, number]> = [];
+  const radius = expanded ? 3 : 2;
+  for (let q = -2; q <= radius; q += 1) {
+    for (let r = -radius; r <= radius; r += 1) {
+      if (expanded) {
+        const width = 6 - Math.abs(r);
+        const firstQ = Math.ceil((-r - width + 1) / 2);
+        if (q < firstQ || q >= firstQ + width) continue;
+      } else if (Math.abs(q + r) > radius) continue;
+      coordinates.push([q, r]);
+    }
+  }
+  return coordinates;
+}
+
+function buildTopology(coordinates: Array<[number, number]>): {
   hexes: Hex[];
   vertices: Vertex[];
   edges: Edge[];
@@ -80,30 +111,31 @@ function buildBaseTopology(): {
   const edgeByKey = new Map<string, { v1: VertexId; v2: VertexId; hexes: Set<HexId> }>();
   const cornerVertexKeys = new Map<HexId, string[]>();
 
-  for (let q = -2; q <= 2; q += 1) {
-    for (let r = -2; r <= 2; r += 1) {
-      if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) > 2) continue;
-      const id = hexId(q, r);
-      const x = Math.sqrt(3) * (q + r / 2);
-      const y = 1.5 * r;
-      hexes.push({ id, q, r, x, y, terrain: 'desert', token: null });
+  const columns = coordinates.map(([q, r]) => q + r / 2);
+  const rows = coordinates.map(([, r]) => r);
+  const centerX = (Math.min(...columns) + Math.max(...columns)) / 2;
+  const centerY = (Math.min(...rows) + Math.max(...rows)) / 2;
+  for (const [q, r] of coordinates) {
+    const id = hexId(q, r);
+    const x = Math.sqrt(3) * (q + r / 2 - centerX);
+    const y = 1.5 * (r - centerY);
+    hexes.push({ id, q, r, x, y, terrain: 'desert', token: null });
 
-      const cornerKeys: string[] = [];
-      for (let corner = 0; corner < 6; corner += 1) {
-        const angle = (Math.PI / 180) * (60 * corner + 30);
-        const cornerX = x + Math.cos(angle);
-        const cornerY = y + Math.sin(angle);
-        const key = vertexKey(cornerX, cornerY);
-        cornerKeys.push(key);
-        const existing = vertexByKey.get(key);
-        if (existing) {
-          existing.hexes.add(id);
-        } else {
-          vertexByKey.set(key, { x: cornerX, y: cornerY, hexes: new Set([id]) });
-        }
+    const cornerKeys: string[] = [];
+    for (let corner = 0; corner < 6; corner += 1) {
+      const angle = (Math.PI / 180) * (60 * corner + 30);
+      const cornerX = x + Math.cos(angle);
+      const cornerY = y + Math.sin(angle);
+      const key = vertexKey(cornerX, cornerY);
+      cornerKeys.push(key);
+      const existing = vertexByKey.get(key);
+      if (existing) {
+        existing.hexes.add(id);
+      } else {
+        vertexByKey.set(key, { x: cornerX, y: cornerY, hexes: new Set([id]) });
       }
-      cornerVertexKeys.set(id, cornerKeys);
     }
+    cornerVertexKeys.set(id, cornerKeys);
   }
 
   const sortedVertexKeys = [...vertexByKey.keys()].sort((left, right) => {
@@ -204,37 +236,51 @@ function hasAdjacentRedNumbers(hexes: Hex[]): boolean {
   return false;
 }
 
-function assignTerrain(rng: RngState, hexes: Hex[]): void {
+function assignTerrain(rng: RngState, hexes: Hex[], expanded: boolean): void {
+  const counts = expanded ? EXPANDED_TERRAIN_COUNTS : TERRAIN_COUNTS;
   const terrains: Terrain[] = [];
-  for (const [terrain, count] of Object.entries(TERRAIN_COUNTS) as Array<[Terrain, number]>) {
+  for (const [terrain, count] of Object.entries(counts) as Array<[Terrain, number]>) {
     for (let index = 0; index < count; index += 1) terrains.push(terrain);
   }
-  const shuffled = shuffle(rng, terrains);
+  const extras = EXTRA_TERRAIN.slice(0, hexes.length - terrains.length);
+  const shuffled = shuffle(rng, [...terrains, ...extras]);
   hexes.forEach((hex, index) => {
     hex.terrain = shuffled[index] as Terrain;
   });
 }
 
-function assignNumbers(rng: RngState, hexes: Hex[]): void {
+function assignNumbers(rng: RngState, hexes: Hex[], mapId: BoardMapId, expanded: boolean): void {
   const nonDesert = hexes.filter((hex) => hex.terrain !== 'desert');
+  const numberTokens = expanded ? EXPANDED_TOKENS
+    : [...NUMBER_TOKENS, ...EXTRA_TOKENS.slice(0, nonDesert.length - NUMBER_TOKENS.length)];
   for (let attempt = 0; attempt < 500; attempt += 1) {
-    const tokens = shuffle(rng, NUMBER_TOKENS);
+    const tokens = shuffle(rng, numberTokens);
     nonDesert.forEach((hex, index) => {
       hex.token = tokens[index] ?? null;
     });
     if (!hasAdjacentRedNumbers(hexes)) return;
   }
-  // The fallback is deterministic and still valid for the rare pathological seed.
-  nonDesert.forEach((hex, index) => {
-    hex.token = NUMBER_TOKENS[index] ?? null;
-  });
+  if (mapId === 'classic') {
+    // Preserve the classic fallback for existing seeds and replays.
+    nonDesert.forEach((hex, index) => { hex.token = NUMBER_TOKENS[index] ?? null; });
+    return;
+  }
+  // Hexes with the same axial color are never adjacent. The largest class has room for all red tokens.
+  const red = shuffle(rng, numberTokens.filter((number) => number === 6 || number === 8));
+  const other = shuffle(rng, numberTokens.filter((number) => number !== 6 && number !== 8));
+  const groups = [0, 1, 2].map((color) => nonDesert.filter((hex) => ((hex.q - hex.r) % 3 + 3) % 3 === color));
+  groups.sort((a, b) => b.length - a.length);
+  const [largest = []] = groups;
+  const redHexes = new Set(shuffle(rng, largest).slice(0, red.length));
+  for (const hex of nonDesert) hex.token = (redHexes.has(hex) ? red.pop() : other.pop()) ?? null;
 }
 
 function coastalEdges(edges: Edge[]): Edge[] {
   return edges.filter((edge) => edge.hexes.length === 1);
 }
 
-function assignPorts(rng: RngState, hexes: Hex[], vertices: Vertex[], edges: Edge[]): Record<PortId, Port> {
+function assignPorts(rng: RngState, hexes: Hex[], vertices: Vertex[], edges: Edge[], mapId: BoardMapId, expanded: boolean): Record<PortId, Port> {
+  const types = expanded ? [...PORT_TYPES, { ratio: 3 } as const, { ratio: 2, resource: 'sheep' } as const] : PORT_TYPES;
   const coast = coastalEdges(edges);
   const midpoint = (edge: Edge): { x: number; y: number } => {
     const v1 = vertices.find((vertex) => vertex.id === edge.v1);
@@ -247,12 +293,14 @@ function assignPorts(rng: RngState, hexes: Hex[], vertices: Vertex[], edges: Edg
     const b = midpoint(right);
     return Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x);
   });
-  const selected = Array.from({ length: 9 }, (_, index) => {
-    const coastIndex = Math.floor((index * sortedCoast.length) / 9);
-    return sortedCoast[coastIndex];
-  }).filter((edge): edge is Edge => Boolean(edge));
+  const selected = BOARD_MAPS[mapId].rows
+    ? spreadPresetPorts(sortedCoast, hexes, midpoint, types.length)
+    : Array.from({ length: types.length }, (_, index) => {
+      const coastIndex = Math.floor((index * sortedCoast.length) / types.length);
+      return sortedCoast[coastIndex];
+    }).filter((edge): edge is Edge => Boolean(edge));
 
-  const portTypes = shuffle(rng, PORT_TYPES);
+  const portTypes = shuffle(rng, types);
   const ports: Record<PortId, Port> = {};
   selected.forEach((edge, index) => {
     const type = portTypes[index];
@@ -272,11 +320,56 @@ function assignPorts(rng: RngState, hexes: Hex[], vertices: Vertex[], edges: Edg
   return ports;
 }
 
-export function createBoard(rng: RngState): BoardState {
-  const { hexes, vertices, edges } = buildBaseTopology();
-  assignTerrain(rng, hexes);
-  assignNumbers(rng, hexes);
-  const ports = assignPorts(rng, hexes, vertices, edges);
+function spreadPresetPorts(
+  coast: Edge[],
+  hexes: Hex[],
+  midpoint: (edge: Edge) => { x: number; y: number },
+  count: number,
+): Edge[] {
+  const byId = new Map(hexes.map((hex) => [hex.id, hex]));
+  const candidates = coast.flatMap((edge) => {
+    const land = byId.get(edge.hexes[0] ?? '');
+    if (!land) return [];
+    const mid = midpoint(edge);
+    const x = mid.x + .8 * (mid.x - land.x);
+    const y = mid.y + .8 * (mid.y - land.y);
+    // Leave enough water for the dock and ship, including near the edges of narrow channels.
+    return hexes.some((hex) => Math.hypot(hex.x - x, hex.y - y) < 1.3) ? [] : [{ edge, x, y }];
+  });
+  const selected: typeof candidates = [];
+  const occupied = new Set<VertexId>();
+  while (selected.length < count) {
+    let best: (typeof candidates)[number] | undefined;
+    let bestDistance = -1;
+    for (const candidate of candidates) {
+      const { edge, x, y } = candidate;
+      if (occupied.has(edge.v1) || occupied.has(edge.v2)) continue;
+      const distance = Math.min(...selected.map((port) => Math.hypot(port.x - x, port.y - y)));
+      if (distance > bestDistance) {
+        best = candidate;
+        bestDistance = distance;
+      }
+    }
+    if (!best) throw new Error('Map has too few ports');
+    selected.push(best);
+    occupied.add(best.edge.v1).add(best.edge.v2);
+  }
+  return selected.map(({ edge }) => edge);
+}
+
+export function createBoard(
+  rng: RngState,
+  mapId: BoardMapId = 'classic',
+  playerCount = mapId === 'expanded' ? MAX_TABLE_SIZE : DEFAULT_TABLE_SIZE,
+): BoardState {
+  if (!supportsBoardMap(mapId, playerCount)) {
+    throw new Error(`Map ${mapId} does not support ${playerCount} players`);
+  }
+  const expanded = playerCount > DEFAULT_TABLE_SIZE;
+  const { hexes, vertices, edges } = buildTopology(boardCoordinates(mapId, expanded));
+  assignTerrain(rng, hexes, expanded);
+  assignNumbers(rng, hexes, mapId, expanded);
+  const ports = assignPorts(rng, hexes, vertices, edges, mapId, expanded);
 
   const hexesById: Record<HexId, Hex> = {};
   for (const hex of hexes) hexesById[hex.id] = hex;

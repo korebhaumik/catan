@@ -1,5 +1,7 @@
 <script lang="ts">
   import '../app.css';
+  import { dev } from '$app/environment';
+  import { base } from '$app/paths';
   import { PORTRAIT_COLORS } from '@catan/game-engine';
   import { onMount } from 'svelte';
   import { createSettings } from '$lib/ui/settings.svelte';
@@ -10,6 +12,11 @@
   let ready = $state(false);
 
   onMount(() => {
+    if (!dev && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker.register(`${base}/service-worker.js`, { updateViaCache: 'none' }).catch((error) => {
+        console.warn('Could not enable offline play:', error);
+      });
+    }
     try {
       const saved = JSON.parse(localStorage.getItem('catan.ui') ?? '{}');
       for (const key of ['sound', 'ambience', 'reduced', 'patterns', 'particles', 'evening'] as const) {

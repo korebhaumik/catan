@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { canOfferToActiveBot } from '@catan/game-engine';
+  import { BOARD_MAPS, canOfferToActiveBot, defaultBoardMap } from '@catan/game-engine';
   import type { DevCardInstance, DevCardType, EdgeId, GameEvent, HexId, PlayerId, Resource, ResourceMap, VertexId } from '@catan/game-engine';
   import type { GameSession } from '$lib/game/session';
   import Board from '$lib/board/Board.svelte';
@@ -282,7 +282,7 @@
           <header class="chart-heading">
             <div class="chart-title">
               <PixelWord text="ISLAND MAP" /><h1 class="sr-only">Island map</h1>
-              <span>BASE GAME · {view.config.playerCount} SETTLERS</span>
+              <span>{BOARD_MAPS[view.config.mapId ?? defaultBoardMap(view.config.playerCount)].name.toUpperCase()} · {view.config.playerCount} SETTLERS</span>
             </div>
             <div class="roll-display">
               {#if session.turnDeadline != null}<TurnClock deadline={session.turnDeadline} />{/if}

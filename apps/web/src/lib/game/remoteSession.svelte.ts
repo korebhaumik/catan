@@ -1,4 +1,4 @@
-import type { GameCommand, GameView, PortraitColor } from '@catan/game-engine';
+import type { GameCommand, GameView, PortraitColor, TableSize } from '@catan/game-engine';
 import {
   parseServerMessage,
   serializeMessage,
@@ -65,6 +65,7 @@ export class RemoteSession implements GameSession {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
   private closed = false;
+  private networkAvailable = true;
   private awaitingInitialWelcome = false;
   private awaitingAuthWelcome = false;
   private autoDownloadReplay = false;
@@ -89,7 +90,7 @@ export class RemoteSession implements GameSession {
   }
 
   connect(): void {
-    if (this.closed) return;
+    if (this.closed || !this.networkAvailable) return;
     if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
       return;
     }
@@ -98,12 +99,6 @@ export class RemoteSession implements GameSession {
     this.awaitingAuthWelcome = false;
     const socket = new WebSocket(this.url);
     this.socket = socket;
-
-    socket.addEventListener('open', () => {
-      if (this.socket !== socket) return;
-      this.connection = 'online';
-      this.reconnectAttempts = 0;
-    });
 
     socket.addEventListener('message', (event) => {
       if (this.socket !== socket) return;
@@ -124,13 +119,27 @@ export class RemoteSession implements GameSession {
     });
   }
 
-  disconnect(): void {
-    this.closed = true;
+  setNetworkAvailable(available: boolean): void {
+    this.networkAvailable = available;
+    if (available) this.connect();
+    else {
+      this.closeConnection();
+      this.error = null;
+    }
+  }
+
+  private closeConnection(): void {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
-    this.socket?.close();
+    const socket = this.socket;
     this.socket = null;
+    socket?.close();
     this.connection = 'offline';
+  }
+
+  disconnect(): void {
+    this.closed = true;
+    this.closeConnection();
   }
 
   send(command: GameCommand): void {
@@ -156,9 +165,9 @@ export class RemoteSession implements GameSession {
     this.sendMessage({ type: 'rematch' });
   }
 
-  createRoom(name: string, color: PortraitColor): void {
+  createRoom(name: string, color: PortraitColor, capacity: TableSize): void {
     this.rememberName(name);
-    this.sendMessage({ type: 'createRoom', color, name: this.storedName ?? 'Player' });
+    this.sendMessage({ type: 'createRoom', color, capacity, name: this.storedName ?? 'Player' });
   }
 
   joinRoom(roomCode: string, name: string, color: PortraitColor): void {
@@ -232,7 +241,7 @@ export class RemoteSession implements GameSession {
   }
 
   private scheduleReconnect(): void {
-    if (this.closed || this.reconnectTimer) return;
+    if (this.closed || !this.networkAvailable || this.reconnectTimer) return;
     const delay = Math.min(1000 * 2 ** this.reconnectAttempts, 10_000);
     this.reconnectAttempts += 1;
     this.reconnectTimer = setTimeout(() => {
@@ -321,6 +330,8 @@ export class RemoteSession implements GameSession {
     this.token = message.token;
     writeStorage(TOKEN_KEY, message.token);
     this.connection = 'online';
+    this.reconnectAttempts = 0;
+    this.error = null;
     if (message.name) {
       this.storedName = message.name;
       writeStorage(NAME_KEY, message.name);

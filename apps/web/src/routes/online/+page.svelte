@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { BOARD_MAPS, defaultBoardMap, DEFAULT_TABLE_SIZE, type TableSize } from '@catan/game-engine';
+  import { minimumRoomPlayers } from '@catan/protocol';
+  import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { RemoteSession } from '$lib/game/remoteSession.svelte';
   import GameTable from '$lib/components/GameTable.svelte';
@@ -7,6 +9,7 @@
   import { voyageRules } from '$lib/game/voyageOptions';
 
   import PortraitPicker from '$lib/components/PortraitPicker.svelte';
+  import TableSizePicker from '$lib/components/TableSizePicker.svelte';
   import LobbyShell from '$lib/components/LobbyShell.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import PixelButton from '$lib/ui/PixelButton.svelte';
@@ -21,17 +24,23 @@
   let copied = $state(false);
   let copyError = $state<string | null>(null);
   let optionsOpen = $state(false);
+  let capacity = $state<TableSize>(DEFAULT_TABLE_SIZE);
+  let networkAvailable = $state(true);
 
   const room = $derived(session?.room ?? null);
+  const roomCapacity = $derived(room?.capacity ?? DEFAULT_TABLE_SIZE);
+  const minimum = $derived(minimumRoomPlayers(roomCapacity));
   const connectionLabel = $derived(
-    session?.connection === 'online'
+    !networkAvailable
+      ? 'You’re offline. Online play requires an internet connection.'
+      : session?.connection === 'online'
       ? null
       : session?.connection === 'connecting'
         ? 'Connecting…'
         : 'Reconnecting…',
   );
   const isHost = $derived(Boolean(room && session?.humanId === room.hostId));
-  const options = $derived({ rules: voyageRules(room?.config), seed: room?.boardSeed ?? '', turnSeconds: room?.turnSeconds ?? 0 });
+  const options = $derived({ rules: voyageRules(room?.config), mapId: room?.config.mapId, seed: room?.boardSeed ?? '', turnSeconds: room?.turnSeconds ?? 0 });
 
   onMount(() => {
     const queryName = page.url.searchParams.get('name')?.trim();
@@ -44,16 +53,24 @@
     })();
     name = queryName || storedName || 'Player';
     roomCodeInput = page.url.searchParams.get('room')?.trim().toUpperCase().slice(0, 5) ?? '';
-    session = new RemoteSession({ name });
-    session.connect();
-  });
-
-  onDestroy(() => {
-    session?.disconnect();
+    const remote = new RemoteSession({ name });
+    session = remote;
+    function updateNetwork() {
+      networkAvailable = navigator.onLine;
+      remote.setNetworkAvailable(networkAvailable);
+    }
+    updateNetwork();
+    window.addEventListener('online', updateNetwork);
+    window.addEventListener('offline', updateNetwork);
+    return () => {
+      window.removeEventListener('online', updateNetwork);
+      window.removeEventListener('offline', updateNetwork);
+      remote.disconnect();
+    };
   });
 
   function createRoom() {
-    session?.createRoom(name, portraitColor(settings.portrait));
+    session?.createRoom(name, portraitColor(settings.portrait), capacity);
   }
 
   function joinRoom() {
@@ -101,7 +118,7 @@
       </div>
       {#if copyError}<p class="error" role="alert">{copyError}</p>{/if}
 
-      <div class="room-heading"><h3 class="pixel-label">Players · {room.players.length}/4</h3><span>{isHost ? 'You are the host' : 'Waiting for the host'}</span></div>
+      <div class="room-heading"><h3 class="pixel-label">Players · {room.players.length}/{roomCapacity}</h3><span>{isHost ? 'You are the host' : 'Waiting for the host'}</span></div>
       <ul class="seats">
         {#each room.players as player (player.id)}
           <li style:--seat-color={`var(--player-${player.color})`}>
@@ -111,11 +128,13 @@
               <small>{player.id === session?.humanId ? 'You · ' : ''}{player.isHost ? 'Host' : player.isBot ? 'Bot' : player.connected ? 'Settler' : 'Offline'}</small>
             </span>
             {#if isHost && player.isBot}
-              <PixelButton aria-label={`Remove ${player.name}`} onclick={() => session?.removeBot(player.id)}>Remove</PixelButton>
+              <PixelButton aria-label={`Remove ${player.name}`} disabled={!!connectionLabel} onclick={() => session?.removeBot(player.id)}>Remove</PixelButton>
             {/if}
           </li>
         {/each}
-        {#if room.players.length < 4}<li class="open-seat">Open seat · Invite a settler or add a bot</li>{/if}
+        {#each Array.from({ length: roomCapacity - room.players.length }, (_, index) => room.players.length + index + 1) as seat (seat)}
+          <li class="open-seat">Seat {seat} · Open</li>
+        {/each}
       </ul>
 
       <p class="rules-summary">
@@ -123,20 +142,21 @@
         Bank counts {options.rules.hideBankCounts ? 'hidden' : 'visible'}
         {#if options.rules.friendlyRobber} · Friendly robber{/if}
         {#if !options.rules.allowDomesticTrade} · Bank and port trades only{/if}
+        · {BOARD_MAPS[options.mapId ?? defaultBoardMap(roomCapacity)].name} map
       </p>
       <p class="hint">{room.canStart ? (isHost ? 'Your crew is ready to sail.' : 'The crew is ready. The host can start the game.')
-        : room.players.length >= 3 ? 'Waiting for every settler to reconnect.'
-        : 'A voyage needs at least three settlers.'}</p>
+        : room.players.length >= minimum ? 'Waiting for every settler to reconnect.'
+        : `A voyage needs at least ${minimum} settlers. Invite a settler or add a bot.`}</p>
       <div class="room-actions">
-        {#if isHost && room.players.length < 4}
-          <PixelButton icon="settlement" onclick={() => session?.addBot()}>Add bot</PixelButton>
+        {#if isHost && room.players.length < roomCapacity}
+          <PixelButton icon="settlement" disabled={!!connectionLabel} onclick={() => session?.addBot()}>Add bot</PixelButton>
         {/if}
         {#if isHost}
           <PixelButton icon="compass" aria-haspopup="dialog" disabled={session?.connection !== 'online'}
             onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
-          <PixelButton primary icon="ship" disabled={!room.canStart} onclick={() => session?.startGame()}>Start game</PixelButton>
+          <PixelButton primary icon="ship" disabled={!!connectionLabel || !room.canStart} onclick={() => session?.startGame()}>Start game</PixelButton>
         {/if}
-        <PixelButton onclick={leaveRoom}>Leave room</PixelButton>
+        <PixelButton disabled={!!connectionLabel} onclick={leaveRoom}>Leave room</PixelButton>
       </div>
     {:else}
       <p class="hint">Host a new voyage or enter a friend’s room code. Your seat stays reserved if you reconnect.</p>
@@ -145,6 +165,7 @@
         <input bind:value={name} maxlength="24" placeholder="Player" />
       </label>
       <PortraitPicker disabled={session?.connection !== 'online'} />
+      <TableSizePicker bind:value={capacity} label="Room size" disabled={session?.connection !== 'online'} />
       <PixelButton primary class="create" icon="ship" disabled={session?.connection !== 'online'} onclick={createRoom}>Create room</PixelButton>
 
       <form class="join" onsubmit={(event) => { event.preventDefault(); joinRoom(); }}>
@@ -160,9 +181,9 @@
 {/if}
 
 {#if optionsOpen && room?.status === 'lobby' && isHost}
-  <GameOptionsModal {options} bots={room.players.filter((player) => player.isBot)} onClose={() => optionsOpen = false}
+  <GameOptionsModal {options} playerCount={roomCapacity} bots={room.players.filter((player) => player.isBot)} onClose={() => optionsOpen = false}
     onSave={(saved, bots) => {
-      session?.updateRoomOptions({ config: saved.rules, boardSeed: saved.seed, turnSeconds: saved.turnSeconds, bots });
+      session?.updateRoomOptions({ config: { ...saved.rules, mapId: saved.mapId }, boardSeed: saved.seed, turnSeconds: saved.turnSeconds, bots });
       optionsOpen = false;
     }} />
 {/if}

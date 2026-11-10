@@ -1,6 +1,6 @@
 # Catan
 
-A browser-based Colonist/Catan clone for 3–4 players. The rules engine is a pure, deterministic
+A browser-based Colonist/Catan clone for 3–6 players. The rules engine is a pure, deterministic
 TypeScript package; the SvelteKit client runs it locally against bots or talks to an authoritative
 WebSocket server for online rooms.
 
@@ -21,8 +21,12 @@ pnpm install
 pnpm dev          # web on http://localhost:5173 and server on ws://localhost:8787/ws
 ```
 
-Open `http://localhost:5173/` and choose **Start local game** or **Play online**. Online rooms
-need at least 3 seats; the host can fill empty seats with bots.
+Open `http://localhost:5173/` and choose **Start local game** or **Play online**. A four-seat
+online room can start with three players. Five- and six-seat rooms must fill every seat and
+use a 30-hex board with a larger bank and development deck. Hosts can fill open seats with bots.
+In **Board & bot options**, tables of three to six can choose Lagoon, Long Coast, Peninsula, or Highlands.
+Each preset has a 30-hex layout for five or six players. Reuse the same map, size, and world seed to
+reproduce its terrain, numbers, and ports.
 
 Useful individual commands:
 
@@ -31,10 +35,15 @@ pnpm dev:web
 pnpm dev:server
 pnpm test          # engine, protocol and server unit/integration tests
 pnpm test:e2e      # Playwright (starts both dev servers when needed)
+pnpm test:pwa      # production preview with desktop and mobile Chromium tests
 pnpm check         # svelte-check
 pnpm typecheck
 pnpm build
 ```
+
+On the HTTPS site, use your browser’s install or add-to-home-screen command to launch Catan
+as an app. After an online visit has cached the game, the homepage and new local bot games work
+offline. A new version takes over after all open Catan tabs and app windows close.
 
 Server environment variables: `PORT` (default `8787`), `HOST` (default `0.0.0.0`),
 `BOT_DELAY_MS` (default `450`). The web client can point at a different server with

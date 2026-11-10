@@ -18,7 +18,7 @@ import {
 } from '../src';
 
 function makeGame(players = 3, config: Parameters<typeof createGame>[0]['config'] = {}): GameState {
-  const colors = ['red', 'blue', 'white', 'orange'] as const;
+  const colors = ['red', 'blue', 'white', 'orange', 'green', 'purple'] as const;
   return createGame({
     seed: `scenario-${players}`,
     config,
@@ -133,6 +133,24 @@ function findHexAndVertex(state: GameState): { hexId: string; vertexId: VertexId
 function emptyOffer(): { wood: number; brick: number; sheep: number; wheat: number; ore: number } {
   return { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
 }
+
+it('trades with the sixth seat while conserving the larger resource supply', () => {
+  const state = makeGame(6);
+  setTurn(state, 'p0');
+  give(state, 'p0', 'wood', 1);
+  give(state, 'p5', 'ore', 1);
+  const offered = applyCommand(state, 'p0', {
+    type: 'offerTrade', offer: { ...emptyOffer(), wood: 1 }, request: { ...emptyOffer(), ore: 1 },
+  });
+  if (!offered.ok || !offered.state.trade) throw new Error('Trade could not be offered');
+  const accepted = applyCommand(offered.state, 'p5', {
+    type: 'respondTrade', offerId: offered.state.trade.id, accept: true,
+  });
+  if (!accepted.ok) throw new Error(accepted.error.message);
+  expect(accepted.state.players[0]?.resources).toEqual({ ...emptyOffer(), ore: 1 });
+  expect(accepted.state.players[5]?.resources).toEqual({ ...emptyOffer(), wood: 1 });
+  expect(accepted.state.bank).toEqual(state.bank);
+});
 
 describe('robber and discard scenarios', () => {
   it('rolls a forced seven, discards, moves the robber and steals', () => {

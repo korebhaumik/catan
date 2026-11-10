@@ -1,14 +1,16 @@
 import type { GameConfig, GameState, PlayerInput, PlayerState } from '../model/types';
+import { DEFAULT_TABLE_SIZE, MAX_TABLE_SIZE } from '../model/types';
 import { createRng } from '../rng';
 import { createBoard } from '../board/topology';
-import { emptyResources } from '../model/resources';
+import { defaultBoardMap } from '../board/presets';
+import { bankSupply, emptyResources } from '../model/resources';
 import { createDevDeck } from '../rules/development';
 
 export const MIN_VICTORY_POINTS = 5;
 export const MAX_VICTORY_POINTS = 20;
 
 export const DEFAULT_CONFIG: GameConfig = {
-  playerCount: 4,
+  playerCount: DEFAULT_TABLE_SIZE,
   victoryPoints: 10,
   hideBankCounts: true,
   bankScarcity: true,
@@ -29,13 +31,16 @@ export interface CreateGameOptions {
 
 export function createGame(options: CreateGameOptions): GameState {
   const config: GameConfig = { ...DEFAULT_CONFIG, ...options.config, playerCount: options.players.length };
-  if (options.players.length < 2 || options.players.length > 4) {
-    throw new Error('Catan requires 2-4 players');
+  if (config.playerCount < 2 || config.playerCount > MAX_TABLE_SIZE) {
+    throw new Error(`Catan requires 2-${MAX_TABLE_SIZE} players`);
   }
+  const expanded = config.playerCount > DEFAULT_TABLE_SIZE;
+  const mapId = config.mapId ?? defaultBoardMap(config.playerCount);
   const seed = options.seed ?? `${Date.now()}-${Math.random()}`;
   const rng = createRng(seed);
-  const board = createBoard(options.boardSeed ? createRng(options.boardSeed) : rng);
-  const bank = { wood: 19, brick: 19, sheep: 19, wheat: 19, ore: 19 };
+  const board = createBoard(options.boardSeed ? createRng(options.boardSeed) : rng, mapId, config.playerCount);
+  const supply = bankSupply(config.playerCount);
+  const bank = { wood: supply, brick: supply, sheep: supply, wheat: supply, ore: supply };
   const players: PlayerState[] = options.players.map((player, seat) => ({
     id: player.id,
     seat,
@@ -60,7 +65,7 @@ export function createGame(options: CreateGameOptions): GameState {
     board,
     players,
     bank,
-    devDeck: createDevDeck(rng),
+    devDeck: createDevDeck(rng, expanded),
     devCardCounter: 0,
     turnNumber: 0,
     turn: {

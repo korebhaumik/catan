@@ -1,5 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
+test('a six-player local voyage shows all settlers on the expanded board', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '6 players' }).click();
+  await page.getByRole('button', { name: 'Board & bot options' }).click();
+  const options = page.getByRole('dialog', { name: 'Board & bot options' });
+  await options.getByLabel('Bot 5 name').fill('Sage');
+  await options.getByRole('button', { name: 'Save options' }).click();
+  await page.getByRole('button', { name: 'Start local game' }).click();
+  await expect(page.locator('.hex-tile')).toHaveCount(30);
+  const settlers = page.getByRole('complementary', { name: 'Settlers' });
+  await expect(settlers.getByRole('button', { name: /Highlight .+ on the map/ })).toHaveCount(6);
+  await expect(settlers.getByRole('button', { name: 'Highlight Sage on the map' })).toBeVisible();
+});
+
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (message) => {

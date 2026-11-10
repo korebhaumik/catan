@@ -10,6 +10,7 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "test:e2e": "playwright test",
+    "test:pwa": "pnpm --filter @catan/web build && playwright test --config playwright.pwa.config.ts",
     "typecheck": "pnpm -r typecheck",
     "check": "pnpm -r check"
   },

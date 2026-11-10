@@ -1,11 +1,13 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import {
+  DEFAULT_TABLE_SIZE,
   applyCommand,
   chooseBotCommand,
   createGame,
   expiredTurnMove,
   PORTRAIT_COLORS,
+  supportsBoardMap,
   toView,
   type CommandEnvelope,
   type GameCommand,
@@ -14,8 +16,10 @@ import {
   type PortraitColor,
   type PlayerId,
   type PlayerInput,
+  type TableSize,
 } from '@catan/game-engine';
 import {
+  minimumRoomPlayers,
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
   parseClientMessage,
@@ -31,9 +35,7 @@ import {
 } from '@catan/protocol';
 
 const BOT_COLORS = [...PORTRAIT_COLORS].reverse();
-const BOT_NAMES = ['Ada', 'Boris', 'Cleo', 'Dara'];
-const MAX_PLAYERS = 4;
-const MIN_PLAYERS = 3;
+const BOT_NAMES = ['Ada', 'Boris', 'Cleo', 'Dara', 'Eli'];
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export interface Session {
@@ -56,6 +58,7 @@ interface RoomPlayer {
 interface Room {
   code: string;
   hostId: PlayerId;
+  capacity: TableSize;
   players: RoomPlayer[];
   status: RoomStatus;
   createdAt: number;
@@ -157,7 +160,7 @@ export class RoomManager {
         this.handleAuth(session, message.token, message.name);
         return;
       case 'createRoom':
-        this.handleCreateRoom(session, message.name, message.config, message.color);
+        this.handleCreateRoom(session, message);
         return;
       case 'joinRoom':
         this.handleJoinRoom(session, message.roomCode, message.name, message.color);
@@ -240,18 +243,21 @@ export class RoomManager {
 
   private handleCreateRoom(
     session: Session,
-    name: string,
-    config: GameConfigPatch | undefined,
-    color: PortraitColor = PORTRAIT_COLORS[0],
+    { name, config, color = PORTRAIT_COLORS[0], capacity = DEFAULT_TABLE_SIZE }: Extract<ClientMessage, { type: 'createRoom' }>,
   ): void {
     if (session.roomCode) {
       this.fail(session, 'INVALID_STATE', 'You are already in a room.');
+      return;
+    }
+    if (config?.mapId && !supportsBoardMap(config.mapId, capacity)) {
+      this.fail(session, 'INVALID_STATE', 'That map does not support the selected room size.');
       return;
     }
     const code = this.allocateRoomCode();
     const room: Room = {
       code,
       hostId: session.playerId,
+      capacity,
       players: [
         {
           id: session.playerId,
@@ -306,7 +312,7 @@ export class RoomManager {
       this.fail(session, 'GAME_IN_PROGRESS', 'That game has already started.');
       return;
     }
-    if (room.players.length >= MAX_PLAYERS) {
+    if (room.players.length >= room.capacity) {
       this.fail(session, 'ROOM_FULL', 'That room is full.');
       return;
     }
@@ -369,7 +375,7 @@ export class RoomManager {
   private handleAddBot(session: Session): void {
     const room = this.requireHostedLobby(session);
     if (!room) return;
-    if (room.players.length >= MAX_PLAYERS) {
+    if (room.players.length >= room.capacity) {
       this.fail(session, 'INVALID_STATE', 'The room is already full.');
       return;
     }
@@ -404,6 +410,10 @@ export class RoomManager {
   private handleUpdateRoomOptions(session: Session, options: Extract<ClientMessage, { type: 'updateRoomOptions' }>): void {
     const room = this.requireHostedLobby(session);
     if (!room) return;
+    if (options.config.mapId && !supportsBoardMap(options.config.mapId, room.capacity)) {
+      this.fail(session, 'INVALID_STATE', 'That map does not support the selected room size.');
+      return;
+    }
     const names = new Map(options.bots.map(({ playerId, name }) => [playerId, name]));
     if ([...names.keys()].some((id) => !room.players.some((player) => player.id === id && player.isBot))) {
       this.fail(session, 'INVALID_STATE', 'You can only rename bots in this room.');
@@ -419,11 +429,12 @@ export class RoomManager {
   private handleStartGame(session: Session): void {
     const room = this.requireHostedLobby(session);
     if (!room) return;
-    if (room.players.length < MIN_PLAYERS || room.players.length > MAX_PLAYERS) {
+    const minimum = minimumRoomPlayers(room.capacity);
+    if (room.players.length < minimum) {
       this.fail(
         session,
         'INVALID_STATE',
-        `A game needs ${MIN_PLAYERS} to ${MAX_PLAYERS} players. Add bots to fill empty seats.`,
+        `A game needs at least ${minimum} players. Add bots to fill empty seats.`,
       );
       return;
     }
@@ -700,14 +711,14 @@ export class RoomManager {
       code: room.code,
       status: room.status,
       hostId: room.hostId,
+      capacity: room.capacity,
       players,
       config: room.config,
       boardSeed: room.boardSeed,
       turnSeconds: room.turnSeconds,
       canStart:
         room.status === 'lobby' &&
-        room.players.length >= MIN_PLAYERS &&
-        room.players.length <= MAX_PLAYERS &&
+        room.players.length >= minimumRoomPlayers(room.capacity) &&
         room.players.every((player) => player.isBot || player.connected),
       createdAt: room.createdAt,
       startedAt: room.startedAt,
@@ -770,6 +781,7 @@ export class RoomManager {
   private normalizeConfig(patch: GameConfigPatch | undefined): Partial<GameConfig> {
     if (!patch) return {};
     const config: Partial<GameConfig> = {};
+    if (patch.mapId !== undefined) config.mapId = patch.mapId;
     if (patch.victoryPoints !== undefined) config.victoryPoints = patch.victoryPoints;
     if (patch.hideBankCounts !== undefined) config.hideBankCounts = patch.hideBankCounts;
     if (patch.bankScarcity !== undefined) config.bankScarcity = patch.bankScarcity;

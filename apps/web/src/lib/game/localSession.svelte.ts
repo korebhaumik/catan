@@ -2,37 +2,45 @@ import {
   applyCommand,
   chooseBotCommand,
   createGame,
+  DEFAULT_TABLE_SIZE,
   expiredTurnMove,
   isTradeResponder,
   PORTRAIT_COLORS,
+  supportsBoardMap,
+  TABLE_SIZES,
   toView,
   type GameCommand,
   type GameState,
   type GameView,
   type PlayerColor,
   type PlayerId,
+  type TableSize,
 } from '@catan/game-engine';
 import type { GameSession } from './session';
 import { DEFAULT_LOCAL_TURN_SECONDS, readVoyageOptions, type VoyageOptions } from './voyageOptions';
 
-const BOT_NAMES = ['Ada', 'Boris', 'Cleo'];
+export const DEFAULT_BOT_NAMES = ['Ada', 'Boris', 'Cleo', 'Dara', 'Eli'];
 const COLORS: readonly PlayerColor[] = PORTRAIT_COLORS;
 const BOT_TRADE_WINDOW_MS = 15_000;
 
 type LocalSetup = Partial<VoyageOptions> & {
-  playerCount?: 3 | 4;
+  playerCount?: TableSize;
   color?: PlayerColor;
   botNames?: string[];
 };
 
-export function localSetup(params: URLSearchParams): LocalSetup {
+export function localSetup(params: URLSearchParams): LocalSetup | null {
   const requested = params.get('color');
   const color = requested === 'white' || requested === 'brown' ? requested : COLORS.find((entry) => entry === requested);
+  const requestedCount = params.get('players');
+  const playerCount = requestedCount === null ? DEFAULT_TABLE_SIZE : TABLE_SIZES.find((count) => String(count) === requestedCount);
+  const options = readVoyageOptions(params);
+  if (params.has('map') && (!options.mapId || !playerCount || !supportsBoardMap(options.mapId, playerCount))) return null;
   return {
-    ...readVoyageOptions(params),
-    playerCount: params.get('players') === '3' ? 3 : 4,
+    ...options,
+    playerCount: playerCount ?? DEFAULT_TABLE_SIZE,
     color,
-    botNames: BOT_NAMES.map((fallback, index) => params.get(`bot${index + 1}`)?.trim().slice(0, 18) || fallback),
+    botNames: DEFAULT_BOT_NAMES.map((fallback, index) => params.get(`bot${index + 1}`)?.trim().slice(0, 18) || fallback),
   };
 }
 
@@ -92,17 +100,22 @@ export class LocalGameSession implements GameSession {
 
   private createState(humanName: string): GameState {
     const color = this.setup.color ?? 'red';
-    const botColors = COLORS.filter((entry) => entry !== color).slice(0, (this.setup.playerCount ?? 4) - 1);
+    const botColors = COLORS.filter((entry) => entry !== color).slice(0, (this.setup.playerCount ?? DEFAULT_TABLE_SIZE) - 1);
     const instance = `${Date.now()}-${Math.random()}`;
     return createGame({
       seed: this.setup.seed || instance,
       gameId: `game-${instance}`,
-      config: { ...this.setup.rules, allowOffersToActiveBot: true, closeDeclinedTrades: true },
+      config: {
+        ...this.setup.rules,
+        ...(this.setup.mapId ? { mapId: this.setup.mapId } : {}),
+        allowOffersToActiveBot: true,
+        closeDeclinedTrades: true,
+      },
       players: [
         { id: this.humanId, name: humanName, color },
         ...botColors.map((color, index) => ({
           id: `bot-${index}`,
-          name: this.setup.botNames?.[index] ?? BOT_NAMES[index],
+          name: this.setup.botNames?.[index] ?? DEFAULT_BOT_NAMES[index],
           color,
           isBot: true,
         })),

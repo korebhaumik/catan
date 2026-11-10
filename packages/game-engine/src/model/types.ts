@@ -21,6 +21,12 @@ export type DevCardType =
 export const PORTRAIT_COLORS = ['red', 'teal', 'purple', 'orange', 'green', 'blue'] as const;
 export type PortraitColor = (typeof PORTRAIT_COLORS)[number];
 export type PlayerColor = PortraitColor | 'white' | 'brown';
+export const DEFAULT_TABLE_SIZE = 4;
+export const MAX_TABLE_SIZE = 6;
+export const TABLE_SIZES = [3, DEFAULT_TABLE_SIZE, 5, MAX_TABLE_SIZE] as const;
+export type TableSize = (typeof TABLE_SIZES)[number];
+export const BOARD_MAP_IDS = ['classic', 'expanded', 'lagoon', 'long-coast', 'peninsula', 'highlands'] as const;
+export type BoardMapId = (typeof BOARD_MAP_IDS)[number];
 
 export type PlayerId = string;
 export type HexId = string;
@@ -80,6 +86,7 @@ export interface BoardState {
 
 export interface GameConfig {
   playerCount: number;
+  mapId?: BoardMapId;
   victoryPoints: number;
   hideBankCounts?: boolean;
   bankScarcity: boolean;

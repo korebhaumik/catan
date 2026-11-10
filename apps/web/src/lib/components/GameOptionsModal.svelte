@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { MAX_VICTORY_POINTS, MIN_VICTORY_POINTS } from '@catan/game-engine';
+  import { BOARD_MAP_IDS, BOARD_MAPS, defaultBoardMap, MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, supportsBoardMap, type TableSize } from '@catan/game-engine';
   import { MAX_BOARD_SEED_LENGTH, MAX_TURN_SECONDS } from '@catan/protocol';
   import type { VoyageOptions } from '$lib/game/voyageOptions';
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import PixelModal from '$lib/ui/PixelModal.svelte';
 
-  let { options, bots, onSave, onClose }: {
+  let { options, playerCount, bots, onSave, onClose }: {
     options: VoyageOptions;
+    playerCount: TableSize;
     bots: { id: string; name: string }[];
     onSave: (options: VoyageOptions, bots: { playerId: string; name: string }[]) => void;
     onClose: () => void;
@@ -20,6 +21,7 @@
     const fields = new FormData(event.currentTarget);
     const value = (key: string) => String(fields.get(key) ?? '').trim();
     onSave({
+      mapId: BOARD_MAP_IDS.find((mapId) => mapId === value('map')),
       seed: value('seed'),
       turnSeconds: Number(value('turnSeconds')),
       rules: {
@@ -59,10 +61,21 @@
     <fieldset>
       <legend class="pixel-label">Island &amp; crew</legend>
       <label class="field">
+        <span>Board map</span>
+        <select name="map" value={options.mapId ?? defaultBoardMap(playerCount)}>
+          {#each BOARD_MAP_IDS as mapId (mapId)}
+            {@const map = BOARD_MAPS[mapId]}
+            <option value={mapId} disabled={!supportsBoardMap(mapId, playerCount)}>
+              {map.name} · {map.seats[0]}–{map.seats.at(-1)} players
+            </option>
+          {/each}
+        </select>
+      </label>
+      <label class="field">
         <span>World seed (optional)</span>
         <input name="seed" value={options.seed} maxlength={MAX_BOARD_SEED_LENGTH} placeholder="Random each voyage" />
       </label>
-      <p class="muted">Reuse a seed to get the same island map.</p>
+      <p class="muted">Reuse the same map, board size, and seed to get the same tiles, numbers, and ports.</p>
       {#if bots.length}
         <div class="fields">
           {#each bots as bot, i (bot.id)}

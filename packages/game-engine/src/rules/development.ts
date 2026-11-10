@@ -2,13 +2,14 @@ import type { DevCardType, GameState, PlayerId } from '../model/types';
 import { shuffle } from '../rng';
 import type { RngState } from '../model/types';
 
-export function createDevDeck(rng: RngState): DevCardType[] {
+export function createDevDeck(rng: RngState, expanded = false): DevCardType[] {
+  const progressCards = expanded ? 3 : 2;
   const deck: DevCardType[] = [
-    ...Array.from({ length: 14 }, () => 'knight' as const),
+    ...Array.from({ length: expanded ? 20 : 14 }, () => 'knight' as const),
     ...Array.from({ length: 5 }, () => 'victoryPoint' as const),
-    ...Array.from({ length: 2 }, () => 'roadBuilding' as const),
-    ...Array.from({ length: 2 }, () => 'yearOfPlenty' as const),
-    ...Array.from({ length: 2 }, () => 'monopoly' as const),
+    ...Array.from({ length: progressCards }, () => 'roadBuilding' as const),
+    ...Array.from({ length: progressCards }, () => 'yearOfPlenty' as const),
+    ...Array.from({ length: progressCards }, () => 'monopoly' as const),
   ];
   return shuffle(rng, deck);
 }

@@ -2,14 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   applyCommand,
   chooseBotCommand,
+  createBoard,
   createGame,
+  createRng,
   getHexNeighbors,
+  PORTRAIT_COLORS,
+  replayCommands,
   stateHash,
   toView,
   type CommandEnvelope,
   type GameCommand,
   type GameState,
   type PlayerId,
+  type PlayerInput,
 } from '../src';
 
 function rng(seed: number): () => number {
@@ -32,10 +37,10 @@ function actorFor(state: GameState): PlayerId | null {
   return state.phase.playerId;
 }
 
-function playBotGame(seed: string, maxCommands = 8000): { state: GameState; commands: CommandEnvelope[] } {
+function playBotGame(seed: string, maxCommands = 8000, players?: PlayerInput[]): { state: GameState; commands: CommandEnvelope[] } {
   let state = createGame({
     seed,
-    players: [
+    players: players ?? [
       { id: 'p0', name: 'Ada', color: 'red', isBot: true },
       { id: 'p1', name: 'Boris', color: 'blue', isBot: true },
       { id: 'p2', name: 'Cleo', color: 'white', isBot: true },
@@ -63,6 +68,63 @@ function playBotGame(seed: string, maxCommands = 8000): { state: GameState; comm
 }
 
 describe('board topology', () => {
+  const referenceMaps = [
+    ['lagoon', 24],
+    ['long-coast', 20],
+    ['peninsula', 25],
+    ['highlands', 24],
+  ] as const;
+  const layouts = referenceMaps.flatMap(([mapId, baseTileCount]) =>
+    [4, 5, 6].map((seats) => ({ mapId, seats, tileCount: seats > 4 ? 30 : baseTileCount })));
+
+  it.each(layouts)('builds and replays $mapId for $seats players', ({ mapId, seats, tileCount }) => {
+    const players = PORTRAIT_COLORS.slice(0, seats).map((color) => ({ id: color, name: color, color }));
+    const options = { seed: 'game', boardSeed: 'island', config: { mapId }, players };
+    const initial = createGame(options);
+    const board = initial.board;
+    const hexes = Object.values(board.hexes);
+    const neighbors = getHexNeighbors(board.hexes);
+    expect(hexes).toHaveLength(tileCount);
+    expect(board).toEqual(createBoard(createRng('island'), mapId, seats));
+    const arrangement = (hexes: GameState['board']['hexes']) =>
+      Object.values(hexes).map(({ terrain, token }) => [terrain, token]);
+    expect(arrangement(board.hexes)).not.toEqual(arrangement(createBoard(createRng('next-island'), mapId, seats).hexes));
+    expect(board.hexes[board.robberHex]?.terrain).toBe('desert');
+    expect(hexes.filter(({ terrain }) => terrain === 'desert')).toHaveLength(seats > 4 || mapId === 'peninsula' ? 2 : 1);
+    for (const hex of hexes) {
+      if (hex.terrain === 'desert') expect(hex.token).toBeNull();
+      else expect(hex.token).toBeTypeOf('number');
+      if (hex.token === 6 || hex.token === 8) {
+        const adjacent = (neighbors.get(hex.id) ?? []).map((id) => board.hexes[id]?.token);
+        expect(adjacent).not.toContain(6);
+        expect(adjacent).not.toContain(8);
+      }
+    }
+    const ports = Object.values(board.ports);
+    expect(ports).toHaveLength(seats > 4 ? 11 : 9);
+    expect(new Set(ports.flatMap(({ vertices }) => vertices)).size).toBe(ports.length * 2);
+    for (const port of ports) {
+      expect(board.edges[port.edgeId]?.hexes).toHaveLength(1);
+      expect(board.edges[port.edgeId]).toMatchObject({ v1: port.vertices[0], v2: port.vertices[1] });
+    }
+    let state = initial;
+    const commands: CommandEnvelope[] = [];
+    for (let step = 0; step < seats * 4; step += 1) {
+      const playerId = actorFor(state);
+      const command = playerId && chooseBotCommand(state, playerId, () => .5);
+      if (!playerId || !command) throw new Error('No legal setup action');
+      const result = applyCommand(state, playerId, command);
+      if (!result.ok) throw new Error(result.error.message);
+      state = result.state;
+      commands.push({ commandId: String(step), playerId, command });
+    }
+    expect(state.phase.kind).toBe('turn');
+    expect(Object.keys(state.board.buildings)).toHaveLength(seats * 2);
+    const replay = replayCommands(createGame({ ...options, config: initial.config }), commands);
+    expect(replay.error).toBeNull();
+    expect(stateHash(replay.state)).toBe(stateHash(state));
+  });
+
   it('builds the canonical 19/54/72 board with 9 ports', () => {
     const state = createGame({
       seed: 'topology',
@@ -122,6 +184,39 @@ describe('board topology', () => {
 });
 
 describe('engine simulation', () => {
+  it.each([5, 6])('completes and replays a %i-seat game on a 30-hex board', (count) => {
+    const seed = `expanded-${count}`;
+    const players = PORTRAIT_COLORS.slice(0, count).map((color, index) => ({
+      id: `p${index}`, name: color, color, isBot: true,
+    }));
+    const initial = createGame({ seed, players });
+    const hexes = Object.values(initial.board.hexes);
+    expect(hexes).toHaveLength(30);
+    expect(hexes.filter((hex) => hex.token === null)).toHaveLength(2);
+    expect(hexes.filter((hex) => hex.terrain === 'desert')).toHaveLength(2);
+    expect(Object.keys(initial.board.ports)).toHaveLength(11);
+    expect(Object.values(initial.bank)).toEqual([24, 24, 24, 24, 24]);
+    expect(initial.devDeck).toHaveLength(34);
+    const neighbors = getHexNeighbors(initial.board.hexes);
+    for (const hex of hexes.filter((hex) => hex.token === 6 || hex.token === 8)) {
+      expect((neighbors.get(hex.id) ?? []).map((id) => initial.board.hexes[id]?.token)).not.toContain(6);
+      expect((neighbors.get(hex.id) ?? []).map((id) => initial.board.hexes[id]?.token)).not.toContain(8);
+    }
+
+    const { state, commands } = playBotGame(seed, 12000, players);
+    const seats = players.map((player) => player.id);
+    const setup = commands.filter(({ command }) => command.type === 'placeSetupSettlement');
+    expect(setup.map(({ playerId }) => playerId)).toEqual([...seats, ...[...seats].reverse()]);
+    const turns = state.log.filter(({ type }) => type === 'turnStarted').map(({ playerId }) => playerId);
+    expect(turns.slice(0, count + 1)).toEqual([...seats, seats[0]]);
+    expect(state.log.some(({ type, data }) =>
+      type === 'resourcesProduced' && Object.keys(data?.production ?? {}).length > 0)).toBe(true);
+    expect(state.winnerId).toBeTruthy();
+    const replay = replayCommands(initial, commands);
+    expect(replay.error).toBeNull();
+    expect(stateHash(replay.state)).toBe(stateHash(state));
+  }, 30_000);
+
   it('plays complete bot games and replays deterministically', () => {
     const first = playBotGame('simulation-1');
     expect(first.state.phase.kind).toBe('gameOver');

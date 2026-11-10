@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { EdgeId, GameEvent, GameView, HexId, PlayerColor, PlayerId, VertexId } from '@catan/game-engine';
-  import { TERRAIN_RESOURCE } from '@catan/game-engine';
+  import { BOARD_MAPS, TERRAIN_RESOURCE } from '@catan/game-engine';
   import { getSettings } from '$lib/ui/settings.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import BuildingSprite from '$lib/sprites/BuildingSprite.svelte';
@@ -31,7 +31,7 @@
   // the engine can freeze the original topology after the first local command.
   const map = untrack(() => {
     const { hexes, ports, vertices, edges } = $state.snapshot(view.board);
-    return { hexes: Object.values(hexes), ports: Object.values(ports), vertices, edges };
+    return { hexes: Object.values(hexes), hexById: hexes, ports: Object.values(ports), vertices, edges };
   });
   const players = untrack(() => new Map(view.players.map(({ id, name, color }) => [id, { name, color }])));
   const myColor = $derived(players.get(view.viewerId ?? '')?.color ?? 'red');
@@ -55,8 +55,11 @@
     }
   }
 
-  const boardWidth = 724;
-  const boardHeight = 660;
+  const mapVertices = Object.values(map.vertices);
+  const boardWidth = Math.max(724, 2 * Math.ceil(radius * Math.max(...mapVertices.map(({ x }) => Math.abs(x)))) + 186);
+  const boardHeight = Math.max(660, 2 * Math.ceil(radius * Math.max(...mapVertices.map(({ y }) => Math.abs(y)))) + 164);
+  const waveWidth = boardWidth + 124;
+  const waveHeight = boardHeight - 8;
   let frame: HTMLElement;
   let viewportSize = $state<DOMRectReadOnly>();
   let zoom = $state(1);
@@ -151,14 +154,18 @@
     return { destroy: () => node.removeEventListener('wheel', wheel) };
   }
 
-  function portPosition(x: number, y: number) {
-    const length = Math.hypot(x, y) || 1;
-    return { x: x * radius + x / length * 43, y: y * radius + y / length * 43 };
+  function portPosition(x: number, y: number, edgeId: EdgeId) {
+    const preset = view.config.mapId && BOARD_MAPS[view.config.mapId].rows;
+    const land = preset ? map.hexById[map.edges[edgeId].hexes[0]] : undefined;
+    const dx = x - (land?.x ?? 0);
+    const dy = y - (land?.y ?? 0);
+    const length = Math.hypot(dx, dy) || 1;
+    return { x: x * radius + dx / length * 43, y: y * radius + dy / length * 43 };
   }
 
   const waves = Array.from({ length: 108 }, (_, i) => ({
-    x: ((i * 167 + 38) % 848) - 424,
-    y: ((i * 83 + 18) % 652) - 326,
+    x: ((i * 167 + 38) % waveWidth) - waveWidth / 2,
+    y: ((i * 83 + 18) % waveHeight) - waveHeight / 2,
     opacity: i % 3 ? .32 : .55,
   }));
   const leaves = Array.from({ length: 12 }, (_, i) => ({ x: (i * 89 % 710) - 355, y: (i * 67 % 510) - 255 }));
@@ -194,7 +201,8 @@
             shape-rendering="crispEdges" opacity={wave.opacity} transform={`translate(${wave.x} ${wave.y})`} />
         {/each}
       </g>
-      <rect x="-409" y="-312" width="818" height="624" fill="url(#map-grid)" pointer-events="none" />
+      <rect x={-(boardWidth + 94) / 2} y={-(boardHeight - 36) / 2} width={boardWidth + 94} height={boardHeight - 36}
+        fill="url(#map-grid)" pointer-events="none" />
       <g aria-hidden="true" pointer-events="none">
         {#each map.hexes as hex (hex.id)}
           <use href="#hex-shape" transform={`translate(${hex.x * radius} ${hex.y * radius + 5})`}
@@ -230,7 +238,7 @@
       {/if}
 
       {#each map.ports as port (port.id)}
-        {@const dock = portPosition(port.x, port.y)}
+        {@const dock = portPosition(port.x, port.y, port.edgeId)}
         {@const claimedVertex = port.vertices.find((id) => board.buildings[id])}
         {@const building = claimedVertex ? board.buildings[claimedVertex] : undefined}
         <HarborSprite {dock} vertices={mapPortVertices(port, position)} ratio={port.ratio}

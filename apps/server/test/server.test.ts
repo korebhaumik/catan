@@ -107,6 +107,54 @@ describe('catan websocket server', () => {
     return client;
   }
 
+  it('enforces a six-seat capacity and restores the last seat after reconnecting', async () => {
+    const host = await connect();
+    host.socket.send(JSON.stringify({ type: 'createRoom', name: 'Host', capacity: 7 }));
+    expect((await host.waitFor('error')).code).toBe('BAD_MESSAGE');
+    host.send({ type: 'createRoom', name: 'Host', capacity: 6, config: { mapId: 'classic' } });
+    expect((await host.waitFor('error')).code).toBe('INVALID_STATE');
+    host.send({ type: 'createRoom', name: 'Host', capacity: 6, config: { mapId: 'lagoon' } });
+    const { room } = await host.waitFor('room');
+    expect(room.capacity).toBe(6);
+    expect(room.config.mapId).toBe('lagoon');
+    host.send({
+      type: 'updateRoomOptions', config: { mapId: 'highlands' }, boardSeed: 'six-player-island', turnSeconds: 0, bots: [],
+    });
+    await host.waitFor('room', ({ room }) => room.config.mapId === 'highlands');
+    for (let seats = 2; seats <= 5; seats += 1) {
+      host.send({ type: 'addBot' });
+      expect((await host.waitFor('room', (message) => message.room.players.length === seats)).room.canStart).toBe(false);
+    }
+    host.send({ type: 'startGame' });
+    expect((await host.waitFor('error')).code).toBe('INVALID_STATE');
+
+    const guest = await connect();
+    const { token, playerId } = await guest.waitFor('welcome');
+    guest.send({ type: 'joinRoom', roomCode: room.code, name: 'Guest' });
+    const full = (await host.waitFor('room', (message) => message.room.players.length === 6)).room;
+    expect(full.canStart).toBe(true);
+    expect(new Set(full.players.map((player) => player.color)).size).toBe(6);
+    expect(full.players[5]).toMatchObject({ id: playerId, seat: 5 });
+
+    const extra = await connect();
+    extra.send({ type: 'joinRoom', roomCode: room.code, name: 'Extra' });
+    expect((await extra.waitFor('error')).code).toBe('ROOM_FULL');
+    host.send({ type: 'addBot' });
+    expect((await host.waitFor('error')).code).toBe('INVALID_STATE');
+
+    host.send({ type: 'startGame' });
+    const original = (await guest.waitFor('view')).view;
+    expect(original.board).toEqual(createBoard(createRng('six-player-island'), 'highlands', 6));
+    guest.close();
+    await host.waitFor('room', (message) => message.room.players[5]?.connected === false);
+    const returned = await connect();
+    returned.send({ type: 'auth', token });
+    const restored = (await returned.waitFor('view')).view;
+    expect(restored.me?.id).toBe(playerId);
+    expect(restored.players[5]).toMatchObject({ id: playerId, seat: 5, connected: true });
+    expect(restored.board).toEqual(original.board);
+  });
+
   it('runs a room with a bot, rejects illegal commands, reconnects and replays', async () => {
     const host = await connect();
     const hostWelcome = await host.waitFor('welcome');
@@ -312,7 +360,7 @@ describe('catan websocket server', () => {
     if (!bot) throw new Error('Expected a bot');
     const options = {
       type: 'updateRoomOptions',
-      config: { victoryPoints: 8, hideBankCounts: false },
+      config: { victoryPoints: 8, hideBankCounts: false, mapId: 'peninsula' },
       boardSeed: 'shared-island',
       turnSeconds: 1,
       bots: [{ playerId: bot.id, name: 'Sage' }],
@@ -322,6 +370,8 @@ describe('catan websocket server', () => {
     expect((await guest.waitFor('error')).code).toBe('NOT_HOST');
     host.send({ ...options, config: { victoryPoints: 21 } });
     expect((await host.waitFor('error')).code).toBe('BAD_MESSAGE');
+    host.send({ ...options, config: { mapId: 'expanded' } });
+    expect((await host.waitFor('error')).code).toBe('INVALID_STATE');
     host.send(options);
     const updated = await guest.waitFor('room', ({ room }) => room.config.victoryPoints === 8);
     expect(updated.room.players.find((player) => player.id === bot.id)?.name).toBe('Sage');
@@ -330,7 +380,8 @@ describe('catan websocket server', () => {
     host.send({ type: 'startGame' });
     const initial = await host.waitFor('view');
     expect(initial.turnDeadline).toBeNull();
-    expect(initial.view.board).toEqual(createBoard(createRng('shared-island')));
+    expect(initial.view.board).toEqual(createBoard(createRng('shared-island'), 'peninsula'));
+    expect((await guest.waitFor('view')).view.board).toEqual(initial.view.board);
     expect(initial.view.bank?.wood).toBe(19);
     expect(initial.view.devCardsRemaining).toBe(25);
     expect(initial.view).not.toHaveProperty('devDeck');

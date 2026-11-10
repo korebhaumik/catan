@@ -3,6 +3,7 @@ export * from './model/errors';
 export * from './model/resources';
 export * from './rng';
 export * from './board/topology';
+export * from './board/presets';
 export * from './rules/placement';
 export * from './rules/scoring';
 export * from './rules/production';

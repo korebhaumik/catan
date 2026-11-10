@@ -7,14 +7,19 @@ import type {
   PlayerColor,
   PlayerInput,
   ResourceMap,
+  TableSize,
 } from '@catan/game-engine';
-import { MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, PORTRAIT_COLORS, RESOURCES } from '@catan/game-engine';
+import { BOARD_MAP_IDS, DEFAULT_TABLE_SIZE, MAX_TABLE_SIZE, MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, PORTRAIT_COLORS, RESOURCES, TABLE_SIZES } from '@catan/game-engine';
 
 export const PROTOCOL_VERSION = 1;
 
 export const ROOM_CODE_LENGTH = 5;
 export const MAX_TURN_SECONDS = 600;
 export const MAX_BOARD_SEED_LENGTH = 48;
+
+export function minimumRoomPlayers(capacity: TableSize): TableSize {
+  return capacity === DEFAULT_TABLE_SIZE ? 3 : capacity;
+}
 
 export const resourceSchema = z.enum(RESOURCES);
 
@@ -85,6 +90,7 @@ export const gameCommandSchema = z.discriminatedUnion('type', [
 export type ParsedGameCommand = z.infer<typeof gameCommandSchema>;
 
 export const gameConfigPatchSchema = z.object({
+  mapId: z.enum(BOARD_MAP_IDS).optional(),
   victoryPoints: z.number().int().min(MIN_VICTORY_POINTS).max(MAX_VICTORY_POINTS).optional(),
   hideBankCounts: z.boolean().optional(),
   bankScarcity: z.boolean().optional(),
@@ -119,6 +125,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     name: nameSchema,
     color: z.enum(PORTRAIT_COLORS).optional(),
     config: gameConfigPatchSchema.optional(),
+    capacity: z.literal(TABLE_SIZES).optional(),
   }),
   z.object({
     type: z.literal('joinRoom'),
@@ -134,7 +141,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     config: gameConfigPatchSchema,
     boardSeed: z.string().trim().max(MAX_BOARD_SEED_LENGTH),
     turnSeconds: z.number().int().min(0).max(MAX_TURN_SECONDS),
-    bots: z.array(z.object({ playerId: idSchema, name: nameSchema })).max(3),
+    bots: z.array(z.object({ playerId: idSchema, name: nameSchema })).max(MAX_TABLE_SIZE - 1),
   }),
   z.object({ type: z.literal('startGame') }),
   z.object({ type: z.literal('rematch') }),
@@ -166,6 +173,7 @@ export interface RoomView {
   code: string;
   status: RoomStatus;
   hostId: string;
+  capacity?: TableSize;
   players: RoomPlayerView[];
   config: GameConfigPatch;
   boardSeed: string;

@@ -7,6 +7,22 @@ import {
 } from '../src';
 
 describe('protocol validation', () => {
+  it('accepts supported capacities and up to five bot names', () => {
+    const create = { type: 'createRoom', name: 'Host' };
+    expect(parseClientMessage(JSON.stringify(create))).toEqual(create);
+    for (const capacity of [3, 4, 5, 6]) {
+      const message = { ...create, capacity };
+      expect(parseClientMessage(JSON.stringify(message))).toEqual(message);
+    }
+    for (const capacity of [2, 7, 5.5, '6', null]) {
+      expect(parseClientMessage(JSON.stringify({ ...create, capacity }))).toBeNull();
+    }
+    const bots = Array.from({ length: 5 }, (_, index) => ({ playerId: `bot-${index}`, name: `Bot ${index}` }));
+    const options = { type: 'updateRoomOptions', config: {}, boardSeed: '', turnSeconds: 0, bots };
+    expect(parseClientMessage(JSON.stringify(options))).toEqual(options);
+    expect(parseClientMessage(JSON.stringify({ ...options, bots: [...bots, bots[0]] }))).toBeNull();
+  });
+
   it('accepts every game command shape', () => {
     const commands = [
       { type: 'placeSetupSettlement', vertexId: 'v1' },
@@ -57,6 +73,12 @@ describe('protocol validation', () => {
       JSON.stringify({ type: 'joinRoom', roomCode: ' abcd2 ', name: '  Ada  ' }),
     );
     expect(parsed).toEqual({ type: 'joinRoom', roomCode: 'ABCD2', name: 'Ada' });
+  });
+
+  it('validates map IDs in room configurations', () => {
+    const message = { type: 'createRoom', name: 'Host', config: { mapId: 'lagoon' } };
+    expect(parseClientMessage(JSON.stringify(message))).toEqual(message);
+    expect(parseClientMessage(JSON.stringify({ ...message, config: { mapId: 'unknown' } }))).toBeNull();
   });
 
   it('parses and serializes server messages', () => {

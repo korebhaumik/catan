@@ -1,10 +1,11 @@
-import { DEFAULT_CONFIG, MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, type GameConfig } from '@catan/game-engine';
+import { BOARD_MAP_IDS, DEFAULT_CONFIG, MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, type BoardMapId, type GameConfig } from '@catan/game-engine';
 import { MAX_BOARD_SEED_LENGTH, MAX_TURN_SECONDS } from '@catan/protocol';
 
 export type VoyageRules = Required<Pick<GameConfig, 'victoryPoints' | 'hideBankCounts' | 'friendlyRobber' | 'allowDomesticTrade'>>;
 
 export type VoyageOptions = {
   rules: VoyageRules;
+  mapId: BoardMapId | undefined;
   seed: string;
   turnSeconds: number;
 };
@@ -36,12 +37,14 @@ export function readVoyageOptions(params: URLSearchParams): VoyageOptions {
   }
   return {
     rules,
+    mapId: BOARD_MAP_IDS.find((id) => id === params.get('map')),
     seed: params.get('seed')?.trim().slice(0, MAX_BOARD_SEED_LENGTH) ?? '',
     turnSeconds: readInteger(params.get('turnSeconds'), 0, MAX_TURN_SECONDS, DEFAULT_LOCAL_TURN_SECONDS),
   };
 }
 
-export function writeVoyageOptions(params: URLSearchParams, { rules, seed, turnSeconds }: VoyageOptions): void {
+export function writeVoyageOptions(params: URLSearchParams, { rules, mapId, seed, turnSeconds }: VoyageOptions): void {
+  if (mapId) params.set('map', mapId);
   if (seed) params.set('seed', seed);
   params.set('turnSeconds', String(turnSeconds));
   params.set('victoryPoints', String(rules.victoryPoints));

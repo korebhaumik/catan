@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { driftingCloud, landscape } from './landscape';
+  import { driftingCloud, landscapes, type Landscape } from './landscape';
   import { getSettings } from '$lib/ui/settings.svelte';
 
+  let { scene }: { scene: Landscape } = $props();
+  const landscape = $derived(landscapes[scene]?.art ?? landscapes.archipelago.art);
   const settings = getSettings();
   const cloud = driftingCloud;
   const wakes = Array.from({ length: 35 }, (_, i) => ({

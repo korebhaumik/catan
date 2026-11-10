@@ -14,6 +14,7 @@ import { RESOURCES } from '../model/types';
 import { RuleError, ruleError } from '../model/errors';
 import {
   addResources,
+  bankSupply,
   canAfford,
   emptyResources,
   hasResources,
@@ -722,14 +723,15 @@ function assertInvariants(state: GameState): void {
     }
   }
   if (state.config.bankScarcity) {
+    const supply = bankSupply(state.players.length);
     for (const resource of RESOURCES) {
       const total =
         state.bank[resource] +
         state.players.reduce((sum, player) => sum + player.resources[resource], 0);
-      if (total !== 19) {
+      if (total !== supply) {
         throw new RuleError(
           'INVARIANT',
-          `Resource conservation failed for ${resource}: expected 19, got ${total}`,
+          `Resource conservation failed for ${resource}: expected ${supply}, got ${total}`,
         );
       }
       if (state.bank[resource] < 0) {

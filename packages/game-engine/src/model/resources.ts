@@ -1,4 +1,8 @@
-import { RESOURCES, type Resource, type ResourceMap } from './types';
+import { DEFAULT_TABLE_SIZE, RESOURCES, type Resource, type ResourceMap } from './types';
+
+export function bankSupply(playerCount: number): number {
+  return playerCount > DEFAULT_TABLE_SIZE ? 24 : 19;
+}
 
 export function emptyResources(): ResourceMap {
   return { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };

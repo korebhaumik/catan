@@ -1,5 +1,48 @@
 import { expect, test, type Page } from '@playwright/test';
 
+test('a five-player room lists all seats and reconnects on mobile', async ({ page: host, browser }) => {
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const guest = await mobile.newPage();
+    await host.goto('/online?name=Host');
+    await host.getByRole('button', { name: '5 players' }).click();
+    await host.getByRole('button', { name: 'Create room' }).click();
+    await expect(host.getByText('Players · 1/5')).toBeVisible();
+    const code = await host.locator('.room-code').innerText();
+    await guest.goto(`/online?name=Guest&room=${code}`);
+    await guest.getByRole('button', { name: /teal pieces/ }).click();
+    await guest.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(guest.getByText('Players · 2/5')).toBeVisible();
+    await expect(guest.getByRole('listitem')).toHaveCount(5);
+    await host.getByRole('button', { name: 'Board & bot options' }).click();
+    const options = host.getByRole('dialog', { name: 'Board & bot options' });
+    await options.getByLabel('Board map').selectOption('peninsula');
+    await options.getByRole('button', { name: 'Save options' }).click();
+    await expect(guest.getByText(/Peninsula map/)).toBeVisible();
+    const start = host.getByRole('button', { name: 'Start game' });
+    for (const count of [3, 4, 5]) {
+      await expect(start).toBeDisabled();
+      await host.getByRole('button', { name: 'Add bot' }).click();
+      await expect(guest.getByText(`Players · ${count}/5`)).toBeVisible();
+    }
+    await start.click();
+    await expect(guest.locator('.hex-tile')).toHaveCount(30);
+    await expect(host.locator('.hex-tile')).toHaveCount(30);
+    const layout = (page: Page) => page.locator('.hex-tile').evaluateAll((tiles) =>
+      tiles.map((tile) => [tile.getAttribute('transform'), tile.querySelector('title')?.textContent]));
+    expect(await layout(guest)).toEqual(await layout(host));
+    await expect(host.getByRole('complementary', { name: 'Settlers' }).getByRole('article')).toHaveCount(5);
+    await guest.reload();
+    await expect(guest.getByText(`Room ${code}`)).toBeVisible();
+    await guest.getByRole('button', { name: 'Settlers', exact: true }).click();
+    const rail = guest.getByRole('dialog', { name: 'Settlers' });
+    await expect(rail.getByRole('article')).toHaveCount(5);
+    await expect(rail.getByRole('article').filter({ hasText: 'Guest' })).toContainText('You');
+  } finally {
+    await mobile.close();
+  }
+});
+
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (message) => {
@@ -92,15 +135,19 @@ test('two players complete an online game turn and the host reconnects', async (
     await options.getByLabel('Victory points to win').fill('12');
     await options.getByLabel('Turn limit (seconds)').fill('120');
     await options.getByLabel('World seed (optional)').fill('online-island');
+    await options.getByLabel('Board map').selectOption('lagoon');
     await options.getByLabel('Bot 1 name').fill('Sage');
     await options.getByLabel('Hide bank card counts').uncheck();
     await options.getByRole('button', { name: 'Save options' }).click();
     await expect(guest.getByText('First to 12 VP · 120s per turn · Bank counts visible')).toBeVisible();
+    await expect(guest.getByText(/Lagoon map/)).toBeVisible();
     await expect(guest.getByRole('listitem').filter({ hasText: 'Sage' })).toBeVisible();
 
     await host.getByRole('button', { name: 'Start game' }).click();
     await expect(host.locator('svg[aria-label="Catan board"]')).toBeVisible();
     await expect(guest.locator('svg[aria-label="Catan board"]')).toBeVisible();
+    await expect(host.locator('.hex-tile')).toHaveCount(24);
+    await expect(guest.locator('.hex-tile')).toHaveCount(24);
     await expect(host.getByText(`Room ${roomCode}`)).toBeVisible();
     await expect(guest.getByText('FIRST TO 12 VP')).toBeVisible();
     await expect(guest.getByRole('timer')).toHaveCount(0);
