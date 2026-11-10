@@ -2,6 +2,33 @@ import { expect, test } from '@playwright/test';
 
 const scenes = ['archipelago', 'golden-fields', 'timber-creek', 'shepherds-vale', 'snowbound-peaks', 'clay-canyon'];
 
+for (const width of [1440, 1000]) {
+  test(`the hero matches the setup and stays the same size into multiplayer at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let connect: (() => void) | undefined;
+    await page.routeWebSocket('**/ws', (route) => { connect = () => { route.connectToServer(); }; });
+    await page.goto('/');
+    const hero = page.getByRole('region', { name: 'Welcome to Catan' });
+    const panel = page.locator('.setup-panel');
+    const home = await hero.boundingBox();
+    expect((await panel.boundingBox())?.height).toBe(home?.height);
+    expect(await hero.evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(width === 1440 ? 536 : 584);
+    await page.getByRole('link', { name: /Play online/ }).click();
+    await expect(page.getByRole('status')).toHaveText('Connecting…');
+    const connecting = await hero.boundingBox();
+    const pendingPanel = await panel.boundingBox();
+    expect(pendingPanel?.height).toBe(home?.height);
+    await expect.poll(() => Boolean(connect)).toBe(true);
+    connect!();
+    await expect(page.getByRole('button', { name: 'Create room' })).toBeEnabled();
+    const connected = await hero.boundingBox();
+    expect({ connecting, connected }).toEqual({ connecting: home, connected: home });
+    expect(await panel.boundingBox()).toEqual(pendingPanel);
+    const local = (await page.getByRole('link', { name: 'Play locally' }).boundingBox())!;
+    expect(local.y + local.height).toBeLessThan(pendingPanel!.y + pendingPanel!.height - 6);
+  });
+}
+
 for (const width of [1440, 320]) {
   test(`homepage scenes keep the setup usable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -26,6 +53,13 @@ for (const width of [1440, 320]) {
       await expect.poll(() => art.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]))
         .toEqual([1024, 572]);
       await expect(art).toHaveCSS('image-rendering', 'pixelated');
+      const motion = scene.locator('.scene-motion');
+      await expect(motion).toBeVisible();
+      const frame = (await scene.boundingBox())!;
+      const sprite = (await art.boundingBox())!;
+      expect(sprite.width).toBeGreaterThanOrEqual(frame.width - 1);
+      expect(sprite.height).toBeGreaterThanOrEqual(frame.height - 1);
+      expect(await motion.boundingBox()).toEqual(sprite);
       await expect(start).toBeFocused();
       await expect(start).toBeVisible();
       await expect(online).toBeVisible();
@@ -36,6 +70,13 @@ for (const width of [1440, 320]) {
 
     await online.click();
     await expect(page).toHaveURL(/\/online/);
+    const hint = page.getByText('Host or join. Reconnect to your seat.', { exact: true });
+    await expect(hint).toBeVisible();
+    expect(await hint.evaluate((element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      return text.getClientRects().length;
+    })).toBe(1);
     await expect(page.locator('.ocean-current')).toHaveCSS('animation-name', /current$/);
     await page.goBack();
     await start.click();
@@ -54,9 +95,9 @@ test('a failed scene falls back to the new Archipelago and honors the in-app mot
     route.request().resourceType() === 'image' ? route.abort() : route.continue());
   await page.goto('/');
   const art = page.locator('.scene img');
-  await expect(page.getByRole('button', { name: 'Pause background motion' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Start local game' })).toBeEnabled();
   await page.clock.fastForward(12_000);
-  await expect(page.getByText('Golden Fields', { exact: true })).toBeVisible();
+  await expect(page.locator('.hero-coordinate')).toHaveText('02 · Golden Fields');
   await expect(art).toHaveAttribute('src', /archipelago.*\.png/);
   const particle = page.locator('.scene .particle').first();
   await expect(particle).toHaveCSS('animation-name', /glint$/);
@@ -66,34 +107,28 @@ test('a failed scene falls back to the new Archipelago and honors the in-app mot
   await expect(particle).toHaveCSS('opacity', '0');
   await expect(page.locator('.ocean-current')).toHaveCSS('opacity', '0');
   await page.clock.fastForward(24_000);
-  await expect(page.getByText('Golden Fields', { exact: true })).toBeVisible();
+  await expect(page.locator('.hero-coordinate')).toHaveText('02 · Golden Fields');
 });
 
-test('ocean and wheat move visibly, and the pause control stops the rotation', async ({ page }) => {
+test('ocean and wheat rotate automatically and respect reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
   await page.goto('/');
-  const pause = page.getByRole('button', { name: 'Pause background motion' });
+  await expect(page.locator('.hero-coordinate')).toHaveText('01 · The Catan Archipelago');
+  await expect(page.getByRole('button', { name: /pause|resume/i })).toHaveCount(0);
   const ocean = page.locator('.ocean-current');
   await expect(ocean).toHaveCSS('opacity', '0.55');
   await expect(page.locator('.scene img')).toHaveCSS('transform', 'none');
   await expect(page.locator('.scene-motion image')).toHaveCount(0);
-  await pause.click();
-  await expect(ocean).toHaveCSS('animation-play-state', 'paused');
-  await page.clock.fastForward(24_000);
-  await expect(page.getByText('Catan Archipelago', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Resume background motion' }).click();
-  await expect(ocean).toHaveCSS('animation-play-state', 'running');
   await page.clock.fastForward(12_000);
-  await expect(page.getByText('Golden Fields', { exact: true })).toBeVisible();
+  await expect(page.locator('.hero-coordinate')).toHaveText('02 · Golden Fields');
   const wheat = page.locator('.wheat-sway').first();
   await expect(wheat).toHaveCSS('opacity', '0.8');
   await expect(wheat).toHaveCSS('animation-play-state', 'running');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(wheat).toHaveCSS('opacity', '0');
-  await expect(pause).toHaveCount(0);
   await page.clock.fastForward(24_000);
-  await expect(page.getByText('Golden Fields', { exact: true })).toBeVisible();
+  await expect(page.locator('.hero-coordinate')).toHaveText('02 · Golden Fields');
 });
 
 test('each homepage scene animates its pixel details while the backdrop stays still', async ({ page }) => {
@@ -102,7 +137,7 @@ test('each homepage scene animates its pixel details while the backdrop stays st
   await page.goto('/');
   const art = page.locator('.scene img');
   const firstParticle = page.locator('.scene .particle').first();
-  await expect(page.getByRole('button', { name: 'Pause background motion' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Start local game' })).toBeEnabled();
   for (const choice of scenes) {
     if (choice !== 'archipelago') await page.clock.fastForward(12_000);
     await expect(art).toHaveAttribute('src', new RegExp(`${choice}.*\\.png`));
@@ -124,13 +159,32 @@ test('each homepage scene animates its pixel details while the backdrop stays st
   }
 });
 
+test('the multiplayer artwork rotates before and after creating a room', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await page.goto('/online');
+  const create = page.getByRole('button', { name: 'Create room' });
+  const caption = page.locator('.hero-coordinate');
+  await expect(create).toBeEnabled();
+  await expect(caption).toHaveText('01 · The Catan Archipelago');
+  await expect(page.getByRole('button', { name: /pause|resume/i })).toHaveCount(0);
+  await page.clock.fastForward(12_000);
+  await expect(caption).toHaveText('02 · Golden Fields');
+  await create.click();
+  await expect(page.getByRole('heading', { name: 'Assemble your crew' })).toBeVisible();
+  await expect(caption).toHaveText('02 · Golden Fields');
+  await expect(page.getByRole('button', { name: /pause|resume/i })).toHaveCount(0);
+  await page.clock.fastForward(12_000);
+  await expect(caption).toHaveText('03 · Timber Creek');
+});
+
 test('the homepage remains usable if the default scene cannot load', async ({ page }) => {
   await page.clock.install();
   await page.route(/archipelago\.png/, (route) =>
     route.request().resourceType() === 'image' ? route.abort() : route.continue());
   await page.goto('/');
   await expect(page.locator('.scene img')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Pause background motion' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Start local game' })).toBeEnabled();
   await page.clock.fastForward(12_000);
   await expect(page.locator('.scene img')).toHaveAttribute('src', /golden-fields.*\.png/);
   await expect(page.getByRole('button', { name: 'Start local game' })).toBeEnabled();

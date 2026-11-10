@@ -13,34 +13,22 @@
   const sceneInterval = 12_000;
   let sceneIndex = $state(0);
   const scene = $derived(scenes[sceneIndex]);
-  let paused = $state(false);
-  let pageVisible = $state(false);
-  let systemReducedMotion = $state(false);
-  const reducedMotion = $derived(systemReducedMotion || settings.reduced);
-
+  const sceneName = $derived(scene === DEFAULT_LANDSCAPE ? 'The Catan Archipelago' : landscapes[scene].name);
   onMount(() => {
-    if (online) return;
-    const preference = matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => {
-      systemReducedMotion = preference.matches;
-      pageVisible = !document.hidden;
+    const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+    const canRotate = () => !document.hidden && !motionPreference.matches && !settings.reduced;
+    const nextIndex = () => (sceneIndex + 1) % scenes.length;
+    const preloadNext = () => {
+      const art = new Image();
+      art.src = landscapes[scenes[nextIndex()]].sprite;
     };
-    sync();
-    preference.addEventListener('change', sync);
-    document.addEventListener('visibilitychange', sync);
-    return () => {
-      preference.removeEventListener('change', sync);
-      document.removeEventListener('visibilitychange', sync);
-    };
-  });
-
-  $effect(() => {
-    if (online || paused || reducedMotion || !pageVisible) return;
-    const nextIndex = (sceneIndex + 1) % scenes.length;
-    const nextArt = new Image();
-    nextArt.src = landscapes[scenes[nextIndex]].sprite;
-    const timer = setTimeout(() => { sceneIndex = nextIndex; }, sceneInterval);
-    return () => clearTimeout(timer);
+    if (canRotate()) preloadNext();
+    const timer = setInterval(() => {
+      if (!canRotate()) return;
+      sceneIndex = nextIndex();
+      preloadNext();
+    }, sceneInterval);
+    return () => clearInterval(timer);
   });
 </script>
 
@@ -56,10 +44,10 @@
     </nav>
   </header>
 
-  <main class="lobby-grid">
+  <main class="lobby-grid" class:online>
     <section class="hero panel frame-corners" aria-label="Welcome to Catan">
       <div class="hero-art">
-        {#key scene}<IslandScene {scene} paused={paused} />{/key}
+        {#key scene}<IslandScene {scene} />{/key}
       </div>
       <div class="hero-shade"></div>
       <div class="hero-copy">
@@ -67,18 +55,7 @@
         <h1><span class="sr-only">Catan</span><PixelWord text="CATAN" /></h1>
         <div class="hero-subtitle">THE ISLAND TABLE</div>
       </div>
-      {#if online}
-        <div class="hero-coordinate"><span>01</span> · THE CATAN ARCHIPELAGO</div>
-      {:else}
-        <div class="scene-controls">
-          <span>{landscapes[scene].name}</span>
-          {#if !reducedMotion}
-            <button type="button" class="btn" disabled={!pageVisible}
-              aria-label={paused ? 'Resume background motion' : 'Pause background motion'}
-              onclick={() => paused = !paused}>{paused ? 'Resume' : 'Pause'}</button>
-          {/if}
-        </div>
-      {/if}
+      <div class="hero-coordinate"><span>{String(sceneIndex + 1).padStart(2, '0')}</span> · {sceneName}</div>
     </section>
     <div class="setup-panel panel frame-corners">
       {@render children()}
@@ -92,13 +69,23 @@
 </div>
 
 <style>
+  :global(html:has(.lobby)) { scrollbar-gutter: stable; }
   .lobby { width: min(100% - 48px, 1264px); margin-inline: auto; padding-bottom: 28px; }
   .lobby-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 77px; border-bottom: 2px solid var(--line); margin-bottom: 28px; }
   .wordmark, nav { display: flex; align-items: center; gap: 10px; }
   .wordmark { color: var(--px-gold); text-decoration: none; font: 800 11px var(--font-label); letter-spacing: .14em; }
   .crest { display: grid; place-items: center; width: 37px; height: 37px; background: var(--px-deep); border: 2px solid var(--px-wood); box-shadow: inset 0 0 0 2px var(--px-ink); }
-  .lobby-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(310px, 1fr); gap: 20px; align-items: stretch; }
-  .hero { position: relative; isolation: isolate; min-height: 460px; overflow: hidden; background: var(--px-ocean); }
+  .lobby-grid {
+    --panel-height: 536px;
+    --panel-height-large: 564px;
+    --panel-height-extra-large: 604px;
+    display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(310px, 1fr); gap: 20px; align-items: stretch;
+  }
+  :global([data-scale='large']) .lobby-grid { --panel-height: var(--panel-height-large); }
+  :global([data-scale='extra-large']) .lobby-grid { --panel-height: var(--panel-height-extra-large); }
+  .hero { position: relative; isolation: isolate; min-height: var(--panel-height); overflow: hidden; background: var(--px-ocean); }
+  /* Keep the artwork stable as seats are added to an online room. */
+  .online .hero { align-self: start; height: var(--panel-height); }
   .hero-art { position: absolute; inset: 0; contain: strict; pointer-events: none; }
   .hero::after { box-shadow: inset 2px 2px var(--px-gold), inset -2px -2px var(--px-bark), 0 0 0 2px var(--px-ink); }
   .hero-shade { position: absolute; inset: 0; background: linear-gradient(#16252dbf, #16252d8c 30%, transparent 68%); box-shadow: inset 0 0 0 3px var(--px-bark), inset 0 0 64px #16252d80; pointer-events: none; }
@@ -108,27 +95,36 @@
   h1 { line-height: 1; }
   h1 :global(.pixel-word) { height: clamp(42px, 6.5vw, 92px); color: var(--px-gold); filter: drop-shadow(3px 0 var(--px-bark)) drop-shadow(0 5px var(--px-bark)) drop-shadow(0 4px var(--px-ink)); }
   .hero-subtitle { color: var(--px-ivory); font-size: clamp(10px, 1.4vw, 16px); letter-spacing: .32em; }
-  .hero-coordinate { position: absolute; bottom: 14px; left: 16px; color: var(--px-ivory); }
+  .hero-coordinate { position: absolute; bottom: 14px; left: 16px; color: var(--px-ivory); text-transform: uppercase; }
   .hero-coordinate span { color: var(--px-gold); }
-  .scene-controls { position: absolute; bottom: 14px; left: 16px; right: 16px; display: flex; gap: 8px; align-items: center; }
-  .scene-controls span { padding: 6px 9px; background: var(--px-deep); border: 1px solid var(--line); color: var(--px-ivory); }
-  .setup-panel { padding: 24px; }
+  .setup-panel { min-height: var(--panel-height); padding: 24px; }
+  @media (width > 800px) {
+    .setup-panel:has(> :global(.room-setup)) { padding-block-end: 7px; }
+  }
   .lobby-footer { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
   .lobby-footer div { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line); padding: 12px; }
   .lobby-footer span { display: grid; }
   .lobby-footer b { color: var(--px-gold); }
   .lobby-footer small { color: var(--muted); }
+  @media (max-width: 1200px) {
+    .lobby-grid {
+      --panel-height: 584px;
+      --panel-height-large: 632px;
+      --panel-height-extra-large: 696px;
+    }
+  }
   @media (max-width: 800px) {
     .lobby { width: calc(100% - 24px); max-width: 620px; }
     .lobby-header { height: 59px; margin-bottom: 14px; }
     .lobby-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
-    .hero { min-height: 310px; }
+    .hero, .online .hero { height: 310px; min-height: 0; }
+    .setup-panel { min-height: 0; }
     .hero-copy { padding: 20px; }
     .lobby-footer { margin-top: 14px; }
     .lobby-footer div { align-items: start; flex-direction: column; gap: 5px; padding: 8px; }
   }
   @media (max-width: 420px) {
     .setup-panel { padding: 16px; }
-    .hero { min-height: 260px; }
+    .hero, .online .hero { height: 260px; }
   }
 </style>

@@ -30,12 +30,13 @@
   const room = $derived(session?.room ?? null);
   const roomCapacity = $derived(room?.capacity ?? DEFAULT_TABLE_SIZE);
   const minimum = $derived(minimumRoomPlayers(roomCapacity));
+  const connecting = $derived(networkAvailable && (!session || session.connection === 'connecting'));
   const connectionLabel = $derived(
     !networkAvailable
       ? 'You’re offline. Online play requires an internet connection.'
       : session?.connection === 'online'
       ? null
-      : session?.connection === 'connecting'
+      : connecting
         ? 'Connecting…'
         : 'Reconnecting…',
   );
@@ -105,10 +106,13 @@
     onDownloadReplay={() => session?.downloadReplay()} />
 {:else}
   <LobbyShell online>
-    <div class="pixel-label harbor-label"><PixelSprite name="ship" scale={1.3} /> Online harbor</div>
+    <div class="pixel-label harbor-label">
+      <PixelSprite name="ship" scale={1.3} /> <span>Online harbor</span>
+      {#if connecting}<span class="pending-connection" role="status">{connectionLabel}</span>{/if}
+    </div>
     <h2>{room ? 'Assemble your crew' : 'Meet at the harbor'}</h2>
 
-    {#if !session || connectionLabel}<p class="connection" role="status">{session ? connectionLabel : 'Connecting…'}</p>{/if}
+    {#if !connecting && connectionLabel}<p class="connection" role="status">{connectionLabel}</p>{/if}
     {#if session?.error}<p class="error" role="alert">{session.error}</p>{/if}
 
     {#if room}
@@ -159,23 +163,25 @@
         <PixelButton disabled={!!connectionLabel} onclick={leaveRoom}>Leave room</PixelButton>
       </div>
     {:else}
-      <p class="hint">Host a new voyage or enter a friend’s room code. Your seat stays reserved if you reconnect.</p>
-      <label class="field">
-        <span class="pixel-label">Your name</span>
-        <input bind:value={name} maxlength="24" placeholder="Player" />
-      </label>
-      <PortraitPicker disabled={session?.connection !== 'online'} />
-      <TableSizePicker bind:value={capacity} label="Room size" disabled={session?.connection !== 'online'} />
-      <PixelButton primary class="create" icon="ship" disabled={session?.connection !== 'online'} onclick={createRoom}>Create room</PixelButton>
-
-      <form class="join" onsubmit={(event) => { event.preventDefault(); joinRoom(); }}>
+      <p class="hint entry-hint">Host or join. Reconnect to your seat.</p>
+      <div class="room-setup">
         <label class="field">
-          <span class="pixel-label">Room code</span>
-          <input class="code-input" bind:value={roomCodeInput} maxlength="5" placeholder="ABCDE" autocapitalize="characters" />
+          <span class="pixel-label">Your name</span>
+          <input bind:value={name} maxlength="24" placeholder="Player" />
         </label>
-        <PixelButton type="submit" disabled={session?.connection !== 'online' || roomCodeInput.trim().length < 5}>Join</PixelButton>
-      </form>
-      <a class="btn local" href={`/?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play locally</a>
+        <PortraitPicker disabled={session?.connection !== 'online'} />
+        <TableSizePicker bind:value={capacity} label="Room size" disabled={session?.connection !== 'online'} />
+        <PixelButton primary icon="ship" disabled={session?.connection !== 'online'} onclick={createRoom}>Create room</PixelButton>
+
+        <form class="join" onsubmit={(event) => { event.preventDefault(); joinRoom(); }}>
+          <label class="field">
+            <span class="pixel-label">Room code</span>
+            <input class="code-input" bind:value={roomCodeInput} maxlength="5" placeholder="ABCDE" autocapitalize="characters" />
+          </label>
+          <PixelButton type="submit" disabled={session?.connection !== 'online' || roomCodeInput.trim().length < 5}>Join</PixelButton>
+        </form>
+        <a class="btn" href={`/?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play locally</a>
+      </div>
     {/if}
   </LobbyShell>
 {/if}
@@ -190,6 +196,7 @@
 
 <style>
   .harbor-label { display: flex; align-items: center; gap: 8px; }
+  .pending-connection { margin-inline-start: auto; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   h2 { font-weight: 900; font-size: clamp(24px, 2.5vw, 35px); letter-spacing: -.045em; line-height: 1.1; margin: 8px 0 12px; }
   .connection, .error { padding: 6px 8px; background: var(--px-ink); margin-bottom: 8px; }
   .connection { color: var(--px-gold); }
@@ -200,6 +207,7 @@
   .room-heading { justify-content: space-between; margin-top: 14px; flex-wrap: wrap; }
   .room-heading span, .hint { color: var(--muted); font-size: var(--small); }
   .hint { margin: 8px 0 12px; }
+  .entry-hint { margin-bottom: 16px; }
   .rules-summary { margin-top: 12px; font-size: var(--small); }
   .room-actions { flex-wrap: wrap; }
   .seats { display: grid; gap: 4px; margin-top: 6px; }
@@ -208,11 +216,12 @@
   .identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .identity small, .open-seat { color: var(--muted); }
   .marker { color: var(--seat-color); }
-  .field { display: grid; gap: 6px; flex: 1; min-width: 0; }
+  .room-setup { display: grid; gap: 12px; }
+  .room-setup > :global(.btn) { min-height: 42px; }
+  .field { display: grid; gap: 5px; flex: 1; min-width: 0; }
   .field input { width: 100%; }
-  .join { align-items: end; margin: 15px 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .join { align-items: end; position: relative; }
+  .join::before { content: ''; position: absolute; inset-inline: 0; top: -6px; border-top: 1px dashed var(--line); }
   .join :global(.btn) { min-height: 38px; }
   .code-input { text-transform: uppercase; font-family: var(--font-label); letter-spacing: .13em; }
-  :global(.btn.create) { margin-top: 10px; width: 100%; }
-  .local { width: 100%; }
 </style>

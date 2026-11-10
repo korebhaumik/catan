@@ -23,7 +23,7 @@ test('a clean visit enables offline local games and online room reconnect', asyn
   await page.clock.install();
   await context.setOffline(true);
   expect((await page.reload())?.fromServiceWorker()).toBe(true);
-  await expect(page.getByRole('button', { name: 'Pause background motion' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Start local game' })).toBeEnabled();
   await page.clock.fastForward(12_000);
   const art = page.locator('.scene img');
   await expect(art).toHaveAttribute('src', /golden-fields.*\.png/);

@@ -2,7 +2,7 @@
   import { DEFAULT_LANDSCAPE, landscapes, SCENE_HEIGHT, SCENE_MOTION_VIEWBOX, SCENE_WIDTH, sceneMarks, type Landscape } from './landscape';
   import { getSettings } from '$lib/ui/settings.svelte';
 
-  let { scene, paused = false }: { scene: Landscape; paused?: boolean } = $props();
+  let { scene }: { scene: Landscape } = $props();
   const id = $props.id();
   const settings = getSettings();
   let useFallback = $state(false);
@@ -16,11 +16,11 @@
   }
 </script>
 
-<div class="scene" class:evening={settings.evening} class:paused aria-hidden="true">
+<div class="scene" class:evening={settings.evening} aria-hidden="true">
   {#if !unavailable}
     {#key visibleScene}
       {@const art = landscapes[visibleScene]}
-      <div class="scene-artboard" style:--focus={art.focus} style:--ratio={SCENE_WIDTH / SCENE_HEIGHT}>
+      <div class="scene-artboard" style:--focus={`${art.focus * 100}%`}>
         <img src={art.sprite} width={SCENE_WIDTH} height={SCENE_HEIGHT} alt="" draggable="false"
           onload={() => loadedScene = visibleScene} onerror={onImageError} />
         {#if loadedScene === visibleScene}
@@ -69,20 +69,21 @@
 </div>
 
 <style>
-  .scene { position: absolute; inset: 0; container-type: size; overflow: hidden; pointer-events: none; }
+  .scene { position: absolute; inset: 0; container: scene / size; overflow: hidden; pointer-events: none; }
   .scene-artboard {
-    /* Crop the sprite and its motion layer together, using the scene's focal point. */
-    --art-width: max(100cqw, calc(100cqh * var(--ratio)));
+    /* The sprite sizes both layers. Percentages also work inside Safari's compact layout zoom. */
     position: absolute;
-    width: var(--art-width);
-    aspect-ratio: var(--ratio);
-    left: calc((100cqw - var(--art-width)) * var(--focus));
-    top: calc((100cqh - var(--art-width) / var(--ratio)) / 2);
+    top: 0;
+    left: var(--focus);
+    height: 100%;
+    transform: translateX(calc(-1 * var(--focus)));
   }
-  img, .scene-motion { position: absolute; inset: 0; width: 100%; height: 100%; }
-  img { image-rendering: pixelated; }
-  .scene-motion { shape-rendering: crispEdges; }
-  .scene.paused .scene-motion * { animation-play-state: paused; }
+  img { display: block; width: auto; height: 100%; max-width: none; image-rendering: pixelated; }
+  @container scene (min-aspect-ratio: 256 / 143) {
+    .scene-artboard { top: 50%; left: 0; width: 100%; height: auto; transform: translateY(-50%); }
+    img { width: 100%; height: auto; }
+  }
+  .scene-motion { position: absolute; inset: 0; width: 100%; height: 100%; shape-rendering: crispEdges; }
   .ocean-current { opacity: 0; animation: current 7.2s steps(88, end) infinite; }
   .wheat-sway { opacity: 0; image-rendering: pixelated; animation: sway 3s steps(3, end) infinite alternate; }
   .wheat-sway.east { animation-delay: -1.4s; }
