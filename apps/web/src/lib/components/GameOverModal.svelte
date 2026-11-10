@@ -16,7 +16,6 @@
   } = $props();
 
   const settings = getSettings();
-  const viewerSeat = $derived(view.players.find((player) => player.id === view.viewerId)?.seat);
   const winner = $derived(view.players.find((player) => player.id === view.winnerId));
   const score = (player: GameView['players'][number]) => player.id === view.viewerId
     ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints
@@ -36,7 +35,7 @@
       {@const rank = ranking.indexOf(player) + 1}
       <div class="place" data-rank={rank} style:--tint={`var(--player-${player.color})`}>
         <div class="champion">{#if rank === 1}<PixelSprite name="crown" scale={2.2} />{/if}</div>
-        <PixelSprite name={tableAvatar(player.seat, viewerSeat, settings.portrait)} scale={3.3} />
+        <PixelSprite name={tableAvatar(player.color)} scale={3.3} />
         <div class="step"><b>{rank}</b><span>{player.name}</span></div>
       </div>
     {/each}

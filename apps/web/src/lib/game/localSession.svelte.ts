@@ -4,6 +4,7 @@ import {
   createGame,
   expiredTurnMove,
   isTradeResponder,
+  PORTRAIT_COLORS,
   toView,
   type GameCommand,
   type GameState,
@@ -15,7 +16,7 @@ import type { GameSession } from './session';
 import { DEFAULT_LOCAL_TURN_SECONDS, readVoyageOptions, type VoyageOptions } from './voyageOptions';
 
 const BOT_NAMES = ['Ada', 'Boris', 'Cleo'];
-const COLORS: PlayerColor[] = ['red', 'blue', 'white', 'orange'];
+const COLORS: readonly PlayerColor[] = PORTRAIT_COLORS;
 const BOT_TRADE_WINDOW_MS = 15_000;
 
 type LocalSetup = Partial<VoyageOptions> & {
@@ -25,7 +26,8 @@ type LocalSetup = Partial<VoyageOptions> & {
 };
 
 export function localSetup(params: URLSearchParams): LocalSetup {
-  const color = COLORS.find((entry) => entry === params.get('color'));
+  const requested = params.get('color');
+  const color = requested === 'white' || requested === 'brown' ? requested : COLORS.find((entry) => entry === requested);
   return {
     ...readVoyageOptions(params),
     playerCount: params.get('players') === '3' ? 3 : 4,

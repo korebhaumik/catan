@@ -73,12 +73,14 @@ test('two players complete an online game turn and the host reconnects', async (
     const roomCode = (await host.locator('.text-4xl').first().innerText()).trim();
     expect(roomCode).toMatch(/^[A-Z2-9]{5}$/);
 
-    await guest.goto('/online?name=Guest');
-    await guest.getByLabel('Room code').fill(roomCode);
+    await guest.goto(`/online?name=Guest&room=${roomCode}`);
+    await expect(guest.getByLabel('Room code')).toHaveValue(roomCode);
+    await guest.getByRole('button', { name: /purple pieces/ }).click();
     await expect(guest.getByRole('button', { name: 'Join', exact: true })).toBeEnabled();
     await guest.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(guest.getByText('Players · 2/4')).toBeVisible();
     await expect(host.getByText('Players · 2/4')).toBeVisible();
+    await expect(host.getByRole('listitem').filter({ hasText: 'Guest' })).toHaveAttribute('style', /--player-purple/);
 
     await host.getByRole('button', { name: 'Add bot' }).click();
     await expect(host.getByText('Players · 3/4')).toBeVisible();

@@ -107,6 +107,7 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await page.goto('/');
   expect(await voices()).toEqual({ tones: 0, bursts: 0, loops: 0 });
   await page.getByRole('button', { name: '3 players' }).click();
+  await page.getByRole('button', { name: /green pieces/ }).click();
   const optionsButton = page.getByRole('button', { name: 'Board & bot options' });
   const options = page.getByRole('dialog', { name: 'Board & bot options' });
   await optionsButton.click();
@@ -123,6 +124,7 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await options.getByLabel('Hide bank card counts').uncheck();
   await options.getByRole('button', { name: 'Save options' }).click();
   await page.getByRole('button', { name: 'Start local game' }).click();
+  await expect(page).toHaveURL(/color=green/);
 
   const clock = page.getByRole('timer');
   const dialog = page.getByRole('dialog', { name: 'Trade harbor' });

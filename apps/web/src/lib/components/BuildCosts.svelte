@@ -8,7 +8,7 @@
     { name: 'Road', art: 'road', cost: COSTS.road },
     { name: 'Settlement', art: 'settlement', cost: COSTS.settlement },
     { name: 'City', art: 'city', cost: COSTS.city },
-    { name: 'Dev card', art: 'back', cost: COSTS.devCard },
+    { name: 'Dev card', art: 'devBack', cost: COSTS.devCard },
   ] as const;
 </script>
 

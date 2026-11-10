@@ -1,5 +1,6 @@
 <script lang="ts">
   import '../app.css';
+  import { PORTRAIT_COLORS } from '@catan/game-engine';
   import { onMount } from 'svelte';
   import { createSettings } from '$lib/ui/settings.svelte';
   import { bindAudioGestures, configureAudio } from '$lib/audio/mixer';
@@ -25,7 +26,7 @@
         case 'extra-large':
         case 3: settings.scale = 'extra-large'; break;
       }
-      if ([0, 1, 2, 3].includes(saved.portrait)) settings.portrait = saved.portrait;
+      if (Number.isInteger(saved.portrait) && PORTRAIT_COLORS[saved.portrait]) settings.portrait = saved.portrait;
     } catch {
       // Preferences are optional in private sessions.
     }

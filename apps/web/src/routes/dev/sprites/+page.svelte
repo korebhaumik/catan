@@ -1,9 +1,14 @@
 <script lang="ts">
   import type { PlayerColor } from '@catan/game-engine';
+  import ResourceCard from '$lib/components/ResourceCard.svelte';
+  import DevelopmentArt from '$lib/components/DevelopmentArt.svelte';
   import BuildingSprite from '$lib/sprites/BuildingSprite.svelte';
   import HarborSprite from '$lib/sprites/HarborSprite.svelte';
   import PixelSpan from '$lib/sprites/PixelSpan.svelte';
+  import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import { pieceStyle, roadPatterns } from '$lib/sprites/pieces';
+  import { devCards, developmentTypes, resourceLabels } from '$lib/ui/presentation';
+  import type { SpriteName } from '$lib/sprites/art';
 
   const colors: PlayerColor[] = ['red', 'blue', 'white', 'orange', 'green', 'brown'];
   const orientations = Array.from({ length: 6 }, (_, i) => (30 + i * 60) * Math.PI / 180);
@@ -16,12 +21,72 @@
   ];
   let patterned = $state(false);
   let motionKey = $state(0);
+  const resources = ['wood', 'brick', 'sheep'] as const;
+  const scales = [1, 2, 3];
 </script>
+
+{#snippet artSamples(name: SpriteName, label: string)}
+  {#each ['light', 'dark'] as background}
+    <div class="resource-samples">
+      {#each scales as scale}
+        <figure class="resource-figure {background}">
+          <div class="sprite-pair">
+            <PixelSprite {name} variant="card" {scale} label={`${label} card art`} />
+            <PixelSprite {name} {scale} label={`${label} icon`} />
+          </div>
+          <figcaption>{scale}× · {background} · art + icon</figcaption>
+        </figure>
+      {/each}
+    </div>
+  {/each}
+{/snippet}
 
 <main>
   <h1>Board sprite gallery</h1>
-  <label><input type="checkbox" bind:checked={patterned} /> Player patterns</label>
+  <label><input type="checkbox" bind:checked={patterned} /> Colorblind patterns</label>
   <button class="btn" onclick={() => motionKey++}>Replay placements</button>
+
+  <section class="resource-gallery" aria-labelledby="development-art">
+    <h2 id="development-art">Development card art</h2>
+    <div class="development-preview" data-palette={patterned ? 'patterns' : undefined}>
+      {#each developmentTypes as type (type)}
+        <figure class="panel parchment dev-sample">
+          <DevelopmentArt {type} />
+          <figcaption>{devCards[type].name}</figcaption>
+        </figure>
+      {/each}
+    </div>
+    {#each developmentTypes as type (type)}
+      {@const { name, art } = devCards[type]}
+      <h3>{name}</h3>
+      <div class="silhouette-preview light">
+        <span>Silhouette</span>
+        <PixelSprite name={art} variant="silhouette" scale={1} label={`${name} silhouette at 1×`} />
+        <PixelSprite name={art} variant="silhouette" scale={3} label={`${name} silhouette at 3×`} />
+      </div>
+      {@render artSamples(art, name)}
+    {/each}
+  </section>
+
+  <section class="resource-gallery" aria-labelledby="resource-art">
+    <h2 id="resource-art">Resource art</h2>
+    <div class="card-preview" data-palette={patterned ? 'patterns' : undefined}>
+      {#each resources as resource (resource)}
+        <ResourceCard {resource} count={3} />
+      {/each}
+    </div>
+    {#each resources as resource (resource)}
+      <h3>{resourceLabels[resource]}</h3>
+      {#if resource !== 'brick'}
+        <div class="silhouette-preview light">
+          <span>Silhouette</span>
+          <PixelSprite name={resource} variant="silhouette" scale={1} label={`${resourceLabels[resource]} silhouette at 1×`} />
+          <PixelSprite name={resource} variant="silhouette" scale={3} label={`${resourceLabels[resource]} silhouette at 3×`} />
+        </div>
+      {/if}
+      {@render artSamples(resource, resourceLabels[resource])}
+    {/each}
+  </section>
 
   {#key motionKey}
     <h2>Roads, settlements and cities</h2>
@@ -81,6 +146,20 @@
   label { margin-right: 12px; }
   .samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
   figure { margin: 0; background: var(--panel); border: 2px solid var(--line); }
-  svg { display: block; width: 100%; background: var(--px-ocean); }
+  .samples svg { display: block; width: 100%; background: var(--px-ocean); }
   figcaption { padding: 6px; }
+  .resource-gallery { margin-block: 20px 28px; }
+  .resource-gallery h3 { margin: 14px 0 6px; }
+  .card-preview { display: flex; flex-wrap: wrap; gap: 12px; padding-block: 4px 8px; }
+  .development-preview { display: flex; flex-wrap: wrap; gap: 10px; width: fit-content; }
+  .development-preview .dev-sample { width: 146px; padding: 7px; text-align: center; background: var(--px-paper); }
+  .resource-samples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+  .resource-figure { display: flex; flex-direction: column; justify-content: end; }
+  .sprite-pair, .silhouette-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; }
+  .silhouette-preview { width: fit-content; margin-bottom: 6px; }
+  .light { background: var(--px-paper); color: var(--px-ink); }
+  .dark { background: var(--px-deep); color: var(--px-ivory); }
+  @media (max-width: 640px) {
+    .resource-samples { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
+  }
 </style>

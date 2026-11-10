@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { canOfferToActiveBot } from '@catan/game-engine';
-  import type { DevCardInstance, EdgeId, GameEvent, HexId, PlayerId, Resource, ResourceMap, VertexId } from '@catan/game-engine';
+  import type { DevCardInstance, DevCardType, EdgeId, GameEvent, HexId, PlayerId, Resource, ResourceMap, VertexId } from '@catan/game-engine';
   import type { GameSession } from '$lib/game/session';
   import Board from '$lib/board/Board.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
@@ -9,7 +9,7 @@
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import SettingsButton from '$lib/ui/SettingsButton.svelte';
-  import { tableAvatar } from '$lib/ui/presentation';
+  import { devCards, developmentFromEvent, tableAvatar } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
   import { playCue, stopEffects } from '$lib/audio/mixer';
   import { playGameCues } from '$lib/audio/gameCues';
@@ -47,7 +47,6 @@
   const phase = $derived(view?.phase);
   const active = $derived(phase?.kind === 'setup' ? view?.players[phase.seatIndex]
     : view?.players.find((player) => player.id === view?.turn.playerId));
-  const viewerSeat = $derived(view?.players.find((player) => player.id === view?.viewerId)?.seat);
   const myTurn = $derived(active?.id === view?.viewerId);
   const discardAmount = $derived(view?.legal.discardAmount ?? 0);
   const stealTargets = $derived(phase?.kind === 'steal' && phase.playerId === session.humanId ? phase.candidates : []);
@@ -96,9 +95,11 @@
   let rollKey = $state(0);
   let production = $state<GameEvent | null>(null);
   let built = $state<GameEvent | null>(null);
+  let devNotice = $state<{ type: DevCardType; bought: boolean; seq: number } | null>(null);
   let rollTimer: ReturnType<typeof setTimeout>;
   let harvestTimer: ReturnType<typeof setTimeout>;
   let smokeTimer: ReturnType<typeof setTimeout>;
+  let devNoticeTimer: ReturnType<typeof setTimeout>;
 
   $effect(() => {
     const snapshot = view;
@@ -122,9 +123,11 @@
         clearTimeout(rollTimer);
         clearTimeout(harvestTimer);
         clearTimeout(smokeTimer);
+        clearTimeout(devNoticeTimer);
         rolling = false;
         production = null;
         built = null;
+        devNotice = null;
         highlightedPlayerId = null;
         if (seq === 0 && playLive) playCue('launch');
         return;
@@ -132,7 +135,16 @@
       if (seq <= seenSeq) return;
       const events = log.filter((event) => event.seq > seenSeq);
       seenSeq = seq;
-      if (playLive) playGameCues(events, viewerId);
+      if (playLive) {
+        playGameCues(events, viewerId);
+        const recent = events.map((event) => ({ event, type: developmentFromEvent(event, viewerId) }))
+          .findLast(({ type }) => type !== undefined);
+        if (recent?.type) {
+          clearTimeout(devNoticeTimer);
+          devNotice = { type: recent.type, bought: recent.event.type === 'devCardBought', seq: recent.event.seq };
+          devNoticeTimer = setTimeout(() => devNotice = null, 2800);
+        }
+      }
       const roll = events.findLast((event) => event.type === 'diceRolled');
       if (roll) {
         const harvest = events.findLast((event) => event.type === 'resourcesProduced') ?? null;
@@ -164,6 +176,7 @@
     clearTimeout(rollTimer);
     clearTimeout(harvestTimer);
     clearTimeout(smokeTimer);
+    clearTimeout(devNoticeTimer);
     stopEffects();
   });
   $effect(() => { if (session.error) playCue('error'); });
@@ -294,6 +307,16 @@
                   onCancel={(offerId) => session.send({ type: 'cancelTrade', offerId })} />
               </aside>
             {/if}
+            <div class="dev-notices" role="status">
+              {#if devNotice}
+                {#key devNotice.seq}
+                  <div class="dev-notice panel">
+                    <PixelSprite name={devCards[devNotice.type].art} scale={2} />
+                    <span>{devNotice.bought ? 'You drew' : 'Played'} <strong>{devCards[devNotice.type].name}</strong></span>
+                  </div>
+                {/key}
+              {/if}
+            </div>
           </div>
           <ActionBar {view} {mode}
             onRoll={() => session.send({ type: 'rollDice' })}
@@ -366,7 +389,7 @@
       <div class="targets">
         {#each stealTargets as targetId (targetId)}
           {@const target = view.players.find((player) => player.id === targetId)}
-          <PixelButton icon={tableAvatar(target?.seat ?? 0, viewerSeat, settings.portrait)} onclick={() => session.send({ type: 'steal', targetPlayerId: targetId })}>
+          <PixelButton icon={tableAvatar(target?.color)} onclick={() => session.send({ type: 'steal', targetPlayerId: targetId })}>
             {target?.name ?? targetId}<span class="muted">{target?.resourceCount ?? 0} cards</span>
           </PixelButton>
         {/each}
@@ -409,6 +432,11 @@
   .turn-tag { flex: none; color: var(--px-bark); font: 850 .82em var(--font-label); text-transform: uppercase; padding-right: 8px; border-right: 1px solid var(--px-wood); }
   .robber-step { background: var(--px-coral); }
   .map-stage { position: relative; }
+  .dev-notices { position: absolute; bottom: 42px; left: 12px; z-index: var(--z-controls); pointer-events: none; }
+  .dev-notice { display: flex; align-items: center; gap: 8px; padding: 4px 10px; animation: dev-reveal .22s steps(4, end) both; }
+  @keyframes dev-reveal { from { opacity: 0; translate: 0 7px; } }
+  :global([data-motion='reduced']) .dev-notice { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .dev-notice { animation: none; } }
   .trade-popup {
     position: absolute;
     z-index: var(--z-controls);

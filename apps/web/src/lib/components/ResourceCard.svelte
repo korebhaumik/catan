@@ -13,11 +13,22 @@
   } = $props();
 
   const info = $derived(`${resourceLabels[resource]}${count === undefined ? '' : `: ${count}`}`);
+  const wideArt = $derived(resource === 'wood' || resource === 'sheep');
+  const marks = {
+    wood: 'M1 0h5v1h1v5H6v1H1V6H0V1h1zm1 2v3h3V2zM3 3h1v1H3z',
+    sheep: 'M2 0h3v1h1v1h1v3H6v1H5v1H2V6H1V5H0V2h1V1h1z',
+  };
+  const mark = $derived(resource === 'wood' || resource === 'sheep' ? marks[resource] : undefined);
 </script>
 
 {#snippet face()}
-  <div class="card-sky">
-    <PixelSprite name={resource} scale={2.5} />
+  <div class="card-sky" class:wide-art={wideArt}>
+    <PixelSprite name={resource} variant="card" scale={wideArt ? 1 : 2.5} size={resource === 'brick' ? 40 : undefined} />
+    {#if mark}
+      <svg class="resource-mark" width="9" height="9" viewBox="-1 -1 9 9" shape-rendering="crispEdges" aria-hidden="true">
+        <path d={mark} fill-rule="evenodd" />
+      </svg>
+    {/if}
   </div>
   <span class="card-label">{resourceLabels[resource]}</span>
   {#if count !== undefined}
@@ -45,15 +56,18 @@
     box-shadow: inset 2px 2px var(--px-ivory), inset -2px -2px var(--px-tan), 2px 4px var(--px-ink);
   }
   [data-resource='brick'] { --card-ground: var(--px-red); --card-light: var(--px-clay); }
-  [data-resource='sheep'] { --card-ground: var(--px-grass); --card-light: var(--px-lime); }
+  [data-resource='sheep'] { --card-ground: var(--px-leaf); --card-light: var(--px-grass); }
   [data-resource='wheat'] { --card-ground: var(--px-amber); --card-light: var(--px-gold); }
   [data-resource='ore'] { --card-ground: var(--px-slate); --card-light: var(--px-stone); }
   .card-sky {
-    display: grid; place-items: center; height: 100%; overflow: hidden;
+    position: relative; display: grid; place-items: center; height: 100%; overflow: hidden;
     background: var(--card-ground); border: 1px solid var(--px-bark);
     box-shadow: inset 0 9px var(--card-light), inset 0 -8px #17232a44;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath fill='%23fff0cc' opacity='.27' d='M1 1h2v1H1zM6 6h1v1H6z'/%3E%3C/svg%3E");
   }
+  .wide-art :global(.pixel-sprite) { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+  .resource-mark { display: none; position: absolute; left: 0; top: 0; background: var(--px-ink); fill: var(--px-ivory); }
+  :global([data-palette='patterns']) .resource-mark { display: block; }
   .card-label { font: 800 9px var(--font-label); text-transform: uppercase; letter-spacing: .04em; line-height: 1; }
   .card-count {
     position: absolute; right: -5px; bottom: -4px; min-width: 21px; padding: 2px 3px;
@@ -66,7 +80,7 @@
   button:active { transform: translateY(2px); }
   @media (max-width: 450px) {
     .resource-card { width: 52px; height: 64px; grid-template-rows: 38px auto; padding: 3px; }
-    .card-sky :global(.pixel-sprite) { width: 33px; height: 33px; }
+    .card-sky:not(.wide-art) :global(.pixel-sprite) { width: 33px; height: 33px; }
     .card-label { font-size: 8px; }
   }
 </style>

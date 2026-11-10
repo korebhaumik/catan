@@ -8,7 +8,7 @@ import type {
   PlayerInput,
   ResourceMap,
 } from '@catan/game-engine';
-import { MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, RESOURCES } from '@catan/game-engine';
+import { MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, PORTRAIT_COLORS, RESOURCES } from '@catan/game-engine';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -117,12 +117,14 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('createRoom'),
     name: nameSchema,
+    color: z.enum(PORTRAIT_COLORS).optional(),
     config: gameConfigPatchSchema.optional(),
   }),
   z.object({
     type: z.literal('joinRoom'),
     roomCode: roomCodeSchema,
     name: nameSchema,
+    color: z.enum(PORTRAIT_COLORS).optional(),
   }),
   z.object({ type: z.literal('leaveRoom') }),
   z.object({ type: z.literal('addBot') }),
@@ -186,6 +188,7 @@ export type ServerErrorCode =
   | 'BAD_MESSAGE'
   | 'ROOM_NOT_FOUND'
   | 'ROOM_FULL'
+  | 'PORTRAIT_TAKEN'
   | 'NOT_IN_ROOM'
   | 'NOT_HOST'
   | 'GAME_NOT_STARTED'

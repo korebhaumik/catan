@@ -18,7 +18,9 @@ export type DevCardType =
   | 'yearOfPlenty'
   | 'monopoly';
 
-export type PlayerColor = 'red' | 'blue' | 'white' | 'orange' | 'green' | 'brown';
+export const PORTRAIT_COLORS = ['red', 'teal', 'purple', 'orange', 'green', 'blue'] as const;
+export type PortraitColor = (typeof PORTRAIT_COLORS)[number];
+export type PlayerColor = PortraitColor | 'white' | 'brown';
 
 export type PlayerId = string;
 export type HexId = string;

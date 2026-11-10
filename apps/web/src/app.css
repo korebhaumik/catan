@@ -23,7 +23,9 @@ button, a, input, select, summary { touch-action: manipulation; }
 .app-surface { font-size: var(--body); }
 [data-palette='patterns'] {
   --player-red: #e88678;
-  --player-blue: #72c1e6;
+  --player-blue: #91abef;
+  --player-teal: #59d3d5;
+  --player-purple: #d3a5e4;
   --player-white: #f4f2dd;
   --player-orange: #e8bc53;
   --player-green: #9cd0a0;

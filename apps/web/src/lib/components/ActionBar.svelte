@@ -44,7 +44,7 @@
   <PixelButton icon="monopoly" onclick={onTrade} title="Trade with players or at the harbor">Trade{view.trade ? ' •' : ''}</PixelButton>
   <PixelTooltip text={cost('devCard')}>
     {#snippet children(description)}
-      <PixelButton icon="back" aria-describedby={description} disabled={!hasCommand('buyDevCard')} onclick={onBuyDev}>Buy dev</PixelButton>
+      <PixelButton icon="devBack" aria-describedby={description} disabled={!hasCommand('buyDevCard')} onclick={onBuyDev}>Buy dev</PixelButton>
     {/snippet}
   </PixelTooltip>
   {#if hasCommand('endTurn')}

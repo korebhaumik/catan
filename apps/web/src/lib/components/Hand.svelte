@@ -7,6 +7,7 @@
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import ResourceCard from './ResourceCard.svelte';
+  import DevelopmentArt from './DevelopmentArt.svelte';
 
   let { view, onPlay, gains, forced }: {
     view: GameView;
@@ -43,12 +44,12 @@
         <span title="Settlements remaining"><PixelSprite name="settlement" scale={1.2} label="Settlements remaining" />{player.settlementsLeft}</span>
         <span title="Cities remaining"><PixelSprite name="city" scale={1.2} label="Cities remaining" />{player.citiesLeft}</span>
       </div>
-      <PixelButton icon="back" onclick={() => devOpen = true}>Dev cards <span class="dev-count">{view.me.devCards.length}</span></PixelButton>
+      <PixelButton icon="devBack" onclick={() => devOpen = true}>Dev cards <span class="dev-count">{view.me.devCards.length}</span></PixelButton>
     </div>
   </section>
 
   {#if devOpen && !forced}
-    <PixelModal title="Development cards" eyebrow="Your hand" icon="back" wide onClose={() => devOpen = false}>
+    <PixelModal title="Development cards" eyebrow="Your hand" icon="devBack" wide onClose={() => devOpen = false}>
       {#if view.me.devCards.length === 0}
         <p class="muted">Your development tray is empty. Buy a card when you have wool, grain, and ore.</p>
       {:else}
@@ -56,7 +57,7 @@
           {#each view.me.devCards as card (card.id)}
             {@const info = devCards[card.type]}
             <article class="panel parchment dev-card">
-              <div class="dev-art" data-dev={card.type}><PixelSprite name={info.art} scale={3.5} /></div>
+              <DevelopmentArt type={card.type} />
               <h3>{info.name}</h3>
               <p>{info.description}</p>
               {#if card.type !== 'victoryPoint'}
@@ -90,11 +91,6 @@
   .dev-count { color: var(--px-gold); }
   .dev-tray { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 14px; }
   .dev-card { display: flex; flex-direction: column; align-items: center; padding: 8px; text-align: center; }
-  .dev-art { display: grid; place-items: center; width: 100%; height: 76px; border: 2px solid var(--px-bark); background: var(--px-slate); }
-  .dev-art[data-dev='roadBuilding'] { background: var(--px-tan); }
-  .dev-art[data-dev='yearOfPlenty'] { background: var(--px-forest); }
-  .dev-art[data-dev='monopoly'] { background: var(--px-violet); }
-  .dev-art[data-dev='victoryPoint'] { background: var(--px-red); }
   .dev-card h3 { font-weight: 850; padding-top: 4px; }
   .dev-card p { font-size: var(--small); margin: 4px 0 8px; flex: 1; }
   :global([data-motion='reduced']) .gain { display: none; }

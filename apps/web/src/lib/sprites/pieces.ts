@@ -11,10 +11,11 @@ export const pieceStyle = (color: PlayerColor) => [
 ].join(';');
 
 export const roadPatterns: Record<PlayerColor, string> = {
-  red: '3 6', blue: '9 4', white: '2 3 2 9', orange: '15 4', green: '3 3 8 5', brown: '2 2',
+  teal: '6 3 2 3', purple: '2 5 10 5', red: '3 6', blue: '9 4', white: '2 3 2 9', orange: '15 4', green: '3 3 8 5', brown: '2 2',
 };
 
 export const pieceMarks: Record<PlayerColor, string> = {
+  teal: 'M-3 0h6v3h-6Z', purple: 'M0 -4l4 3-2 4h-4l-2-4Z',
   red: 'M0 -3l3 3-3 3-3-3Z', blue: 'M-3 -2h6v4h-6Z', white: 'M-2 -3h4v6h-4Z',
   orange: 'M0 -3l3 5h-6Z', green: 'M-3 -1h6v2h-6Zm2-2h2v6h-2Z', brown: 'M-3 -3h2v2h-2Zm4 4h2v2H1Z',
 };

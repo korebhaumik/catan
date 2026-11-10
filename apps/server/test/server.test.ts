@@ -122,7 +122,9 @@ describe('catan websocket server', () => {
 
     const guest = await connect();
     const guestWelcome = await guest.waitFor('welcome');
-    guest.send({ type: 'joinRoom', roomCode: code.toLowerCase(), name: 'Guest' });
+    guest.send({ type: 'joinRoom', roomCode: code, name: 'Guest', color: 'red' });
+    expect((await guest.waitFor('error')).code).toBe('PORTRAIT_TAKEN');
+    guest.send({ type: 'joinRoom', roomCode: code.toLowerCase(), name: 'Guest', color: 'purple' });
     const joined = await guest.waitFor('room');
     expect(joined.room.players.map((player) => player.name)).toEqual(['Host', 'Guest']);
     const hostSeesJoin = await host.waitFor('room', (message) => message.room.players.length === 2);
@@ -140,6 +142,7 @@ describe('catan websocket server', () => {
     const guestViewMessage = await guest.waitFor('view');
     expect(hostViewMessage.view.viewerId).toBe(hostWelcome.playerId);
     expect(guestViewMessage.view.viewerId).toBe(guestWelcome.playerId);
+    expect(guestViewMessage.view.players.map((player) => player.color)).toEqual(['red', 'purple', 'blue']);
     expect(Object.keys(hostViewMessage.view.board.hexes)).toHaveLength(19);
     expect(hostViewMessage.view.me).not.toBeNull();
     expect(hostViewMessage.view.players).toHaveLength(3);

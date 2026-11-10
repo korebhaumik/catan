@@ -1,9 +1,31 @@
+import woolFace from './wool-reference.png';
+import redPortrait from './portraits/red.png';
+import tealPortrait from './portraits/teal.png';
+import purplePortrait from './portraits/purple.png';
+import orangePortrait from './portraits/orange.png';
+import greenPortrait from './portraits/green.png';
+import bluePortrait from './portraits/blue.png';
+import { developmentGrids } from './developmentGrids';
+import knightFace from './development/knight.png';
+import roadFace from './development/road.png';
+import plentyFace from './development/plenty.png';
+import monopolyFace from './development/monopoly.png';
+import victoryFace from './development/victory.png';
+
 /** Each letter represents one swatch from tokens.css. A dot is transparent. */
 export const ink = {
   x: 'ink', d: 'shadow', b: 'bark', w: 'wood', t: 'tan', p: 'paper', i: 'ivory',
   y: 'gold', a: 'amber', r: 'red', o: 'clay', c: 'coral', f: 'pine', g: 'forest',
   l: 'leaf', m: 'grass', h: 'lime', s: 'slate', z: 'stone', n: 'snow', u: 'deep',
   v: 'ocean', e: 'surf', q: 'foam', k: 'violet', j: 'skin', A: 'piece', B: 'piece-light', C: 'piece-dark',
+  X: 'icon-outline', D: 'knight-steel', E: 'knight-steel-dark',
+  F: 'knight-steel-light', G: 'knight-steel-pale', H: 'knight-steel-shine',
+  I: 'knight-steel-shadow', J: 'knight-visor', K: 'knight-cloak-dark',
+  L: 'knight-cloak', M: 'knight-cloak-light', N: 'crown-gold',
+  O: 'crown-gold-light', P: 'crown-gold-mid', Q: 'crown-gold-shade',
+  R: 'crown-gold-dark', S: 'crown-gold-deep', T: 'crown-ruby',
+  U: 'crown-ruby-light', V: 'crown-ruby-dark', W: 'crown-sapphire',
+  Y: 'crown-peridot', Z: 'crown-emerald', 0: 'crown-brass',
 } as const;
 export type Ink = keyof typeof ink;
 export type Bitmap = string[];
@@ -175,60 +197,163 @@ xbtbtbx
 .xxxxx.
 `);
 
+// The card illustrations and the small icons are drawn independently.
 const wood = bitmap(`
+.............xx.
+..........xxxtwx
+.......xxxtttwwx
+......xxxwwwwbwx
+.....xpppxwbbwwx
+....xpttttxwbbxx
+....xptxttxbxx..
+....xptttwxwx...
+...xxxppwxbwx...
+..xpppxxxbwwx...
+.xpttttxwbbxx...
+.xptxttxbxx.....
+.xptttwx........
+..xppwx.........
+...xxx..........
 ................
-......xxxx......
-....xxwttwx.....
-...xwwttttwx....
-..xwttxxtbwx....
-.xxwtwtttwxx....
-.xwbwttttbxbx...
-.xwwwwbbxxwbwx..
-..xxbbxxxwttbwx.
-...xxxxxwtxxtbx.
-..xwtwbxwtttwbx.
-.xwttwbxxttbbx..
-.xwxxwbxwbbxx...
-.xwtwwbxwxx.....
-..xbbxxx........
-...xx...........
 `);
 const brick = bitmap(`
 ................
-.....xxxxxx.....
-...xxcccccox....
-..xcccccccoox...
-.xccccoooorrrx..
-.xoorrrrrrrbbx..
-..xbrrrrrbbxx...
-...xxxxxxxxxx...
-..xcccccccooxx..
-.xccoccoooorrrx.
-.xooorrrrrrbbbx.
-..xbrrrrrbbbxx..
-...xxxxxxxxx....
+................
+.....xxxxxxx....
+....xcccccox....
+....xoorrrox....
+....xorrroxx....
+..xxxppxxppxxx..
+.xcccoxcccccox..
+.xorrpxoorrrox..
+.xorrpxororoxx..
+.xxxxxxxxxxxx...
+................
+................
 ................
 ................
 ................
 `);
 const wool = bitmap(`
 ................
-......xxx.......
-....xxiiixxx....
-...xiniipiiix...
-..xiipiiiipinx..
-.xinpiipiniinnx.
-.xiiniininizxxx.
-.xnniinninizxdx.
-..xnnnnninzzxdx.
-..xzznnzzzxxxix.
-...xxxxxxxx..x..
-....xbx..xbx....
-....xxx..xxx....
+....xx.xx.......
+...xnnxnnxx.....
+..xiiiiininx....
+.xiiiiiiinzx.xx.
+.xiiiiiiinzzxsbx
+.xniniininzxdbx.
+..xnnninnzzxdx..
+..xnnnnzzzxxdtx.
+...xxxxxxx..xxx.
+...xbx..xbx.....
+...xbx..xbx.....
+...xx...xx......
 ................
 ................
 ................
 `);
+
+const cutLog = bitmap(`
+......................xx..
+.................xxxxxttx.
+............xxxxxttttttttx
+.......xxxxxttttttttwwwwwx
+..xxxxxxtttttttwwwwwwwwwwx
+.xxpppppxttwwwwwwwwwwbbwwx
+.xptttttpxwwwwwwwbbbbbbbwx
+xptwwwwtpxwwwwbbbbbbbbbbx.
+xptwbtwtppxwbbbbbbbbbbxx..
+xptwwwwtptxbbbbbbxxxxx....
+.xpttttptxbbxxxxx.........
+.xppppttx.xx..............
+..xxxxxx..................
+`);
+
+const clayBrick = bitmap(`
+..xxxxxxxxxx..
+.xcccccccccox.
+xcccccccccoox.
+xoooooooorrbx.
+xoooooorrrrbx.
+xoooorrrrrbbx.
+xrrrrrrrrbbbx.
+xxxxxxxxxxxxx.
+`);
+
+const axe = bitmap(`
+..xxx..
+.xxzsx.
+xzzzsxx
+.xxxxx.
+...xtx.
+...xtx.
+....xtx
+....xtx
+....xtx
+.....xx
+.....xx
+`);
+
+function resourceGround(terrain: 'forest' | 'clay' | 'meadow') {
+  const art = sheet(32, 32);
+  const speck = { forest: 'f', clay: 'r', meadow: 'g' }[terrain];
+  art.rect(5, 27, 22, 2, 'd');
+  art.rect(8, 29, 16, 1, 'd');
+  for (const [x, y] of [[2, 25], [3, 29], [6, 29], [12, 30], [20, 29], [26, 29], [29, 26], [30, 28]]) {
+    art.rect(x, y, 1, 1, speck);
+  }
+  return art;
+}
+
+function lumberSubject() {
+  const art = sheet(40, 28);
+  art.stamp(axe, 32, 5);
+  art.stamp(cutLog, 1, 12);
+  art.stamp(cutLog, 12, 13);
+  art.stamp(cutLog, 7, 4);
+  return art.rows();
+}
+
+function lumberCard(chipX: number, chipY: number) {
+  const art = sheet(40, 28);
+  art.rect(4, 25, 34, 1, 'd');
+  art.rect(8, 26, 26, 1, 'd');
+  art.rect(5, 26, 2, 1, 'd');
+  art.rect(35, 26, 2, 1, 'd');
+  art.stamp(lumberSubject(), 0, 0);
+  art.stamp(bitmap(`.ti.
+xwwx`), chipX, chipY);
+  return art.rows();
+}
+
+function brickCard() {
+  const art = resourceGround('clay');
+  for (const [x, y] of [[5, 20], [17, 20], [2, 14], [14, 14], [5, 8], [17, 8]]) {
+    art.stamp(clayBrick, x, y);
+  }
+  // The staggered rows leave a thin, pale mortar joint between the faces.
+  art.rect(5, 21, 19, 1, 't');
+  art.rect(6, 15, 20, 1, 'p');
+  art.rect(17, 12, 1, 3, 't');
+  art.rect(14, 17, 1, 3, 't');
+  art.rect(17, 23, 1, 4, 't');
+  art.rect(6, 12, 1, 1, 'o');
+  art.rect(24, 24, 1, 1, 'r');
+  return art.rows();
+}
+
+function idleFrame(pixels: Bitmap, x: number, y: number, width = 32) {
+  const frame = sheet(width, 32);
+  frame.stamp(pixels, x, y);
+  return compile(frame.rows());
+}
+
+type CardArt = ReturnType<typeof compile> & {
+  idle: ReturnType<typeof compile>[];
+  replaceDuringIdle?: boolean;
+  image?: string;
+};
+
 const grain = bitmap(`
 ................
 .........x......
@@ -265,6 +390,100 @@ const ore = bitmap(`
 ................
 ................
 `);
+
+// Preserve the original silhouettes and tune just a few card-face highlights.
+const grainFace = grain.map((row, y) =>
+  y === 5 ? row.replace('xa.xy', 'xa.xi') : y === 10 ? row.replace('yayax', 'yiyax') : row,
+);
+const oreFace = ore.map((row, y) =>
+  y === 3 ? row.replace('znnzz', 'zninz') : y === 8 ? row.replace('ssssddd', 'sssdddd') : row,
+);
+
+// Move only the tip so the grain stays rooted while it sways.
+function grainSway(lastMovingRow: number) {
+  return compile(grainFace.map((row, y) =>
+    y > 0 && y <= lastMovingRow ? row.slice(0, 8) + '.' + row.slice(8, 15) : row,
+  ));
+}
+
+export const resourceCardArt: Record<'wood' | 'brick' | 'sheep' | 'wheat' | 'ore', CardArt> = {
+  wood: {
+    ...compile(lumberCard(29, 25)),
+    idle: [compile(lumberCard(30, 22)), compile(lumberCard(31, 24))],
+    replaceDuringIdle: true,
+  },
+  brick: {
+    ...compile(brickCard()),
+    idle: [idleFrame(bitmap(`..i..
+..i..
+iipii
+..i..
+..i..`), 21, 8), idleFrame(bitmap(`.i.
+ipi
+.i.`), 22, 9)],
+  },
+  sheep: {
+    width: 40, height: 32, paths: [], image: woolFace,
+    idle: [idleFrame(['d'], 31, 12, 40), idleFrame(['s'], 31, 12, 40)],
+  },
+  wheat: {
+    ...compile(grainFace),
+    idle: [grainSway(3), grainSway(2)],
+    replaceDuringIdle: true,
+  },
+  ore: {
+    ...compile(oreFace),
+    idle: [idleFrame(['ii'], 7, 2, 16), idleFrame(['i'], 8, 3, 16)],
+  },
+};
+
+export const resourceSilhouettes = {
+  wood: compile(lumberSubject().map((row) => row.replace(/[^.]/g, 'x'))),
+  sheep: resourceCardArt.sheep,
+};
+
+export function hasResourceCardArt(name: string): name is keyof typeof resourceCardArt {
+  return Object.hasOwn(resourceCardArt, name);
+}
+
+type DevelopmentArtName = keyof typeof developmentGrids;
+export const developmentArtNames = Object.keys(developmentGrids) as DevelopmentArtName[];
+const developmentFaces = {
+  devKnight: knightFace,
+  devRoad: roadFace,
+  devPlenty: plentyFace,
+  devMonopoly: monopolyFace,
+  devVictory: victoryFace,
+} satisfies Record<DevelopmentArtName, string>;
+
+// Each idle pose changes just a few pixels over the reference drawing.
+const developmentIdle: Record<DevelopmentArtName, [number, number, string][]> = {
+  devKnight: [[18, 10, 'q....q'], [23, 10, 'q']],
+  devRoad: [[5, 20, '.t\nt.'], [4, 19, 'p']],
+  devPlenty: [[27, 4, 'i'], [28, 5, 'p']],
+  devMonopoly: [[15, 4, 'ii'], [18, 4, 'i']],
+  devVictory: [[18, 5, 'h'], [19, 6, 'h']],
+};
+
+function buildDevelopmentArt(name: DevelopmentArtName): { card: CardArt; image: string } {
+  const idle = developmentIdle[name].map(([x, y, pixels]) => {
+    const frame = sheet(40, 28);
+    frame.stamp(bitmap(pixels), x, y);
+    return compile(frame.rows());
+  });
+  return {
+    card: { width: 40, height: 28, paths: [], idle },
+    image: developmentFaces[name],
+  };
+}
+
+export const developmentArt = Object.fromEntries(
+  developmentArtNames.map((name) => [name, buildDevelopmentArt(name)]),
+) as Record<DevelopmentArtName, ReturnType<typeof buildDevelopmentArt>>;
+
+export function hasDevelopmentArt(name: string): name is DevelopmentArtName {
+  return Object.hasOwn(developmentArt, name);
+}
 
 const settlement = bitmap(`
 ..........xxx...
@@ -375,33 +594,33 @@ xwwbbbx
 xxxxxxx
 `);
 const crown = bitmap(`
-................
-.x....xxx....x..
-xyx...xix...xyx.
-xayx.xyyax.xyax.
-.xayxyayyyxyax..
-.xayyiyiyyyax...
-..xayiyiyaxx....
-..xaaaaaaax.....
-..xyyyyyyyx.....
-..xxxxxxxxx.....
-................
+.......X........
+......XYX.......
+.X....XXX....X..
+XWX...XNX...XZX.
+XQOX.XONPX.X0SX.
+.XNNXNONNQXPPX..
+.XQNNONTNPPPSX..
+..XQNNTUVPPRX...
+..XRRRRVRSSSX...
+..XPNONPPPPRX...
+..XXXXXXXXXXX...
 `);
 const knight = bitmap(`
-.....xxxxx......
-...xxzzzzzxx....
-..xznnzzszszx...
-..xznzzzzsszx...
-..xzzxxxxzzsx...
-..xznxppxzzsx...
-..xzzxxxxzzsx...
-...xzszzsszx....
-....xzzsssx.....
-...xxxzzzxxx....
-..xrrxxxxxrrx...
-.xcrrrrrrrrccx..
-.xrcrrrrrrccrx..
-xxxxxxxxxxxxxxx.
+.....XXXXX......
+...XXGGFDEXX....
+..XDGHFDDDEIX...
+..XFDDDDDEEEX...
+..XDXXXXXXXIX...
+..XDXJXXXJXIX...
+..XDDGGDDDEIX...
+...XDDGDEEIX....
+....XDFEEIX.....
+...XXXIIIXXX....
+..XLKXXXXXKKX...
+.XMLMKKKKKKLLX..
+.XKMLMMMMKLLKX..
+XXXXXXXXXXXXXXX.
 `);
 const monopoly = bitmap(`
 ................
@@ -444,6 +663,19 @@ xwbyyyybwx
 xwdbddbdwx
 xwbdbdbdwx
 xywwwwwwyx
+xxxxxxxxxx
+`);
+const devBack = bitmap(`
+xxxxxxxxxx
+xzkkkkkkzx
+xkddddddkx
+xkddqqddkx
+xkdqiiqdkx
+xkqiiiiqkx
+xkdqiiqdkx
+xkddqqddkx
+xkddddddkx
+xzkkkkkkzx
 xxxxxxxxxx
 `);
 const sparkle = bitmap(`
@@ -584,14 +816,27 @@ function die(value: number) {
 }
 
 const source = {
+  devKnight: bitmap(developmentGrids.devKnight.icon),
+  devRoad: bitmap(developmentGrids.devRoad.icon),
+  devPlenty: bitmap(developmentGrids.devPlenty.icon),
+  devMonopoly: bitmap(developmentGrids.devMonopoly.icon),
+  devVictory: bitmap(developmentGrids.devVictory.icon),
   wood, brick, sheep: wool, wheat: grain, ore, settlement, city, road, robber, ship, dock, harborDeck, harborShed, harborShip, mooring,
-  crown, knight, monopoly, hourglass, back, sparkle, smoke, compass, menu, book, army, longestRoad,
+  crown, knight, monopoly, hourglass, back, devBack, sparkle, smoke, compass, menu, book, army, longestRoad,
   pine, oak, peak, cactus, kiln, clay, skull, wheatPlant: wheat, rock, sheepAnimal: sheep,
   avatar0: avatar('r', 'c', 'j', 0), avatar1: avatar('v', 'e', 't', 1),
   avatar2: avatar('k', 'n', 'j', 2), avatar3: avatar('o', 'y', 'w', 3),
   dice1: die(1), dice2: die(2), dice3: die(3), dice4: die(4), dice5: die(5), dice6: die(6),
 };
-export type SpriteName = keyof typeof source;
+export const portraitImages = {
+  'portrait-red': redPortrait, 'portrait-teal': tealPortrait, 'portrait-purple': purplePortrait,
+  'portrait-orange': orangePortrait, 'portrait-green': greenPortrait, 'portrait-blue': bluePortrait,
+};
+export function isPortraitSprite(name: string): name is keyof typeof portraitImages {
+  return Object.hasOwn(portraitImages, name);
+}
+export type SpriteName = keyof typeof source | keyof typeof portraitImages;
+export const portraitSprite = { width: 16, height: 16, paths: [] };
 export const sprites = Object.fromEntries(
   Object.entries(source).map(([name, rows]) => [name, compile(rows)]),
-) as Record<SpriteName, ReturnType<typeof compile>>;
+) as Record<keyof typeof source, ReturnType<typeof compile>>;

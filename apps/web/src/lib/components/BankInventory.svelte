@@ -18,7 +18,7 @@
     {/each}
     {#if devCardsRemaining !== undefined}
       <div>
-        <dt><PixelSprite name="back" size={14} /> Dev cards</dt>
+        <dt><PixelSprite name="devBack" size={14} /> Dev cards</dt>
         <dd>{devCardsRemaining}</dd>
       </div>
     {/if}

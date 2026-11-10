@@ -6,10 +6,11 @@
   import GameOptionsModal from '$lib/components/GameOptionsModal.svelte';
   import { voyageRules } from '$lib/game/voyageOptions';
 
+  import PortraitPicker from '$lib/components/PortraitPicker.svelte';
   import LobbyShell from '$lib/components/LobbyShell.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import PixelButton from '$lib/ui/PixelButton.svelte';
-  import { tableAvatar, playerMarks } from '$lib/ui/presentation';
+  import { tableAvatar, playerMarks, portraitColor } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
 
   const settings = getSettings();
@@ -29,7 +30,6 @@
         ? 'Connecting…'
         : 'Reconnecting…',
   );
-  const viewerSeat = $derived(room?.players.findIndex((player) => player.id === session?.humanId));
   const isHost = $derived(Boolean(room && session?.humanId === room.hostId));
   const options = $derived({ rules: voyageRules(room?.config), seed: room?.boardSeed ?? '', turnSeconds: room?.turnSeconds ?? 0 });
 
@@ -43,10 +43,8 @@
       }
     })();
     name = queryName || storedName || 'Player';
-    session = new RemoteSession({
-      name,
-      roomCode: page.url.searchParams.get('room'),
-    });
+    roomCodeInput = page.url.searchParams.get('room')?.trim().toUpperCase().slice(0, 5) ?? '';
+    session = new RemoteSession({ name });
     session.connect();
   });
 
@@ -55,11 +53,11 @@
   });
 
   function createRoom() {
-    session?.createRoom(name);
+    session?.createRoom(name, portraitColor(settings.portrait));
   }
 
   function joinRoom() {
-    session?.joinRoom(roomCodeInput, name);
+    session?.joinRoom(roomCodeInput, name, portraitColor(settings.portrait));
   }
 
   async function copyInvite() {
@@ -105,9 +103,9 @@
 
       <div class="room-heading"><h3 class="pixel-label">Players · {room.players.length}/4</h3><span>{isHost ? 'You are the host' : 'Waiting for the host'}</span></div>
       <ul class="seats">
-        {#each room.players as player, index (player.id)}
+        {#each room.players as player (player.id)}
           <li style:--seat-color={`var(--player-${player.color})`}>
-            <PixelSprite name={tableAvatar(index, viewerSeat === -1 ? undefined : viewerSeat, settings.portrait)} scale={1.9} />
+            <PixelSprite name={tableAvatar(player.color)} scale={1.9} />
             <span class="identity">
               <strong><span class="marker" aria-label={player.color}>{playerMarks[player.color]}</span> {player.name}</strong>
               <small>{player.id === session?.humanId ? 'You · ' : ''}{player.isHost ? 'Host' : player.isBot ? 'Bot' : player.connected ? 'Settler' : 'Offline'}</small>
@@ -146,6 +144,7 @@
         <span class="pixel-label">Your name</span>
         <input bind:value={name} maxlength="24" placeholder="Player" />
       </label>
+      <PortraitPicker disabled={session?.connection !== 'online'} />
       <PixelButton primary class="create" icon="ship" disabled={session?.connection !== 'online'} onclick={createRoom}>Create room</PixelButton>
 
       <form class="join" onsubmit={(event) => { event.preventDefault(); joinRoom(); }}>

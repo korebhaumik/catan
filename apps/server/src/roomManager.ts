@@ -5,12 +5,13 @@ import {
   chooseBotCommand,
   createGame,
   expiredTurnMove,
+  PORTRAIT_COLORS,
   toView,
   type CommandEnvelope,
   type GameCommand,
   type GameConfig,
   type GameState,
-  type PlayerColor,
+  type PortraitColor,
   type PlayerId,
   type PlayerInput,
 } from '@catan/game-engine';
@@ -29,7 +30,7 @@ import {
   type ServerMessage,
 } from '@catan/protocol';
 
-const SEAT_COLORS: PlayerColor[] = ['red', 'blue', 'white', 'orange'];
+const BOT_COLORS = [...PORTRAIT_COLORS].reverse();
 const BOT_NAMES = ['Ada', 'Boris', 'Cleo', 'Dara'];
 const MAX_PLAYERS = 4;
 const MIN_PLAYERS = 3;
@@ -46,6 +47,7 @@ export interface Session {
 interface RoomPlayer {
   id: PlayerId;
   name: string;
+  color: PortraitColor;
   isBot: boolean;
   isHost: boolean;
   connected: boolean;
@@ -155,10 +157,10 @@ export class RoomManager {
         this.handleAuth(session, message.token, message.name);
         return;
       case 'createRoom':
-        this.handleCreateRoom(session, message.name, message.config);
+        this.handleCreateRoom(session, message.name, message.config, message.color);
         return;
       case 'joinRoom':
-        this.handleJoinRoom(session, message.roomCode, message.name);
+        this.handleJoinRoom(session, message.roomCode, message.name, message.color);
         return;
       case 'leaveRoom':
         this.handleLeaveRoom(session);
@@ -240,6 +242,7 @@ export class RoomManager {
     session: Session,
     name: string,
     config: GameConfigPatch | undefined,
+    color: PortraitColor = PORTRAIT_COLORS[0],
   ): void {
     if (session.roomCode) {
       this.fail(session, 'INVALID_STATE', 'You are already in a room.');
@@ -253,6 +256,7 @@ export class RoomManager {
         {
           id: session.playerId,
           name,
+          color,
           isBot: false,
           isHost: true,
           connected: true,
@@ -280,7 +284,7 @@ export class RoomManager {
     this.broadcastRoom(room);
   }
 
-  private handleJoinRoom(session: Session, roomCode: string, name: string): void {
+  private handleJoinRoom(session: Session, roomCode: string, name: string, requestedColor?: PortraitColor): void {
     const room = this.rooms.get(roomCode);
     if (!room) {
       this.fail(session, 'ROOM_NOT_FOUND', `Room ${roomCode} does not exist.`);
@@ -306,9 +310,16 @@ export class RoomManager {
       this.fail(session, 'ROOM_FULL', 'That room is full.');
       return;
     }
+    const available = PORTRAIT_COLORS.filter((color) => !room.players.some((player) => player.color === color));
+    const color = requestedColor ?? available[0];
+    if (!color || !available.includes(color)) {
+      this.fail(session, 'PORTRAIT_TAKEN', 'That portrait is already in use. Choose another portrait and join again.');
+      return;
+    }
     room.players.push({
       id: session.playerId,
       name,
+      color,
       isBot: false,
       isHost: false,
       connected: true,
@@ -365,9 +376,12 @@ export class RoomManager {
     const name =
       BOT_NAMES.find((candidate) => !room.players.some((player) => player.name === candidate)) ??
       `Bot ${room.players.length + 1}`;
+    const color = BOT_COLORS.find((color) => !room.players.some((player) => player.color === color));
+    if (!color) return;
     room.players.push({
       id: `bot_${randomUUID()}`,
       name,
+      color,
       isBot: true,
       isHost: false,
       connected: true,
@@ -417,10 +431,10 @@ export class RoomManager {
       this.fail(session, 'INVALID_STATE', 'Every human player must be connected before the game starts.');
       return;
     }
-    const gamePlayers: PlayerInput[] = room.players.map((player, seat) => ({
+    const gamePlayers: PlayerInput[] = room.players.map((player) => ({
       id: player.id,
       name: player.name,
-      color: SEAT_COLORS[seat] ?? 'green',
+      color: player.color,
       isBot: player.isBot,
     }));
     room.gamePlayers = gamePlayers;
@@ -677,7 +691,7 @@ export class RoomManager {
       id: player.id,
       name: player.name,
       seat,
-      color: SEAT_COLORS[seat] ?? 'green',
+      color: player.color,
       isBot: player.isBot,
       isHost: player.isHost,
       connected: player.connected,

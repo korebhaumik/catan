@@ -1,4 +1,4 @@
-import type { GameCommand, GameView } from '@catan/game-engine';
+import type { GameCommand, GameView, PortraitColor } from '@catan/game-engine';
 import {
   parseServerMessage,
   serializeMessage,
@@ -46,7 +46,6 @@ function randomId(): string {
 
 export interface RemoteSessionOptions {
   url?: string;
-  roomCode?: string | null;
   name?: string | null;
 }
 
@@ -63,8 +62,6 @@ export class RemoteSession implements GameSession {
   private socket: WebSocket | null = null;
   private token: string | null = null;
   private storedName: string | null = null;
-  private pendingRoomCode: string | null;
-  private pendingName: string | null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
   private closed = false;
@@ -77,8 +74,6 @@ export class RemoteSession implements GameSession {
     this.url = options.url ?? resolveSocketUrl();
     this.token = readStorage(TOKEN_KEY);
     this.storedName = options.name ?? readStorage(NAME_KEY);
-    this.pendingRoomCode = options.roomCode?.trim().toUpperCase() || null;
-    this.pendingName = this.storedName;
   }
 
   get canRestart(): boolean {
@@ -161,19 +156,19 @@ export class RemoteSession implements GameSession {
     this.sendMessage({ type: 'rematch' });
   }
 
-  createRoom(name: string): void {
+  createRoom(name: string, color: PortraitColor): void {
     this.rememberName(name);
-    this.sendMessage({ type: 'createRoom', name: this.storedName ?? 'Player' });
+    this.sendMessage({ type: 'createRoom', color, name: this.storedName ?? 'Player' });
   }
 
-  joinRoom(roomCode: string, name: string): void {
+  joinRoom(roomCode: string, name: string, color: PortraitColor): void {
     this.rememberName(name);
     const code = roomCode.trim().toUpperCase();
     if (!code) {
       this.error = 'Enter a room code.';
       return;
     }
-    this.sendMessage({ type: 'joinRoom', roomCode: code, name: this.storedName ?? 'Player' });
+    this.sendMessage({ type: 'joinRoom', color, roomCode: code, name: this.storedName ?? 'Player' });
   }
 
   leaveRoom(): void {
@@ -276,7 +271,6 @@ export class RemoteSession implements GameSession {
         this.replay = null;
         this.lastMessage = '';
         this.error = null;
-        this.pendingRoomCode = null;
         return;
       case 'commandRejected':
         this.autoDownloadReplay = false;
@@ -332,7 +326,6 @@ export class RemoteSession implements GameSession {
       writeStorage(NAME_KEY, message.name);
     }
     if (message.roomCode) {
-      this.pendingRoomCode = null;
       return;
     }
     if (previousPlayer && this.room) {
@@ -341,15 +334,6 @@ export class RemoteSession implements GameSession {
       this.turnDeadline = null;
       this.error = 'Your previous session expired. Create or join a room again.';
       return;
-    }
-    if (this.pendingRoomCode) {
-      const code = this.pendingRoomCode;
-      this.pendingRoomCode = null;
-      this.sendMessage({
-        type: 'joinRoom',
-        roomCode: code,
-        name: this.pendingName ?? this.storedName ?? 'Player',
-      });
     }
   }
 }

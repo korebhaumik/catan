@@ -5,7 +5,6 @@
   import CountDisplay from '$lib/ui/CountDisplay.svelte';
   import PixelWord from '$lib/sprites/PixelWord.svelte';
   import { tableAvatar, playerMarks } from '$lib/ui/presentation';
-  import { getSettings } from '$lib/ui/settings.svelte';
 
   let { view, activeId, highlightedPlayerId, onHighlight }: {
     view: GameView;
@@ -13,8 +12,6 @@
     highlightedPlayerId: PlayerId | null;
     onHighlight: (playerId: PlayerId) => void;
   } = $props();
-  const settings = getSettings();
-  const viewerSeat = $derived(view.players.find((player) => player.id === view.viewerId)?.seat);
 </script>
 
 <div class="rail">
@@ -24,7 +21,7 @@
     {@const vp = mine ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints}
     <article class="settler" class:active={player.id === activeId} class:highlighted={player.id === highlightedPlayerId} style={pieceStyle(player.color)}>
       <div class="player-main">
-        <div class="portrait"><PixelSprite name={tableAvatar(player.seat, viewerSeat, settings.portrait)} scale={2.5} /></div>
+        <div class="portrait"><PixelSprite name={tableAvatar(player.color)} scale={2.5} /></div>
         <div class="identity">
           <button type="button" class="player-name" aria-label={`Highlight ${player.name} on the map`}
             title={`Highlight ${player.name} on the map`} aria-pressed={player.id === highlightedPlayerId}
@@ -39,7 +36,7 @@
       </div>
       <div class="player-counts">
         <span title="Resource cards" aria-label={`${player.resourceCount} resource cards`}><PixelSprite name="back" scale={1.12} />{player.resourceCount}</span>
-        <span title="Development cards" aria-label={`${player.devCardCount} development cards`}><PixelSprite name="book" scale={1.1} />{player.devCardCount}</span>
+        <span title="Development cards" aria-label={`${player.devCardCount} development cards`}><PixelSprite name="devBack" scale={1.1} />{player.devCardCount}</span>
         <span title="Knights played" aria-label={`${player.knightsPlayed} knights played`}><PixelSprite name="knight" scale={1.12} />{player.knightsPlayed}</span>
       </div>
       {#if view.awards.longestRoad === player.id || view.awards.largestArmy === player.id}

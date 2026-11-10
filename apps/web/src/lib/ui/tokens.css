@@ -31,8 +31,36 @@
   --px-piece-light: color-mix(in srgb, var(--px-piece) var(--px-piece-tone), var(--px-ivory));
   --px-piece-dark: color-mix(in srgb, var(--px-piece) var(--px-piece-tone), var(--px-ink));
 
+  /* Knight and Crown reference swatches. */
+  --px-icon-outline: #030a12;
+  --px-knight-steel: #76888f;
+  --px-knight-steel-dark: #49606a;
+  --px-knight-steel-light: #98a7ae;
+  --px-knight-steel-pale: #bcccc9;
+  --px-knight-steel-shine: #fafbff;
+  --px-knight-steel-shadow: #2b3b54;
+  --px-knight-visor: #18d3d9;
+  --px-knight-cloak-dark: #73142c;
+  --px-knight-cloak: #b5391c;
+  --px-knight-cloak-light: #df5727;
+  --px-crown-gold: #f9e153;
+  --px-crown-gold-light: #fbebb8;
+  --px-crown-gold-mid: #ee9d16;
+  --px-crown-gold-shade: #cb761b;
+  --px-crown-gold-dark: #b2681d;
+  --px-crown-gold-deep: #934727;
+  --px-crown-ruby: #b73340;
+  --px-crown-ruby-light: #de5357;
+  --px-crown-ruby-dark: #871437;
+  --px-crown-sapphire: #2e7eb9;
+  --px-crown-peridot: #90b953;
+  --px-crown-emerald: #58a161;
+  --px-crown-brass: #a8923c;
+
   --player-red: #dc735e;
-  --player-blue: #61b6d4;
+  --player-blue: #7196e1;
+  --player-teal: #43bcba;
+  --player-purple: #b18bd4;
   --player-white: var(--px-snow);
   --player-orange: #ebaa56;
   --player-green: var(--px-lime);

@@ -1,10 +1,11 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { GameEvent, GameView } from '@catan/game-engine';
+  import { RESOURCES, type GameEvent, type GameView, type ResourceMap } from '@catan/game-engine';
   import PixelPanel from '$lib/ui/PixelPanel.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import PixelWord from '$lib/sprites/PixelWord.svelte';
   import type { SpriteName } from '$lib/sprites/art';
+  import { devCards, developmentFromEvent, resourceLabels } from '$lib/ui/presentation';
 
   let { view }: { view: GameView } = $props();
   const recent = $derived(view.log.slice(-40));
@@ -15,9 +16,15 @@
     diceRolled: 'dice5', resourcesProduced: 'wheat', gameWon: 'crown', robberMoved: 'robber',
     roadBuilt: 'road', setupRoadPlaced: 'road', cityBuilt: 'city', settlementBuilt: 'settlement',
     setupSettlementPlaced: 'settlement', longestRoadChanged: 'longestRoad', largestArmyChanged: 'army',
-    tradeOffered: 'monopoly', tradeAccepted: 'monopoly', maritimeTrade: 'ship', knightPlayed: 'knight',
-    devCardBought: 'back', resourcesDiscarded: 'back', resourceStolen: 'robber', turnStarted: 'hourglass',
+    tradeOffered: 'monopoly', tradeAccepted: 'monopoly', maritimeTrade: 'ship',
+    devCardBought: 'devBack', resourcesDiscarded: 'back', resourceStolen: 'robber', turnStarted: 'hourglass',
   };
+
+  function producedResources(event: GameEvent) {
+    if (event.type !== 'resourcesProduced') return [];
+    const production = Object.values((event.data?.production ?? {}) as Record<string, Partial<ResourceMap>>);
+    return RESOURCES.filter((resource) => production.some((gain) => (gain[resource] ?? 0) > 0));
+  }
 
   $effect(() => {
     void recent;
@@ -39,7 +46,9 @@
     {/if}
     {#each recent as event (event.seq)}
       {@const player = view.players.find((item) => item.id === event.playerId)}
-      {@const icon = icons[event.type]}
+      {@const development = developmentFromEvent(event, view.viewerId)}
+      {@const icon = development ? devCards[development].art : icons[event.type]}
+      {@const produced = producedResources(event)}
       <div class="entry">
         <span class="entry-icon">
           <PixelSprite name={icon ?? 'sparkle'} scale={1.1} class={icon ? '' : 'journal-sparkle'} />
@@ -48,6 +57,13 @@
           {#if player && event.message.startsWith(player.name)}
             <strong data-player={player.color}>{player.name}</strong>{event.message.slice(player.name.length)}
           {:else}{event.message}{/if}
+          {#if produced.length}
+            <span class="produced">
+              {#each produced as resource (resource)}
+                <PixelSprite name={resource} scale={1} label={resourceLabels[resource]} />
+              {/each}
+            </span>
+          {/if}
         </span>
       </div>
     {/each}
@@ -63,6 +79,7 @@
   .entries { min-height: 124px; max-height: 244px; overflow: auto; scrollbar-color: var(--px-wood) var(--px-paper); }
   .entry { display: flex; align-items: center; gap: 7px; padding: 6px 0; border-bottom: 1px dashed #51342744; font-size: var(--small); line-height: 1.4; }
   .entry-icon { display: grid; place-items: center; flex: 0 0 18px; }
+  .produced { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
   .entry :global(.journal-sparkle) {
     --px-ivory: var(--px-bark);
     --px-gold: var(--px-ink);
@@ -71,6 +88,7 @@
   .empty p { margin-top: 7px; }
   strong { font-weight: 850; }
   [data-player='red'] { color: #81332c; } [data-player='blue'] { color: #234d69; }
+  [data-player='teal'] { color: #1f5a57; } [data-player='purple'] { color: #65447c; }
   [data-player='white'] { color: #454656; } [data-player='orange'] { color: #7a4225; }
   [data-player='green'] { color: #244d37; } [data-player='brown'] { color: #573a29; }
 </style>
