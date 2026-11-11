@@ -34,6 +34,7 @@ Useful individual commands:
 pnpm dev:web
 pnpm dev:server
 pnpm test          # engine, protocol and server unit/integration tests
+pnpm bench:bots    # seeded competitive bot benchmark against the previous policy
 pnpm test:e2e      # Playwright (starts both dev servers when needed)
 pnpm test:pwa      # production preview with desktop and mobile Chromium tests
 pnpm check         # svelte-check
@@ -93,6 +94,12 @@ from the repository root.
   win detection.
 
 ## Tests
+
+Bots share a deterministic, goal-based policy in local and online games. Setup considers
+production, resource coverage and expansion; turn decisions plan builds, cards, trades and
+discards. See [the bot benchmark](packages/game-engine/bench/README.md) for the comparison
+method, win rates and decision timings.
+
 
 The engine suite includes forced scenarios for the robber/discard/steal chain, longest-road awards
 and cuts, Year of Plenty, Monopoly, Road Building, Largest Army, victory-point cards, bank/port

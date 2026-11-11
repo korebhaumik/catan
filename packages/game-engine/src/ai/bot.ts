@@ -2,208 +2,291 @@ import type { GameCommand, GameState, PlayerId, Resource, ResourceMap } from '..
 import { RESOURCES } from '../model/types';
 import { emptyResources, resourceTotal } from '../model/resources';
 import { getLegalCommands, getPlayableDevCardIds } from '../engine/legal';
-import { getSettlementCandidates, getRoadCandidates } from '../rules/placement';
-import { discardAmountForHand, robberCandidates } from '../rules/production';
+import { bestBankRatio, getRoadCandidates, getSettlementCandidates } from '../rules/placement';
+import { discardAmountForHand } from '../rules/production';
+import { calculatePublicVictoryPoints, calculateVictoryPoints } from '../rules/scoring';
+import { createRng, nextFloat } from '../rng';
+import {
+  chooseGoal,
+  expansionSites,
+  pips,
+  playerProduction,
+  siteValue,
+  waitCost,
+} from './strategy';
 
 type RandomFn = () => number;
 
-function pickRandom<T>(values: T[], random: RandomFn): T | null {
-  if (values.length === 0) return null;
-  return values[Math.floor(random() * values.length)] ?? null;
-}
-
-function randomDiscard(
-  state: GameState,
-  playerId: PlayerId,
-  random: RandomFn,
-): Partial<ResourceMap> | null {
-  if (state.phase.kind !== 'discard') return null;
-  const amount = state.phase.pending[playerId];
-  if (amount === undefined) return null;
-  const player = state.players.find((candidate) => candidate.id === playerId);
-  if (!player) return null;
-  const pool: Resource[] = [];
-  for (const resource of RESOURCES) {
-    for (let index = 0; index < player.resources[resource]; index += 1) pool.push(resource);
+function best<T>(values: T[], score: (value: T) => number, random: RandomFn): T | null {
+  let top: T[] = [];
+  let highest = -Infinity;
+  for (const value of values) {
+    const rating = score(value);
+    if (rating > highest + 1e-8) {
+      highest = rating;
+      top = [value];
+    } else if (Math.abs(rating - highest) < 1e-8) top.push(value);
   }
-  const chosen: Partial<ResourceMap> = emptyResources();
-  for (let index = 0; index < amount; index += 1) {
-    const pickIndex = Math.floor(random() * pool.length);
-    const resource = pool.splice(pickIndex, 1)[0];
-    if (!resource) continue;
-    chosen[resource] = (chosen[resource] ?? 0) + 1;
-  }
-  return chosen;
+  return top[Math.min(top.length - 1, Math.floor(random() * top.length))] ?? null;
 }
 
-function chooseRobberHex(state: GameState, playerId: PlayerId, random: RandomFn): string | null {
-  if (state.phase.kind !== 'robber') return null;
-  const hexes = Object.keys(state.board.hexes).filter((hexId) => hexId !== state.board.robberHex);
-  const scored = hexes.map((hexId) => ({
-    hexId,
-    score: robberCandidates(state, playerId, hexId).length,
-  }));
-  const best = Math.max(0, ...scored.map((entry) => entry.score));
-  const top = scored.filter((entry) => entry.score === best).map((entry) => entry.hexId);
-  return pickRandom(top, random) ?? pickRandom(hexes, random);
-}
-
-function chooseStealTarget(state: GameState, playerId: PlayerId, random: RandomFn): PlayerId | null {
-  if (state.phase.kind !== 'steal') return null;
-  const candidates = state.phase.candidates
-    .map((targetId) => {
-      const target = state.players.find((player) => player.id === targetId);
-      return { targetId, cards: target ? resourceTotal(target.resources) : 0 };
-    })
-    .sort((left, right) => right.cards - left.cards);
-  return pickRandom(candidates.slice(0, 2).map((entry) => entry.targetId), random);
-}
-
-function chooseYearOfPlentyResources(
-  state: GameState,
-  playerId: PlayerId,
-  random: RandomFn,
-): [Resource, Resource] | null {
-  const player = state.players.find((candidate) => candidate.id === playerId);
-  if (!player) return null;
-  const available = RESOURCES.filter((resource) => state.bank[resource] > 0);
-  if (available.length === 0) return null;
-  const first = pickRandom(available, random);
-  if (!first) return null;
-  const second = available.filter((resource) => resource !== first || state.bank[resource] > 1);
-  return [first, pickRandom(second, random) ?? first];
-}
-
-function chooseMonopolyResource(state: GameState, playerId: PlayerId): Resource {
-  let best: Resource = 'wood';
-  let bestCount = -1;
-  for (const resource of RESOURCES) {
-    const count = state.players
-      .filter((player) => player.id !== playerId)
-      .reduce((total, player) => total + player.resources[resource], 0);
-    if (count > bestCount) {
-      best = resource;
-      bestCount = count;
+function robberValue(state: GameState, playerId: PlayerId, hexId: string): number {
+  const hex = state.board.hexes[hexId]!;
+  let score = 0;
+  let canSteal = false;
+  for (const [id, building] of Object.entries(state.board.buildings)) {
+    if (!state.board.vertices[id]!.hexes.includes(hexId)) continue;
+    const amount = (building.kind === 'city' ? 2 : 1) * pips(hex.token);
+    if (building.playerId === playerId) score -= amount * 4;
+    else {
+      const points = calculatePublicVictoryPoints(state, building.playerId);
+      score += amount * (1 + points / 3);
+      const opponent = state.players.find((p) => p.id === building.playerId)!;
+      if (resourceTotal(opponent.resources) > 0 && (!state.config.friendlyRobber || points > 2))
+        canSteal = true;
     }
   }
-  return best;
+  return score + (canSteal ? 3 : 0);
 }
 
-function chooseTradeResponse(state: GameState, playerId: PlayerId): GameCommand | null {
-  const trade = state.trade;
-  if (!trade || trade.proposer === playerId) return null;
-  const commands = getLegalCommands(state, playerId);
-  const accept = commands.find(
-    (command): command is Extract<GameCommand, { type: 'respondTrade' }> =>
-      command.type === 'respondTrade' && command.accept,
+function roadValue(state: GameState, playerId: PlayerId, edgeId: string): number {
+  const production = playerProduction(state, playerId);
+  const next = {
+    ...state,
+    board: {
+      ...state.board,
+      roads: { ...state.board.roads, [edgeId]: playerId },
+    },
+  };
+  const before = new Map(
+    expansionSites(state, playerId).map((site) => [site.vertexId, site.path.length]),
   );
-  const decline = commands.find(
-    (command): command is Extract<GameCommand, { type: 'respondTrade' }> =>
-      command.type === 'respondTrade' && !command.accept,
+  const sites = expansionSites(next, playerId);
+  return Math.max(
+    0,
+    ...sites.map(
+      (site) =>
+        siteValue(state, site.vertexId, production) *
+        (1 / (1 + site.path.length * 2) -
+          (before.has(site.vertexId) ? 1 / (1 + before.get(site.vertexId)! * 2) : 0)),
+    ),
   );
-  if (!accept) return decline ?? null;
-  const offerValue = resourceTotal(trade.offer);
-  const requestValue = resourceTotal(trade.request);
-  if (offerValue >= requestValue) return accept;
-  return decline ?? null;
+}
+
+export function chooseBotDiscard(
+  state: GameState,
+  playerId: PlayerId,
+): Partial<ResourceMap> | null {
+  if (state.phase.kind !== 'discard' || state.phase.pending[playerId] === undefined) return null;
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) return null;
+  const hand = { ...player.resources };
+  const discard = emptyResources();
+  const goal = chooseGoal(state, playerId, hand);
+  const production = playerProduction(state, playerId);
+  for (let i = 0; i < state.phase.pending[playerId]!; i += 1) {
+    const resource = RESOURCES.filter((r) => hand[r] > 0).sort((a, b) => {
+      const value = (r: Resource) =>
+        (hand[r] > (goal?.cost[r] ?? 0) ? 0 : 10) + 1 / (1 + production[r]) - hand[r] * 0.01;
+      return value(a) - value(b);
+    })[0];
+    if (!resource) return null;
+    hand[resource] -= 1;
+    discard[resource] += 1;
+  }
+  return discard;
 }
 
 export function chooseBotCommand(
   state: GameState,
   playerId: PlayerId,
-  random: RandomFn = Math.random,
+  random?: RandomFn,
 ): GameCommand | null {
-  if (state.phase.kind === 'gameOver') return null;
-  const player = state.players.find((candidate) => candidate.id === playerId);
-  if (!player) return null;
-
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || state.phase.kind === 'gameOver') return null;
+  // Local and server callers share deterministic tie-breaking without consuming game dice RNG.
+  const rng = createRng(`${state.seed}:bot:${playerId}:${state.seq}`);
+  const tie = random ?? (() => nextFloat(rng));
   if (state.phase.kind === 'setup') {
-    const setupPlayer = state.players[state.phase.seatIndex];
-    if (!setupPlayer || setupPlayer.id !== playerId) return null;
+    if (state.players[state.phase.seatIndex]?.id !== playerId) return null;
     if (state.phase.step === 'settlement') {
-      const candidate = pickRandom(getSettlementCandidates(state, playerId, { setup: true }), random);
-      return candidate ? { type: 'placeSetupSettlement', vertexId: candidate } : null;
+      const production = playerProduction(state, playerId);
+      const vertexId = best(
+        getSettlementCandidates(state, playerId, { setup: true }),
+        (id) => {
+          const next = {
+            ...state,
+            board: {
+              ...state.board,
+              buildings: {
+                ...state.board.buildings,
+                [id]: { playerId, kind: 'settlement' as const },
+              },
+            },
+          };
+          const expansion = Math.max(
+            0,
+            ...expansionSites(next, playerId, 2)
+              .filter((site) => site.path.length > 0)
+              .map((site) => siteValue(state, site.vertexId, production) / (site.path.length + 1)),
+          );
+          return siteValue(state, id, production) + expansion * 0.2;
+        },
+        tie,
+      );
+      return vertexId ? { type: 'placeSetupSettlement', vertexId } : null;
     }
-    const candidate = pickRandom(
-      getRoadCandidates(state, playerId, { setup: true, setupVertex: state.phase.lastSettlement }),
-      random,
-    );
-    return candidate ? { type: 'placeSetupRoad', edgeId: candidate } : null;
+    const roads = getRoadCandidates(state, playerId, {
+      setup: true,
+      setupVertex: state.phase.lastSettlement,
+    });
+    const edgeId = best(roads, (id) => roadValue(state, playerId, id), tie);
+    return edgeId ? { type: 'placeSetupRoad', edgeId } : null;
   }
-
   if (state.phase.kind === 'discard') {
-    const discard = randomDiscard(state, playerId, random);
-    return discard ? { type: 'discard', resources: discard } : null;
+    const resources = chooseBotDiscard(state, playerId);
+    return resources ? { type: 'discard', resources } : null;
   }
-
   if (state.phase.kind === 'robber') {
-    const hexId = chooseRobberHex(state, playerId, random);
+    if (state.phase.playerId !== playerId) return null;
+    const hexId = best(
+      Object.keys(state.board.hexes).filter((id) => id !== state.board.robberHex),
+      (id) => robberValue(state, playerId, id),
+      tie,
+    );
     return hexId ? { type: 'moveRobber', hexId } : null;
   }
-
   if (state.phase.kind === 'steal') {
-    const targetPlayerId = chooseStealTarget(state, playerId, random);
+    if (state.phase.playerId !== playerId) return null;
+    const targetPlayerId = best(
+      state.phase.candidates,
+      (id) =>
+        calculatePublicVictoryPoints(state, id) * 2 +
+        Math.min(5, resourceTotal(state.players.find((p) => p.id === id)!.resources)) * 0.2,
+      tie,
+    );
     return targetPlayerId ? { type: 'steal', targetPlayerId } : null;
   }
-
   if (state.phase.kind !== 'turn') return null;
-
-  if (state.trade && state.trade.proposer !== playerId && !state.trade.responses[playerId]) {
-    const response = chooseTradeResponse(state, playerId);
-    if (response) return response;
+  const commands = getLegalCommands(state, playerId);
+  if (
+    state.phase.playerId === playerId &&
+    state.turn.hasRolled &&
+    calculateVictoryPoints(state, playerId) >= state.config.victoryPoints - 1
+  ) {
+    // Our own private points are known: take an immediate win before planning or playing cards.
+    const winningBuild = commands.find((c) => c.type === 'buildCity' || c.type === 'buildSettlement');
+    if (winningBuild) return winningBuild;
+  }
+  const goal = chooseGoal(state, playerId, player.resources);
+  const production = playerProduction(state, playerId);
+  const delay = (hand: ResourceMap) =>
+    goal ? waitCost(state, playerId, hand, goal.cost, production) : 0;
+  const trade = state.trade;
+  if (trade && trade.proposer !== playerId && !trade.responses[playerId]) {
+    const accept = commands.find((c) => c.type === 'respondTrade' && c.accept);
+    const hand = { ...player.resources };
+    for (const r of RESOURCES) hand[r] += trade.offer[r] - trade.request[r];
+    // Demand progress toward our plan and avoid feeding a player on the verge of winning.
+    const helps =
+      delay(hand) < delay(player.resources) &&
+      calculatePublicVictoryPoints(state, trade.proposer) < state.config.victoryPoints - 2 &&
+      resourceTotal(trade.offer) >= resourceTotal(trade.request);
+    return accept && helps
+      ? accept
+      : (commands.find((c) => c.type === 'respondTrade' && !c.accept) ?? null);
   }
   if (state.phase.playerId !== playerId) return null;
-
-  if (!state.turn.hasRolled) {
-    return { type: 'rollDice' };
-  }
-
-  const commands = getLegalCommands(state, playerId);
-  const byType = (type: GameCommand['type']): GameCommand[] =>
-    commands.filter((command) => command.type === type);
-
   if (state.turn.freeRoads > 0) {
-    const road = pickRandom(byType('buildRoad'), random);
+    const roads = commands.filter(
+      (c): c is Extract<GameCommand, { type: 'buildRoad' }> => c.type === 'buildRoad',
+    );
+    const road = best(roads, (c) => roadValue(state, playerId, c.edgeId), tie);
     if (road) return road;
   }
-
-  const city = pickRandom(byType('buildCity'), random);
-  if (city) return city;
-  const settlement = pickRandom(byType('buildSettlement'), random);
-  if (settlement) return settlement;
-  const road = pickRandom(byType('buildRoad'), random);
-  if (road) return road;
-
   const playableIds = getPlayableDevCardIds(state, playerId);
-  const playableCards = player.devCards.filter((card) => playableIds.includes(card.id));
-  if (playableCards.length > 0) {
-    const card = pickRandom(playableCards, random);
-    if (card) {
-      switch (card.type) {
-        case 'knight':
-          return { type: 'playKnight' };
-        case 'roadBuilding':
-          return { type: 'playRoadBuilding' };
-        case 'yearOfPlenty': {
-          const resources = chooseYearOfPlentyResources(state, playerId, random);
-          return resources ? { type: 'playYearOfPlenty', resources } : null;
-        }
-        case 'monopoly':
-          return { type: 'playMonopoly', resource: chooseMonopolyResource(state, playerId) };
-        case 'victoryPoint':
-          break;
+  const playable = new Set(
+    player.devCards.filter((card) => playableIds.includes(card.id)).map((card) => card.type),
+  );
+  const currentRobber = robberValue(state, playerId, state.board.robberHex);
+  if (playable.has('knight') && (currentRobber < 0 || state.awards.largestArmy !== playerId))
+    return { type: 'playKnight' };
+  if (!state.turn.hasRolled) return { type: 'rollDice' };
+
+  if (goal) {
+    if (playable.has('roadBuilding') && goal.command.type === 'buildRoad')
+      return { type: 'playRoadBuilding' };
+    const build = commands.find((c) => JSON.stringify(c) === JSON.stringify(goal.command));
+    if (build) return build;
+    if (playable.has('yearOfPlenty')) {
+      const pairs = RESOURCES.flatMap((a) => RESOURCES.map((b) => [a, b] as [Resource, Resource]))
+        .filter(([a, b]) => state.bank[a] > 0 && state.bank[b] >= (a === b ? 2 : 1));
+      const resources = best(
+        pairs,
+        ([a, b]) => {
+          const hand = { ...player.resources };
+          hand[a] += 1;
+          hand[b] += 1;
+          return -delay(hand);
+        },
+        tie,
+      );
+      if (resources) {
+        const hand = { ...player.resources };
+        for (const r of resources) hand[r] += 1;
+        if (delay(hand) < delay(player.resources)) return { type: 'playYearOfPlenty', resources };
       }
     }
+    if (playable.has('monopoly')) {
+      // Estimate from public production and total hand sizes; never inspect hand composition.
+      const estimates = Object.fromEntries(
+        RESOURCES.map((r) => [
+          r,
+          state.players
+            .filter((p) => p.id !== playerId)
+            .reduce((sum, p) => {
+              const income = playerProduction(state, p.id);
+              return (
+                sum +
+                (resourceTotal(p.resources) * (income[r] + 1)) /
+                  (RESOURCES.length + resourceTotal(income))
+              );
+            }, 0),
+        ]),
+      ) as ResourceMap;
+      const resource = best(
+        [...RESOURCES],
+        (r) => estimates[r] * (player.resources[r] < goal.cost[r] ? 1.5 : 1),
+        tie,
+      );
+      if (resource && estimates[resource] >= 2) return { type: 'playMonopoly', resource };
+    }
+    const trades = commands
+      .filter(
+        (c): c is Extract<GameCommand, { type: 'maritimeTrade' }> => c.type === 'maritimeTrade',
+      )
+      .filter(
+        (c) =>
+          player.resources[c.give] - bestBankRatio(state, playerId, c.give) >= goal.cost[c.give],
+      );
+    const exchange = best(
+      trades,
+      (c) => {
+        const hand = { ...player.resources };
+        hand[c.give] -= bestBankRatio(state, playerId, c.give);
+        hand[c.receive] += 1;
+        return delay(player.resources) - delay(hand);
+      },
+      tie,
+    );
+    if (exchange) {
+      const hand = { ...player.resources };
+      hand[exchange.give] -= bestBankRatio(state, playerId, exchange.give);
+      hand[exchange.receive] += 1;
+      if (delay(hand) < delay(player.resources) - 1e-8) return exchange;
+    }
   }
-
-  const buy = pickRandom(byType('buyDevCard'), random);
-  if (buy) return buy;
-
   return { type: 'endTurn' };
-}
-
-export function chooseBotDiscard(state: GameState, playerId: PlayerId): Partial<ResourceMap> | null {
-  return randomDiscard(state, playerId, Math.random);
 }
 
 export function botDiscardAmount(state: GameState, playerId: PlayerId): number {

@@ -547,7 +547,8 @@ describe('trade and port scenarios', () => {
     const accept = { type: 'respondTrade', offerId, accept: true } as const;
     expect(getLegalCommands(offered.state, 'p2')).not.toContainEqual(accept);
     expect(applyCommand(offered.state, 'p2', accept).ok).toBe(false);
-    expect(chooseBotCommand(offered.state, 'p1')).toEqual(accept);
+    // With no expansion network, ore advances a development-card goal; wood does not.
+    expect(chooseBotCommand(offered.state, 'p1')).toEqual({ ...accept, accept: false });
 
     const decline = applyCommand(offered.state, 'p1', { ...accept, accept: false });
     if (!decline.ok) throw new Error('Expected the bot to be able to decline');
