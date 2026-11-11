@@ -99,6 +99,8 @@ test('winning award stays visible above the game-over dialog and on mobile', asy
   await expect(badges).toHaveCount(2);
   await expect(badges.nth(0)).toHaveAttribute('aria-label', 'Longest Road');
   await expect(badges.nth(1)).toHaveAttribute('aria-label', 'Largest Army');
+  await expect(badges.nth(0).locator('.award-name')).toBeHidden();
+  await expect(badges.nth(1).locator('.award-name')).toBeHidden();
   expect(await badges.evaluateAll((nodes) => nodes[0]!.getBoundingClientRect().y === nodes[1]!.getBoundingClientRect().y)).toBe(true);
   await badges.nth(0).focus();
   await expect(settlers.getByRole('tooltip', { name: 'Longest Road', exact: true })).toBeVisible();
@@ -120,4 +122,21 @@ test('winning award stays visible above the game-over dialog and on mobile', asy
   expect(await popup.evaluate((node) => node.matches(':popover-open'))).toBe(true);
   await page.clock.runFor(400);
   await page.screenshot({ path: '/tmp/catan-winning-award.png', animations: 'disabled' });
+});
+
+test('wide desktops show award names and smaller desktops keep compact icons', async ({ page }) => {
+  const initial = fixtureGame();
+  initial.awards = { longestRoad: 'ada', largestArmy: 'ada' };
+  await serveGame(page, initial);
+  const ada = page.getByRole('complementary', { name: 'Settlers', exact: true }).getByRole('article').filter({ hasText: 'Ada' });
+  for (const width of [1920, 1440, 1280, 1200]) {
+    await page.setViewportSize({ width, height: 1100 });
+    const labels = ada.locator('.award-name');
+    for (const label of await labels.all()) {
+      if (width >= 1280) await expect(label).toBeVisible();
+      else await expect(label).toBeHidden();
+    }
+    expect(await ada.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    if (width === 1440) await ada.screenshot({ path: '/tmp/catan-desktop-labeled-awards.png', animations: 'disabled' });
+  }
 });

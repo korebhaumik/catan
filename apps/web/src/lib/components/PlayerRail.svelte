@@ -50,6 +50,7 @@
                   <button type="button" class="award-badge" aria-label={awardLabels[award].name} aria-describedby={id}
                     onclick={(event) => event.currentTarget.focus()}>
                     <PixelSprite name={awardLabels[award].icon} scale={1.2} />
+                    <span class="award-name" aria-hidden="true">{awardLabels[award].name}</span>
                   </button>
                 {/snippet}
               </PixelTooltip>
@@ -81,5 +82,12 @@
   .player-counts span { display: flex; align-items: center; justify-content: center; gap: 4px; font: 650 11px var(--font-label); }
   .awards { display: flex; gap: 4px; width: max-content; padding: 0 8px 6px; }
   .award-badge { display: grid; place-items: center; width: 24px; height: 24px; color: var(--px-gold); background: var(--px-deep); }
+  .award-name { display: none; }
+  @media (min-width: 1280px) {
+    .awards { display: grid; width: auto; padding-bottom: 8px; }
+    .award-badge { display: flex; align-items: center; gap: 6px; width: 100%; height: auto; min-height: 24px; padding: 3px 6px; text-align: left; }
+    .award-badge :global(.pixel-sprite) { flex-shrink: 0; }
+    .award-name { display: inline; font: 750 var(--small) var(--font-label); }
+  }
   @media (max-width: 1040px) { .rail { grid-template-columns: repeat(2, minmax(0,1fr)); } h2 { grid-column: 1 / -1; } }
 </style>
