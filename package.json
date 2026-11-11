@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "test:pwa": "pnpm --filter @catan/web build && playwright test --config playwright.pwa.config.ts",
     "typecheck": "pnpm -r typecheck",
-    "check": "pnpm -r check"
+    "check": "pnpm -r check",
+    "bench:bots": "pnpm --filter @catan/server exec tsx ../../packages/game-engine/bench/competitive.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",

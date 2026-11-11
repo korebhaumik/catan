@@ -1,0 +1,1259 @@
+{
+  "benchmark": "CAT-8: one improved bot against frozen pre-change bots",
+  "report": [
+    {
+      "size": 4,
+      "seeds": 20,
+      "games": 80,
+      "wins": 78,
+      "winRate": 0.975,
+      "equalShare": 0.25,
+      "completed": 80,
+      "completionRate": 1,
+      "maxCommands": 12000,
+      "decisionTimeMs": {
+        "improved": {
+          "count": 7127,
+          "mean": 0.5750667638557556,
+          "p95": 1.1187089999984892,
+          "max": 2.19887499999993
+        },
+        "legacy": {
+          "count": 15657,
+          "mean": 0.014694390560133882,
+          "p95": 0.07862500000010186,
+          "max": 0.3458329999994021
+        }
+      },
+      "results": [
+        {
+          "seed": 0,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 241
+        },
+        {
+          "seed": 0,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 514
+        },
+        {
+          "seed": 0,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 388
+        },
+        {
+          "seed": 0,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 484
+        },
+        {
+          "seed": 1,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 381
+        },
+        {
+          "seed": 1,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 336
+        },
+        {
+          "seed": 1,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 218
+        },
+        {
+          "seed": 1,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 399
+        },
+        {
+          "seed": 2,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 273
+        },
+        {
+          "seed": 2,
+          "seat": 1,
+          "winner": "p0",
+          "commands": 364
+        },
+        {
+          "seed": 2,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 267
+        },
+        {
+          "seed": 2,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 290
+        },
+        {
+          "seed": 3,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 366
+        },
+        {
+          "seed": 3,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 253
+        },
+        {
+          "seed": 3,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 253
+        },
+        {
+          "seed": 3,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 248
+        },
+        {
+          "seed": 4,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 321
+        },
+        {
+          "seed": 4,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 597
+        },
+        {
+          "seed": 4,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 561
+        },
+        {
+          "seed": 4,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 466
+        },
+        {
+          "seed": 5,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 293
+        },
+        {
+          "seed": 5,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 233
+        },
+        {
+          "seed": 5,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 294
+        },
+        {
+          "seed": 5,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 266
+        },
+        {
+          "seed": 6,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 270
+        },
+        {
+          "seed": 6,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 272
+        },
+        {
+          "seed": 6,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 293
+        },
+        {
+          "seed": 6,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 263
+        },
+        {
+          "seed": 7,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 278
+        },
+        {
+          "seed": 7,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 304
+        },
+        {
+          "seed": 7,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 313
+        },
+        {
+          "seed": 7,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 292
+        },
+        {
+          "seed": 8,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 236
+        },
+        {
+          "seed": 8,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 322
+        },
+        {
+          "seed": 8,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 280
+        },
+        {
+          "seed": 8,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 378
+        },
+        {
+          "seed": 9,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 261
+        },
+        {
+          "seed": 9,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 212
+        },
+        {
+          "seed": 9,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 281
+        },
+        {
+          "seed": 9,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 240
+        },
+        {
+          "seed": 10,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 173
+        },
+        {
+          "seed": 10,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 242
+        },
+        {
+          "seed": 10,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 222
+        },
+        {
+          "seed": 10,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 216
+        },
+        {
+          "seed": 11,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 227
+        },
+        {
+          "seed": 11,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 191
+        },
+        {
+          "seed": 11,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 239
+        },
+        {
+          "seed": 11,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 188
+        },
+        {
+          "seed": 12,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 296
+        },
+        {
+          "seed": 12,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 240
+        },
+        {
+          "seed": 12,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 260
+        },
+        {
+          "seed": 12,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 238
+        },
+        {
+          "seed": 13,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 271
+        },
+        {
+          "seed": 13,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 300
+        },
+        {
+          "seed": 13,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 320
+        },
+        {
+          "seed": 13,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 340
+        },
+        {
+          "seed": 14,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 195
+        },
+        {
+          "seed": 14,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 198
+        },
+        {
+          "seed": 14,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 207
+        },
+        {
+          "seed": 14,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 256
+        },
+        {
+          "seed": 15,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 195
+        },
+        {
+          "seed": 15,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 257
+        },
+        {
+          "seed": 15,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 219
+        },
+        {
+          "seed": 15,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 200
+        },
+        {
+          "seed": 16,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 238
+        },
+        {
+          "seed": 16,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 175
+        },
+        {
+          "seed": 16,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 172
+        },
+        {
+          "seed": 16,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 163
+        },
+        {
+          "seed": 17,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 242
+        },
+        {
+          "seed": 17,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 261
+        },
+        {
+          "seed": 17,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 295
+        },
+        {
+          "seed": 17,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 241
+        },
+        {
+          "seed": 18,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 378
+        },
+        {
+          "seed": 18,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 335
+        },
+        {
+          "seed": 18,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 382
+        },
+        {
+          "seed": 18,
+          "seat": 3,
+          "winner": "p2",
+          "commands": 410
+        },
+        {
+          "seed": 19,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 249
+        },
+        {
+          "seed": 19,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 250
+        },
+        {
+          "seed": 19,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 263
+        },
+        {
+          "seed": 19,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 239
+        }
+      ]
+    },
+    {
+      "size": 6,
+      "seeds": 20,
+      "games": 120,
+      "wins": 117,
+      "winRate": 0.975,
+      "equalShare": 0.16666666666666666,
+      "completed": 120,
+      "completionRate": 1,
+      "maxCommands": 12000,
+      "decisionTimeMs": {
+        "improved": {
+          "count": 9512,
+          "mean": 0.7961769650967074,
+          "p95": 1.6617499999993015,
+          "max": 54.68345799999952
+        },
+        "legacy": {
+          "count": 31599,
+          "mean": 0.027998281781049662,
+          "p95": 0.1628339999988384,
+          "max": 0.9691669999992882
+        }
+      },
+      "results": [
+        {
+          "seed": 0,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 383
+        },
+        {
+          "seed": 0,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 382
+        },
+        {
+          "seed": 0,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 332
+        },
+        {
+          "seed": 0,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 606
+        },
+        {
+          "seed": 0,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 471
+        },
+        {
+          "seed": 0,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 419
+        },
+        {
+          "seed": 1,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 346
+        },
+        {
+          "seed": 1,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 250
+        },
+        {
+          "seed": 1,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 328
+        },
+        {
+          "seed": 1,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 340
+        },
+        {
+          "seed": 1,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 314
+        },
+        {
+          "seed": 1,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 385
+        },
+        {
+          "seed": 2,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 454
+        },
+        {
+          "seed": 2,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 396
+        },
+        {
+          "seed": 2,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 331
+        },
+        {
+          "seed": 2,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 324
+        },
+        {
+          "seed": 2,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 397
+        },
+        {
+          "seed": 2,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 342
+        },
+        {
+          "seed": 3,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 386
+        },
+        {
+          "seed": 3,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 391
+        },
+        {
+          "seed": 3,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 378
+        },
+        {
+          "seed": 3,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 401
+        },
+        {
+          "seed": 3,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 482
+        },
+        {
+          "seed": 3,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 411
+        },
+        {
+          "seed": 4,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 215
+        },
+        {
+          "seed": 4,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 158
+        },
+        {
+          "seed": 4,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 212
+        },
+        {
+          "seed": 4,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 219
+        },
+        {
+          "seed": 4,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 183
+        },
+        {
+          "seed": 4,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 256
+        },
+        {
+          "seed": 5,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 340
+        },
+        {
+          "seed": 5,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 296
+        },
+        {
+          "seed": 5,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 301
+        },
+        {
+          "seed": 5,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 220
+        },
+        {
+          "seed": 5,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 286
+        },
+        {
+          "seed": 5,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 432
+        },
+        {
+          "seed": 6,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 328
+        },
+        {
+          "seed": 6,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 406
+        },
+        {
+          "seed": 6,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 358
+        },
+        {
+          "seed": 6,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 425
+        },
+        {
+          "seed": 6,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 625
+        },
+        {
+          "seed": 6,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 348
+        },
+        {
+          "seed": 7,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 320
+        },
+        {
+          "seed": 7,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 430
+        },
+        {
+          "seed": 7,
+          "seat": 2,
+          "winner": "p4",
+          "commands": 354
+        },
+        {
+          "seed": 7,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 345
+        },
+        {
+          "seed": 7,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 336
+        },
+        {
+          "seed": 7,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 389
+        },
+        {
+          "seed": 8,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 344
+        },
+        {
+          "seed": 8,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 295
+        },
+        {
+          "seed": 8,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 321
+        },
+        {
+          "seed": 8,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 319
+        },
+        {
+          "seed": 8,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 298
+        },
+        {
+          "seed": 8,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 300
+        },
+        {
+          "seed": 9,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 240
+        },
+        {
+          "seed": 9,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 301
+        },
+        {
+          "seed": 9,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 337
+        },
+        {
+          "seed": 9,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 298
+        },
+        {
+          "seed": 9,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 224
+        },
+        {
+          "seed": 9,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 303
+        },
+        {
+          "seed": 10,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 365
+        },
+        {
+          "seed": 10,
+          "seat": 1,
+          "winner": "p0",
+          "commands": 465
+        },
+        {
+          "seed": 10,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 331
+        },
+        {
+          "seed": 10,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 385
+        },
+        {
+          "seed": 10,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 424
+        },
+        {
+          "seed": 10,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 357
+        },
+        {
+          "seed": 11,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 361
+        },
+        {
+          "seed": 11,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 327
+        },
+        {
+          "seed": 11,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 268
+        },
+        {
+          "seed": 11,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 343
+        },
+        {
+          "seed": 11,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 356
+        },
+        {
+          "seed": 11,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 229
+        },
+        {
+          "seed": 12,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 428
+        },
+        {
+          "seed": 12,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 305
+        },
+        {
+          "seed": 12,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 329
+        },
+        {
+          "seed": 12,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 277
+        },
+        {
+          "seed": 12,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 293
+        },
+        {
+          "seed": 12,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 305
+        },
+        {
+          "seed": 13,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 259
+        },
+        {
+          "seed": 13,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 291
+        },
+        {
+          "seed": 13,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 289
+        },
+        {
+          "seed": 13,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 292
+        },
+        {
+          "seed": 13,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 271
+        },
+        {
+          "seed": 13,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 279
+        },
+        {
+          "seed": 14,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 334
+        },
+        {
+          "seed": 14,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 377
+        },
+        {
+          "seed": 14,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 266
+        },
+        {
+          "seed": 14,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 351
+        },
+        {
+          "seed": 14,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 254
+        },
+        {
+          "seed": 14,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 316
+        },
+        {
+          "seed": 15,
+          "seat": 0,
+          "winner": "p4",
+          "commands": 578
+        },
+        {
+          "seed": 15,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 390
+        },
+        {
+          "seed": 15,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 340
+        },
+        {
+          "seed": 15,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 436
+        },
+        {
+          "seed": 15,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 412
+        },
+        {
+          "seed": 15,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 498
+        },
+        {
+          "seed": 16,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 286
+        },
+        {
+          "seed": 16,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 331
+        },
+        {
+          "seed": 16,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 324
+        },
+        {
+          "seed": 16,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 325
+        },
+        {
+          "seed": 16,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 268
+        },
+        {
+          "seed": 16,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 228
+        },
+        {
+          "seed": 17,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 335
+        },
+        {
+          "seed": 17,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 392
+        },
+        {
+          "seed": 17,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 398
+        },
+        {
+          "seed": 17,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 544
+        },
+        {
+          "seed": 17,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 544
+        },
+        {
+          "seed": 17,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 463
+        },
+        {
+          "seed": 18,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 478
+        },
+        {
+          "seed": 18,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 331
+        },
+        {
+          "seed": 18,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 209
+        },
+        {
+          "seed": 18,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 276
+        },
+        {
+          "seed": 18,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 389
+        },
+        {
+          "seed": 18,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 226
+        },
+        {
+          "seed": 19,
+          "seat": 0,
+          "winner": "p0",
+          "commands": 343
+        },
+        {
+          "seed": 19,
+          "seat": 1,
+          "winner": "p1",
+          "commands": 331
+        },
+        {
+          "seed": 19,
+          "seat": 2,
+          "winner": "p2",
+          "commands": 357
+        },
+        {
+          "seed": 19,
+          "seat": 3,
+          "winner": "p3",
+          "commands": 232
+        },
+        {
+          "seed": 19,
+          "seat": 4,
+          "winner": "p4",
+          "commands": 217
+        },
+        {
+          "seed": 19,
+          "seat": 5,
+          "winner": "p5",
+          "commands": 292
+        }
+      ]
+    }
+  ]
+}
