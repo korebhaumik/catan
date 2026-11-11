@@ -9,7 +9,7 @@
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import SettingsButton from '$lib/ui/SettingsButton.svelte';
-  import { devCards, developmentFromEvent, tableAvatar } from '$lib/ui/presentation';
+  import { devCards, developmentFromEvent, tableAvatar, type AwardNotice } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
   import { playCue, stopEffects } from '$lib/audio/mixer';
   import { playGameCues } from '$lib/audio/gameCues';
@@ -26,6 +26,7 @@
   import GameOverModal from './GameOverModal.svelte';
   import DevCardModal from './DevCardModal.svelte';
   import TurnClock from './TurnClock.svelte';
+  import AwardAnnouncement from './AwardAnnouncement.svelte';
 
   let { session, roomCode = null, connectionLabel = null, onLeave = null, onDownloadReplay = null }: {
     session: GameSession;
@@ -96,6 +97,13 @@
   let production = $state<GameEvent | null>(null);
   let built = $state<GameEvent | null>(null);
   let devNotice = $state<{ type: DevCardType; bought: boolean; seq: number } | null>(null);
+  let awardNotices = $state<AwardNotice[]>([]);
+  const awardNotice = $derived(awardNotices[0] ?? null);
+  $effect(() => {
+    if (!awardNotice) return;
+    const timer = setTimeout(() => awardNotices = awardNotices.slice(1), 3600);
+    return () => clearTimeout(timer);
+  });
   let rollTimer: ReturnType<typeof setTimeout>;
   let harvestTimer: ReturnType<typeof setTimeout>;
   let smokeTimer: ReturnType<typeof setTimeout>;
@@ -111,6 +119,7 @@
       if (!connected) {
         if (!audioResync) stopEffects();
         audioResync = true;
+        awardNotices = [];
       }
       const playLive = connected && !audioResync;
       // The first new snapshot after a reconnect can contain several turns of history.
@@ -128,6 +137,7 @@
         production = null;
         built = null;
         devNotice = null;
+        awardNotices = [];
         highlightedPlayerId = null;
         if (seq === 0 && playLive) playCue('launch');
         return;
@@ -137,6 +147,15 @@
       seenSeq = seq;
       if (playLive) {
         playGameCues(events, viewerId);
+        for (const event of events) {
+          if (event.type !== 'longestRoadChanged' && event.type !== 'largestArmyChanged') continue;
+          const holder = snapshot.players.find((player) => player.id === event.data?.holder);
+          if (holder) awardNotices.push({
+            seq: event.seq,
+            award: event.type === 'longestRoadChanged' ? 'longestRoad' : 'largestArmy',
+            holderName: holder.name,
+          });
+        }
         const recent = events.map((event) => ({ event, type: developmentFromEvent(event, viewerId) }))
           .findLast(({ type }) => type !== undefined);
         if (recent?.type) {
@@ -243,6 +262,7 @@
 </script>
 
 {#if view}
+  <AwardAnnouncement notice={awardNotice} />
   <div class="table-shell">
     <header class="masthead">
       <div class="brand">

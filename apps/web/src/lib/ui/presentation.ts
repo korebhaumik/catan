@@ -6,6 +6,17 @@ export const resourceLabels: Record<Resource, string> = {
   wood: 'Lumber', brick: 'Brick', sheep: 'Wool', wheat: 'Grain', ore: 'Ore',
 };
 
+export const awardLabels = {
+  longestRoad: { name: 'Longest Road', icon: 'longestRoad' },
+  largestArmy: { name: 'Largest Army', icon: 'army' },
+} as const;
+
+export interface AwardNotice {
+  seq: number;
+  award: keyof typeof awardLabels;
+  holderName: string;
+}
+
 export const devCards: Record<DevCardType, { name: string; art: SpriteName; description: string }> = {
   knight: { name: 'Knight', art: 'devKnight', description: 'Move the robber and steal a resource.' },
   roadBuilding: { name: 'Road Building', art: 'devRoad', description: 'Build two roads for free.' },

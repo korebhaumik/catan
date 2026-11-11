@@ -10,6 +10,7 @@ import {
   longestRoadLength,
   nextInt,
   updateLongestRoad,
+  updateLargestArmy,
   type EdgeId,
   type GameState,
   type PlayerId,
@@ -233,6 +234,38 @@ describe('robber and discard scenarios', () => {
 });
 
 describe('longest road scenarios', () => {
+  it('claims at five roads, retains ties and progress, and transfers both awards', () => {
+    const state = makeGame();
+    const first = findPath(state, 7);
+    const available = structuredClone(state);
+    for (const edgeId of first) delete available.board.edges[edgeId];
+    const second = findPath(available, 7);
+    for (const edgeId of first.slice(0, 4)) state.board.roads[edgeId] = 'p0';
+    expect(updateLongestRoad(state)).toBe(false);
+    state.board.roads[first[4]!] = 'p0';
+    expect(updateLongestRoad(state)).toBe(true);
+    expect(state.awards.longestRoad).toBe('p0');
+    state.board.roads[first[5]!] = 'p0';
+    expect(updateLongestRoad(state)).toBe(false);
+    for (const edgeId of second.slice(0, 6)) state.board.roads[edgeId] = 'p1';
+    expect(updateLongestRoad(state)).toBe(false);
+    expect(state.awards.longestRoad).toBe('p0');
+    state.board.roads[second[6]!] = 'p1';
+    expect(updateLongestRoad(state)).toBe(true);
+    expect(state.awards.longestRoad).toBe('p1');
+
+    state.players[0]!.knightsPlayed = 2;
+    expect(updateLargestArmy(state)).toBe(false);
+    state.players[0]!.knightsPlayed = 3;
+    expect(updateLargestArmy(state)).toBe(true);
+    state.players[1]!.knightsPlayed = 3;
+    expect(updateLargestArmy(state)).toBe(false);
+    expect(state.awards.largestArmy).toBe('p0');
+    state.players[1]!.knightsPlayed = 4;
+    expect(updateLargestArmy(state)).toBe(true);
+    expect(state.awards).toEqual({ longestRoad: 'p1', largestArmy: 'p1' });
+  });
+
   it('awards six connected roads and removes the award when the road is cut', () => {
     const state = makeGame();
     const path = findPath(state, 6);
