@@ -4,7 +4,7 @@ import { emptyResources, resourceTotal } from '../model/resources';
 import { getLegalCommands, getPlayableDevCardIds } from '../engine/legal';
 import { bestBankRatio, getRoadCandidates, getSettlementCandidates } from '../rules/placement';
 import { discardAmountForHand } from '../rules/production';
-import { calculatePublicVictoryPoints } from '../rules/scoring';
+import { calculatePublicVictoryPoints, calculateVictoryPoints } from '../rules/scoring';
 import { createRng, nextFloat } from '../rng';
 import {
   chooseGoal,
@@ -169,6 +169,15 @@ export function chooseBotCommand(
   }
   if (state.phase.kind !== 'turn') return null;
   const commands = getLegalCommands(state, playerId);
+  if (
+    state.phase.playerId === playerId &&
+    state.turn.hasRolled &&
+    calculateVictoryPoints(state, playerId) >= state.config.victoryPoints - 1
+  ) {
+    // Our own private points are known: take an immediate win before planning or playing cards.
+    const winningBuild = commands.find((c) => c.type === 'buildCity' || c.type === 'buildSettlement');
+    if (winningBuild) return winningBuild;
+  }
   const goal = chooseGoal(state, playerId, player.resources);
   const production = playerProduction(state, playerId);
   const delay = (hand: ResourceMap) =>
@@ -210,7 +219,8 @@ export function chooseBotCommand(
     const build = commands.find((c) => JSON.stringify(c) === JSON.stringify(goal.command));
     if (build) return build;
     if (playable.has('yearOfPlenty')) {
-      const pairs = RESOURCES.flatMap((a) => RESOURCES.map((b) => [a, b] as [Resource, Resource]));
+      const pairs = RESOURCES.flatMap((a) => RESOURCES.map((b) => [a, b] as [Resource, Resource]))
+        .filter(([a, b]) => state.bank[a] > 0 && state.bank[b] >= (a === b ? 2 : 1));
       const resources = best(
         pairs,
         ([a, b]) => {
@@ -221,13 +231,7 @@ export function chooseBotCommand(
         },
         tie,
       );
-      // Rank using our plan alone. Bank stock only validates the chosen pair,
-      // like the availability checks on legal maritime commands; it never informs value.
-      if (
-        resources &&
-        state.bank[resources[0]] > 0 &&
-        state.bank[resources[1]] >= (resources[0] === resources[1] ? 2 : 1)
-      ) {
+      if (resources) {
         const hand = { ...player.resources };
         for (const r of resources) hand[r] += 1;
         if (delay(hand) < delay(player.resources)) return { type: 'playYearOfPlenty', resources };

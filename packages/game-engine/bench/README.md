@@ -37,9 +37,10 @@ production/hand totals for Monopoly and public points for opponent threat.
 Tie-breaking defaults to the world seed, player ID and public event sequence;
 it never consumes the game dice RNG or reads future dice/deck order.
 
-Validation: all 63 workspace tests pass (50 engine, six protocol, five server,
-two client), along with workspace type checks and production builds. The 15 new
+Validation: all 66 workspace tests pass (53 engine, six protocol, five server,
+two client), along with workspace type checks and production builds. The 18 new
 bot scenarios cover setup, expansion, city saving/upgrading, maritime and domestic
 trade, discards, robber placement, development-card use, a complete three-player
-game, and hidden-information invariance at three through six seats. Existing
+game, winning builds using private victory points, limited-bank Year of Plenty,
+and hidden-information invariance at three through six seats. Existing
 complete-game and replay tests cover four-, five- and six-player tables.

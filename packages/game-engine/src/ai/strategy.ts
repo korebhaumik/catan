@@ -10,7 +10,7 @@ import {
   getSettlementCandidates,
   vertexHasAdjacentBuilding,
 } from '../rules/placement';
-import { calculatePublicVictoryPoints, longestRoadLength } from '../rules/scoring';
+import { calculateVictoryPoints, longestRoadLength } from '../rules/scoring';
 
 export const pips = (token: number | null): number =>
   token === null ? 0 : Math.max(0, 6 - Math.abs(7 - token));
@@ -184,7 +184,7 @@ export function chooseGoal(state: GameState, playerId: PlayerId, hand: ResourceM
         });
     }
   }
-  const winning = calculatePublicVictoryPoints(state, playerId) >= state.config.victoryPoints - 1;
+  const winning = calculateVictoryPoints(state, playerId) >= state.config.victoryPoints - 1;
   return (
     goals.sort((a, b) => {
       const score = (goal: Goal) =>

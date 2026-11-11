@@ -206,6 +206,38 @@ describe('competitive bot scenarios', () => {
     expect(legal(state)).toEqual({ type: 'endTurn' });
   });
 
+  it.each([false, true])(
+    'takes a winning settlement using its own hidden points (playable knight: %s)',
+    (withKnight) => {
+      const state = network();
+      state.board.buildings.A = { playerId: 'p0', kind: 'settlement' };
+      for (const id of ['D', 'E', 'F']) {
+        state.board.vertices[id] = {
+          id,
+          x: 0,
+          y: 0,
+          edges: [],
+          hexes: ['food', 'metal'],
+        };
+        state.board.buildings[id] = { playerId: 'p0', kind: 'city' };
+      }
+      state.board.roads.YZ = 'p0';
+      turn(state, { wood: 1, brick: 1, sheep: 1, wheat: 1, ore: 1 });
+      state.players[0]!.devCards = [
+        { id: 'vp1', type: 'victoryPoint', boughtOnTurn: 1 },
+        { id: 'vp2', type: 'victoryPoint', boughtOnTurn: 1 },
+      ];
+      if (withKnight)
+        state.players[0]!.devCards.push({ id: 'knight', type: 'knight', boughtOnTurn: 1 });
+
+      // Seven public points plus two private points: Y wins now; a city needs saving.
+      const command = legal(state);
+      expect(command).toEqual({ type: 'buildSettlement', vertexId: 'Y' });
+      const result = applyCommand(balanced(state), 'p0', command!);
+      expect(result.ok && result.state.winnerId).toBe('p0');
+    },
+  );
+
   it('exchanges surplus through a port to complete a city and stops trading once ready', () => {
     const state = network();
     state.board.buildings.A = { playerId: 'p0', kind: 'settlement' };
@@ -297,6 +329,24 @@ describe('competitive bot scenarios', () => {
     state.turn.hasRolled = false;
     state.phase = { kind: 'turn', ...state.turn };
     expect(legal(state)).toEqual({ type: 'playKnight' });
+  });
+
+  it('uses an available Year of Plenty pair when the preferred pair exceeds bank stock', () => {
+    const state = network();
+    state.board.buildings.A = { playerId: 'p0', kind: 'settlement' };
+    turn(state, { wheat: 2, ore: 1 });
+    state.players[0]!.devCards = [{ id: 'plenty', type: 'yearOfPlenty', boughtOnTurn: 1 }];
+    state.players[1]!.resources.ore = 17;
+    const scarce = balanced(state);
+    expect(scarce.bank.ore).toBe(1);
+
+    const command = legal(scarce);
+    expect(command?.type).toBe('playYearOfPlenty');
+    if (command?.type !== 'playYearOfPlenty') throw new Error('Expected Year of Plenty');
+    expect(command.resources.filter((r) => r === 'ore')).toHaveLength(1);
+    const result = applyCommand(scarce, 'p0', command);
+    expect(result.ok && result.state.players[0]!.resources.ore).toBe(2);
+    expect(result.ok && result.state.bank.ore).toBe(0);
   });
 
   it.each([3, 4, 5, 6])('is deterministic and ignores hidden information at %i seats', (count) => {
