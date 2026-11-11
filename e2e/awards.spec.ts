@@ -66,6 +66,10 @@ test('two connected viewers celebrate both awards once and retain authoritative 
     expect(await page.locator('.celebration').evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
     expect(await page.evaluate(() => (window as Window & { awardTones: number }).awardTones)).toBe(10);
     await page.clock.runFor(3600);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByLabel('Game audio').check();
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+    const tonesBeforeReconnect = await page.evaluate(() => (window as Window & { awardTones: number }).awardTones);
     // A reconnect catches up badges but suppresses missed milestone history.
     first.disconnect();
     await expect(page.getByText('Reconnecting…', { exact: true })).toBeVisible();
@@ -74,13 +78,41 @@ test('two connected viewers celebrate both awards once and retain authoritative 
     await page.clock.runFor(1000);
     await expect(page.getByRole('article').filter({ hasText: 'Boris' }).locator('.award-badge')).toHaveCount(2);
     await expect(page.locator('.award-announcement')).toBeHidden();
+    expect(await page.evaluate(() => (window as Window & { awardTones: number }).awardTones)).toBe(tonesBeforeReconnect);
     // Initial history is never celebrated after refresh either.
     await page.reload();
     await expect(page.getByRole('article').filter({ hasText: 'Boris' }).locator('.award-badge')).toHaveCount(2);
     await expect(page.locator('.award-announcement')).toBeHidden();
+    expect(await page.evaluate(() => (window as Window & { awardTones: number }).awardTones)).toBe(0);
   } finally {
     await otherContext.close();
   }
+});
+
+test('a live reclaim celebrates again and switching games clears queued history', async ({ page }) => {
+  await page.clock.install();
+  let state = fixtureGame();
+  const game = await serveGame(page, state);
+  await expect(page.getByRole('button', { name: 'Highlight Ada on the map' })).toBeVisible();
+  state = award(state, 'longestRoad', 'ada');
+  game.update(state);
+  await expect(page.locator('.award-announcement')).toContainText('Ada earned Longest Road');
+  await page.clock.runFor(3600);
+  state = award(state, 'longestRoad', null);
+  game.update(state);
+  await expect(page.getByRole('article').filter({ hasText: 'Ada' }).locator('.award-badge')).toHaveCount(0);
+  await expect(page.locator('.award-announcement')).toBeHidden();
+  state = award(award(state, 'longestRoad', 'ada'), 'largestArmy', 'ada');
+  game.update(state);
+  await expect(page.locator('.award-announcement')).toContainText('Ada earned Longest Road');
+  // A new game may already have award history, which must not replay either queue.
+  const next = structuredClone(state);
+  next.gameId = 'next-browser-fixture';
+  game.update(next);
+  await expect(page.locator('.award-announcement')).toBeHidden();
+  await expect(page.getByRole('article').filter({ hasText: 'Ada' }).locator('.award-badge')).toHaveCount(2);
+  await page.clock.runFor(7200);
+  await expect(page.locator('.award-announcement')).toBeHidden();
 });
 
 test('winning award stays visible above the game-over dialog and on mobile', async ({ page }) => {
@@ -99,9 +131,9 @@ test('winning award stays visible above the game-over dialog and on mobile', asy
   await expect(badges).toHaveCount(2);
   await expect(badges.nth(0)).toHaveAttribute('aria-label', 'Longest Road');
   await expect(badges.nth(1)).toHaveAttribute('aria-label', 'Largest Army');
-  await expect(badges.nth(0).locator('.award-name')).toBeHidden();
-  await expect(badges.nth(1).locator('.award-name')).toBeHidden();
-  expect(await badges.evaluateAll((nodes) => nodes[0]!.getBoundingClientRect().y === nodes[1]!.getBoundingClientRect().y)).toBe(true);
+  await expect(badges.nth(0).locator('.award-name')).toBeVisible();
+  await expect(badges.nth(1).locator('.award-name')).toBeVisible();
+  expect(await badges.evaluateAll((nodes) => nodes[0]!.getBoundingClientRect().bottom <= nodes[1]!.getBoundingClientRect().y)).toBe(true);
   await badges.nth(0).focus();
   await expect(settlers.getByRole('tooltip', { name: 'Longest Road', exact: true })).toBeVisible();
   await badges.nth(1).focus();
@@ -124,19 +156,27 @@ test('winning award stays visible above the game-over dialog and on mobile', asy
   await page.screenshot({ path: '/tmp/catan-winning-award.png', animations: 'disabled' });
 });
 
-test('wide desktops show award names and smaller desktops keep compact icons', async ({ page }) => {
+test('award names remain readable at every width with extra large text and patterns', async ({ page }) => {
   const initial = fixtureGame();
   initial.awards = { longestRoad: 'ada', largestArmy: 'ada' };
   await serveGame(page, initial);
-  const ada = page.getByRole('complementary', { name: 'Settlers', exact: true }).getByRole('article').filter({ hasText: 'Ada' });
-  for (const width of [1920, 1440, 1280, 1200]) {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Interface scale').selectOption('extra-large');
+  await page.getByLabel('Colorblind-safe colors & marks').check();
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  for (const width of [1920, 1440, 1280, 1200, 1060, 390, 320]) {
     await page.setViewportSize({ width, height: 1100 });
+    if (width <= 1040) await page.getByRole('button', { name: 'Settlers', exact: true }).click();
+    const settlers = width <= 1040 ? page.getByRole('dialog', { name: 'Settlers', exact: true })
+      : page.getByRole('complementary', { name: 'Settlers', exact: true });
+    const ada = settlers.getByRole('article').filter({ hasText: 'Ada' });
     const labels = ada.locator('.award-name');
     for (const label of await labels.all()) {
-      if (width >= 1280) await expect(label).toBeVisible();
-      else await expect(label).toBeHidden();
+      await expect(label).toBeVisible();
+      expect(await label.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     }
     expect(await ada.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-    if (width === 1440) await ada.screenshot({ path: '/tmp/catan-desktop-labeled-awards.png', animations: 'disabled' });
+    await ada.screenshot({ path: `/tmp/catan-labeled-awards-${width}.png`, animations: 'disabled' });
+    if (width <= 1040) await settlers.getByRole('button', { name: 'Close dialog' }).click();
   }
 });
