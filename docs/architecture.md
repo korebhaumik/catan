@@ -1,0 +1,34 @@
+# Architecture and testing
+
+- **Deterministic engine.** A game is `seed + config + players + command log`. State transitions are
+  immutable and seeded, so replaying the log produces the same state and hash.
+- **Server authority.** Clients only send commands. The server validates them with the engine and
+  sends each player a redacted `GameView`; hidden hands, dev cards and the deck never leave the
+  server for other players.
+- **Reconnect.** The server issues a guest token on the first welcome. The browser stores it in
+  `localStorage`; reconnecting with `auth` restores the same player, seat and room.
+- **Shared session surface.** `GameSession` is implemented by `LocalGameSession` (in-browser engine)
+  and `RemoteSession` (WebSocket), so the game table is transport-agnostic.
+- **Rule choices.** Active domestic trade offers are cleared when a 7 is rolled, and trade responses
+  are only legal during the `turn` phase. Both are deliberate simplifications documented in the
+  engine tests.
+- **Core rules covered.** Setup snake order and starting resources, dice production and bank
+  scarcity, roads/settlements/cities, robber, discard, steal, friendly robber, maritime and domestic
+  trade, development cards, largest army, longest road (including cuts), victory points and
+  win detection.
+
+## Tests
+
+Bots share a deterministic, goal-based policy in local and online games. Setup considers
+production, resource coverage and expansion; turn decisions plan builds, cards, trades and
+discards. See [the bot benchmark](../packages/game-engine/bench/README.md) for the comparison
+method, win rates and decision timings.
+
+The engine suite includes forced scenarios for the robber/discard/steal chain, longest-road awards
+and cuts, Year of Plenty, Monopoly, Road Building, Largest Army, victory-point cards, bank/port
+ratios, bank exhaustion and domestic trade. It also runs ten complete bot games and checks
+deterministic replay and hidden-event redaction. The server suite covers room lifecycle, command
+rejection, bot turns, reconnect tokens and replay export. Playwright covers local setup/robber flow
+and a two-human online room with reconnect.
+
+[Back to README](../README.md)
