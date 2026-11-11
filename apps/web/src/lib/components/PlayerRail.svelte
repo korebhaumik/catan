@@ -4,7 +4,8 @@
   import { pieceStyle } from '$lib/sprites/pieces';
   import CountDisplay from '$lib/ui/CountDisplay.svelte';
   import PixelWord from '$lib/sprites/PixelWord.svelte';
-  import { tableAvatar, playerMarks } from '$lib/ui/presentation';
+  import PixelTooltip from '$lib/ui/PixelTooltip.svelte';
+  import { awardLabels, tableAvatar, playerMarks } from '$lib/ui/presentation';
 
   let { view, activeId, highlightedPlayerId, onHighlight }: {
     view: GameView;
@@ -12,6 +13,7 @@
     highlightedPlayerId: PlayerId | null;
     onHighlight: (playerId: PlayerId) => void;
   } = $props();
+  const awardTypes = ['longestRoad', 'largestArmy'] as const;
 </script>
 
 <div class="rail">
@@ -28,7 +30,7 @@
             onclick={() => onHighlight(player.id)}>
             <span class="player-mark" aria-hidden="true">{playerMarks[player.color]}</span> {player.name}
           </button>
-          <span class="seat-label">{mine ? 'You' : player.isBot ? 'Rival · Bot' : player.connected ? 'Rival' : 'Offline'}</span>
+          <span class="seat-label">{mine ? 'You' : player.isBot ? 'Bot' : player.connected ? 'Rival' : 'Offline'}</span>
         </div>
         <div class="score" role="img" aria-label={`${vp} victory points`}>
           <CountDisplay value={vp} pixel /><span>VP</span>
@@ -40,9 +42,19 @@
         <span title="Knights played" aria-label={`${player.knightsPlayed} knights played`}><PixelSprite name="knight" scale={1.12} />{player.knightsPlayed}</span>
       </div>
       {#if view.awards.longestRoad === player.id || view.awards.largestArmy === player.id}
-        <div class="awards">
-          {#if view.awards.longestRoad === player.id}<span><PixelSprite name="road" scale={1} /> Longest Road</span>{/if}
-          {#if view.awards.largestArmy === player.id}<span><PixelSprite name="army" scale={1} /> Largest Army</span>{/if}
+        <div class="awards" role="group" aria-label={`${player.name}'s awards`}>
+          {#each awardTypes as award}
+            {#if view.awards[award] === player.id}
+              <PixelTooltip text={awardLabels[award].name}>
+                {#snippet children(id)}
+                  <button type="button" class="award-badge" aria-label={awardLabels[award].name} aria-describedby={id}
+                    onclick={(event) => event.currentTarget.focus()}>
+                    <PixelSprite name={awardLabels[award].icon} scale={1.2} />
+                  </button>
+                {/snippet}
+              </PixelTooltip>
+            {/if}
+          {/each}
         </div>
       {/if}
     </article>
@@ -50,7 +62,7 @@
 </div>
 
 <style>
-  .rail { display: grid; gap: 8px; }
+  .rail { display: grid; gap: 8px; align-items: start; }
   h2 { padding: 0 0 4px 4px; min-height: 24px; }
   .settler { background: var(--panel); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 2px var(--px-slate), 0 3px var(--px-ink); min-width: 0; position: relative; }
   .settler.active { box-shadow: inset 0 0 0 2px var(--px-gold), 0 3px var(--px-ink); background: var(--panel-2); }
@@ -66,7 +78,8 @@
   .score :global(.pixel-word) { height: 12px; animation: score-pop .24s steps(3, end); }
   @keyframes score-pop { 50% { scale: 1.3; } }
   .player-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 8px 8px; background: var(--px-ink); padding: 4px; }
-  .player-counts span, .awards span { display: flex; align-items: center; justify-content: center; gap: 4px; font: 650 11px var(--font-label); }
-  .awards { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; color: var(--px-gold); }
+  .player-counts span { display: flex; align-items: center; justify-content: center; gap: 4px; font: 650 11px var(--font-label); }
+  .awards { display: flex; gap: 4px; width: max-content; padding: 0 8px 6px; }
+  .award-badge { display: grid; place-items: center; width: 24px; height: 24px; color: var(--px-gold); background: var(--px-deep); }
   @media (max-width: 1040px) { .rail { grid-template-columns: repeat(2, minmax(0,1fr)); } h2 { grid-column: 1 / -1; } }
 </style>

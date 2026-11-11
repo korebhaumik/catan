@@ -2,7 +2,6 @@
   import { RESOURCES, canOfferToActiveBot, emptyResources, hasResources, type GameView, type Resource, type ResourceMap } from '@catan/game-engine';
   import { resourceLabels } from '$lib/ui/presentation';
   import PixelButton from '$lib/ui/PixelButton.svelte';
-  import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import ResourceCard from './ResourceCard.svelte';
 
   let { view, error, onMaritimeTrade, onOfferTrade }: {
@@ -34,6 +33,7 @@
   const bankRatio = $derived(activePorts.some((port) => port.ratio === 2 && port.resource === give) ? 2
     : activePorts.some((port) => port.ratio === 3) ? 3 : 4);
   const canExchange = $derived(canUseBank && !trade && give !== receive && hand[give] >= bankRatio &&
+    (view.bank?.[receive] ?? 1) > 0 &&
     (!view.turn.hasRolled || view.legal.commands.some((command) =>
       command.type === 'maritimeTrade' && command.give === give && command.receive === receive)));
 
@@ -100,17 +100,17 @@
       {activePorts.map((port) => `${port.ratio}:1 ${port.resource ? resourceLabels[port.resource] : 'any resource'}`).join(' · ')}
     </p>
   {/if}
-  <h3 class="pixel-label">You give · {bankRatio}:1 rate</h3>
-  <div class="terms">
-    {#each RESOURCES as resource (resource)}
-      <ResourceCard {resource} count={hand[resource]} selected={give === resource} onclick={() => give = resource} />
-    {/each}
-  </div>
-  <h3 class="pixel-label">You receive</h3>
+  <h3 class="pixel-label">You ask for</h3>
   {#if view.bank}<p class="muted trade-note">Counts show how many cards are left in the bank.</p>{/if}
   <div class="terms">
     {#each RESOURCES as resource (resource)}
       <ResourceCard {resource} count={view.bank?.[resource]} selected={receive === resource} onclick={() => receive = resource} />
+    {/each}
+  </div>
+  <h3 class="pixel-label">You give · {bankRatio}:1 rate</h3>
+  <div class="terms">
+    {#each RESOURCES as resource (resource)}
+      <ResourceCard {resource} count={hand[resource]} selected={give === resource} onclick={() => give = resource} />
     {/each}
   </div>
   <div class="trade-actions"><PixelButton primary disabled={!canExchange} onclick={() => onMaritimeTrade(give, receive)}>
@@ -119,19 +119,19 @@
 {/if}
 
 <style>
-  .tabs, .trade-actions, .terms { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tabs, .trade-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .tabs { padding-bottom: 12px; border-bottom: 2px solid var(--line); }
   .trade-note { margin: 10px 0; }
   .trade-error { color: var(--danger); margin-bottom: 10px; }
   h3 { margin: 12px 0 8px; font-weight: 850; }
-  .terms { margin-bottom: 10px; }
-  .stack { display: grid; justify-items: center; gap: 5px; }
+  .terms { display: grid; grid-template-columns: repeat(5, minmax(0, 66px)); gap: 8px; margin-bottom: 10px; }
+  .terms :global(.resource-card) { width: 100%; }
+  .stack { display: grid; justify-items: center; gap: 5px; min-width: 0; }
   .stack small { color: var(--muted); font: 600 9px var(--font-label); }
   .stack :global(.btn) { min-height: 30px; width: 100%; }
   .trade-actions { margin-top: 12px; }
   @media (max-width: 430px) {
-    .terms { gap: 5px; }
-    .terms :global(.resource-card) { width: 43px; }
+    .terms { grid-template-columns: repeat(5, minmax(0, 43px)); gap: 5px; }
     .terms :global(.card-label) { letter-spacing: 0; font-size: 7px; }
   }
 </style>
