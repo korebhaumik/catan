@@ -1,0 +1,183 @@
+# Visual and art design guide
+
+## Use the existing visual language
+
+- Use this guide with [AGENTS.md](AGENTS.md). Treat **(proposed)** items as recommendations, not established tooling or standards.
+- Match the pixel-art medieval island/trading-table presentation visible in [gameplay](docs/screenshots/gameplay.png), [lobby](docs/screenshots/lobby.png), and [multiplayer](docs/screenshots/multiplayer.png).
+- Use warm parchment, timber frames, dark maritime panels, gold accents, stepped silhouettes, and small environmental details. Preserve the inviting voyage/exploration tone suggested by the ship, compass, castle, and “Captain’s desk” UI.
+- Distinguish the flat, pointy-top board with elevated cottage/city sprites from the scenic landscape illustrations in the lobby. Do not impose one isometric projection on both.
+- Use the checked-in art as the reference. Do not attribute a named external game/artist inspiration beyond the repository's stated Catan-style gameplay; no art brief or reference provenance is checked in.
+- Preserve mixed rendering: code-defined pixel grids compiled into SVG paths plus imported PNG portraits/card faces/landscapes. Do not describe all art as a spritesheet.
+
+## Palette and semantic roles
+
+Use `apps/web/src/lib/ui/tokens.css` as the shared palette source; resolve letter indices through `sprites/art.ts: ink`. Use the following terrain tuples in **base / shade / light / bright** order from `sprites/terrain.ts`; they are not single flat tile fills.
+
+| Resource → terrain | Exact swatches                                | Role/source                       |
+| ------------------ | --------------------------------------------- | --------------------------------- |
+| Wood → forest      | `#2e6545` / `#173d37` / `#478752` / `#75a45a` | Forest ground, trees and texture  |
+| Brick → hill       | `#cc6b43` / `#a44338` / `#e89362` / `#c99961` | Clay ground and rock/kiln patches |
+| Sheep → pasture    | `#75a45a` / `#478752` / `#adc36e` / `#fff0cc` | Grass, sheep and meadow details   |
+| Wheat → field      | `#bd843c` / `#946039` / `#f5ce70` / `#fff0cc` | Grain rows and warm soil          |
+| Ore → mountain     | `#4d6570` / `#34313b` / `#82959b` / `#d8e4d9` | Rock and snowy peaks              |
+| Desert             | `#c99961` / `#bd843c` / `#e8c893` / `#fff0cc` | Sand and cactus/skull details     |
+
+| Token/use                  | Exact value(s)                                         | Apply in                                                                   |
+| -------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Ink/background; shadow     | `#17232a`; `#34313b`                                   | Outlines, page ground, pixel shadows                                       |
+| Bark / wood / tan          | `#513427` / `#946039` / `#c99961`                      | Frames, roads, harbor wood, token edges                                    |
+| Paper / ivory              | `#e8c893` / `#fff0cc`                                  | Parchment, tokens, primary text                                            |
+| Gold / amber               | `#f5ce70` / `#bd843c`                                  | Primary buttons, selected/focus accents, score, highlights                 |
+| Red / clay / coral         | `#a44338` / `#cc6b43` / `#e89362`                      | Hot 6/8 token text, errors/frame, robber instruction strip                 |
+| Pine / forest / leaf       | `#173d37` / `#2e6545` / `#478752`                      | Vegetation and resource card grounds                                       |
+| Grass / lime               | `#75a45a` / `#adc36e`                                  | Vegetation highlights and green player                                     |
+| Slate / stone / snow       | `#4d6570` / `#82959b` / `#d8e4d9`                      | UI lines, ore, white player                                                |
+| Deep / ocean / surf / foam | `#14383f` / `#20565a` / `#367b78` / `#77aba0`          | Board sea, coast strokes, waves, smoke/highlight details                   |
+| Violet / skin              | `#665572` / `#e4ad7f`                                  | Card/portrait art                                                          |
+| Panel / secondary panel    | `#23343a` / `#2a4044`                                  | HUD panels and default button faces                                        |
+| Text / muted / danger      | `#fff0cc` / `#b9c5ba` / `#ffab99`                      | Body text, secondary text, rejection alerts                                |
+| Modal backdrop             | `#101d25cb`                                            | `ui/PixelModal.svelte` (includes alpha)                                    |
+| Valid placement            | Ivory dots/dashes; gold on hover/focus                 | `board/Board.svelte`; no dedicated green “valid” token                     |
+| Invalid placement          | No target overlay; danger alert on rejection           | `Board.svelte`, `components/GameTable.svelte`; no red invalid-cell overlay |
+| Selected player            | Foam border, ivory outline, other pieces opacity `.42` | `PlayerRail.svelte`, `Board.svelte`                                        |
+| Robber target              | `#f5ce7015` fill → `#f5ce7044` hover, gold stroke      | `Board.svelte`; dark robber grid, ink shadow ellipse `.46`                 |
+
+Use these player colors from `tokens.css`; preserve pattern-mode overrides from `app.css` and marks from `ui/presentation.ts`/`sprites/pieces.ts`.
+
+| Player                   | Default   | Pattern mode | UI mark; board mark |
+| ------------------------ | --------- | ------------ | ------------------- |
+| Red                      | `#dc735e` | `#e88678`    | ◆; diamond          |
+| Teal                     | `#43bcba` | `#59d3d5`    | ◒; horizontal bar   |
+| Purple                   | `#b18bd4` | `#d3a5e4`    | ⬟; pentagonal mark  |
+| Orange                   | `#ebaa56` | `#e8bc53`    | ▲; triangle         |
+| Green                    | `#adc36e` | `#9cd0a0`    | ✚; cross            |
+| Blue                     | `#7196e1` | `#91abef`    | ●; wide rectangle   |
+| White (legacy-supported) | `#d8e4d9` | `#f4f2dd`    | ■; tall rectangle   |
+| Brown (legacy-supported) | `#c99961` | `#bb9fdb`    | ✦; diagonal squares |
+
+- Derive piece highlights/shadows with `pieceStyle`: mix the player color at 64% with ivory/ink. Do not replace these with unrelated fixed colors.
+- Preserve the specialist knight/crown swatches in `tokens.css` (including outline `#030a12`, visor `#18d3d9`, crown gold `#f9e153`); consult that file for their complete light/shadow/jewel ramps.
+- Do not assume PNG pixels are restricted to CSS swatches: raster artwork has its own colors; `IslandScene.svelte` also uses literal overlay colors such as `#7fc5c5`, `#8ed9d3`, `#0d404b`, and `#ffe89f`.
+- Do not claim a `.gpl`, `.aseprite`, or other palette file exists. Use the CSS/TypeScript palette mapping; none of those palette/source-art formats is checked in.
+
+## Sprite inventory and placement specifications
+
+Read paths below relative to `apps/web/src/lib/`. Treat dimensions as logical grid/viewBox units unless explicitly labeled PNG pixels. Use top-left SVG coordinates by default: there is no shared pivot metadata. Preserve the caller offsets for board placement.
+
+| Asset                         | Dimensions; poses/frames                                 | Anchor/pivot and display                                                             | Source / naming                                                                                                                                |
+| ----------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Six terrain hexes             | 48×56; 3 static variants each                            | Center on hex; stretch to `√3R × 2R`, clip to polygon                                | `sprites/terrain.ts`; `terrains[terrain][abs(q*2+r)%3]`                                                                                        |
+| Number tokens                 | Outer face 38×36; static, no desert token                | Translate `(0,3)` from hex center; number slot 26×14 at `(-13,-9)`                   | `board/HexTile.svelte`; inline paths + `PixelWord`                                                                                             |
+| Road, HUD icon                | 16×7; 1                                                  | Top-left; scale varies by caller                                                     | `sprites/art.ts`; `road`                                                                                                                       |
+| Road, board span              | Dynamic; 1 generated grid per geometry                   | Endpoints `a,b`; 2-unit raster grid, no fixed pivot                                  | `sprites/pieces.ts`, `PixelSpan.svelte`; `kind="road"`                                                                                         |
+| Settlement                    | 16×17; 1 base + CSS details                              | Vertex origin; sprite `x=-15,y=-24,scale=1.85` (29.6×31.45)                          | `sprites/art.ts`, `BuildingSprite.svelte`; `settlement`                                                                                        |
+| City                          | 23×22; 1 base + CSS details                              | Vertex origin; `x=-22,y=-34,scale=1.85` (42.55×40.7)                                 | Same files; `city`                                                                                                                             |
+| Robber                        | 16×15; 1 base + CSS motion                               | Hex origin; `x=-17,y=-25,scale=2.2` (35.2×33)                                        | `sprites/art.ts`, `board/Board.svelte`; `robber`                                                                                               |
+| Harbor deck / shed            | 20×15 / 14×11; 1 each                                    | Dock origin; `(-18,-15)` at 1.8× / `(-10,-22)` at 1.45×                              | `sprites/art.ts`, `HarborSprite.svelte`; `harborDeck`, `harborShed`                                                                            |
+| Ship / claimed ship / mooring | 15×13 / 15×13 / 7×6; 1 each                              | Ship berth offset depends on seaward vector; ship `(-13,-18)` at 1.75×; mooring 1.3× | Same files; `ship`, `harborShip`, `mooring`                                                                                                    |
+| Harbor assembly               | Dynamic connectors/sign; static base                     | `dock` + two land vertices; ratio/resource label, owner pennant                      | `HarborSprite.svelte`; no harbor PNG/atlas                                                                                                     |
+| Dice                          | 16×16; 6 distinct value faces                            | Two 24×24 displays at 1.5×; 5px gap                                                  | `sprites/art.ts: die`, `components/Dice.svelte`; `dice1`…`dice6`                                                                               |
+| Resource icons                | 16×16 each; 1                                            | Default top-left, usually 2× unless caller overrides                                 | `sprites/art.ts`; `wood`, `brick`, `sheep`, `wheat`, `ore`                                                                                     |
+| Resource card faces           | Wood 40×28; brick 32×32; sheep 40×32; wheat/ore 16×16    | Base + 2 idle poses/overlays; viewBox at origin                                      | `sprites/art.ts: resourceCardArt`; sheep image `sprites/wool-reference.png` (218×174 PNG)                                                      |
+| Resource card widget          | 66×72 CSS px; mobile 52×64                               | Centered art, 4px padding (mobile 3px); count badge bottom-right                     | `components/ResourceCard.svelte`; labels Lumber/Brick/Wool/Grain/Ore                                                                           |
+| Development icons             | 16×16; 1 per type                                        | Default top-left                                                                     | `sprites/developmentGrids.ts`; `devKnight`, `devRoad`, `devPlenty`, `devMonopoly`, `devVictory`                                                |
+| Development faces             | 180×126 PNG each → 40×28 logical; base + 2 overlay poses | Card viewBox at origin; `DevelopmentArt` renders at 2× inside 76px-high well         | `sprites/development/{knight,road,plenty,monopoly,victory}.png`, registration in `art.ts`                                                      |
+| Resource/dev card backs       | 10×11; 1 each                                            | Top-left, caller scale                                                               | `sprites/art.ts`; `back`, `devBack`                                                                                                            |
+| Portraits                     | 144×144 PNG each → 16×16 logical; 1                      | Top-left; PlayerRail uses 2.5×                                                       | `sprites/portraits/{red,teal,purple,orange,green,blue}.png`; `portrait-<color>`                                                                |
+| Lobby landscapes              | 1024×572 PNG each; 1 + CSS/SVG overlays                  | Crop with per-scene `focus`; motion coordinates 256×143                              | `sprites/scenes/{archipelago,golden-fields,timber-creek,shepherds-vale,snowbound-peaks,clay-canyon}.png`, `landscape.ts`, `IslandScene.svelte` |
+| PWA icons                     | 192×192; 512×512; maskable 512×512 PNG                   | Use manifest purpose/dimensions; no animation                                        | `apps/web/static/icons/catan-{192,512,maskable-512}.png`                                                                                       |
+
+- Use icon names from `SpriteName` in `sprites/art.ts`, not arbitrary filenames in components.
+- Use remaining action/status grids as defined: `crown` 16×11, `knight`/`monopoly` 16×14, `hourglass` 11×12, `compass`/`menu` 13×13, `book` 15×11, `army` 15×9, `longestRoad` 15×8, `sparkle` 9×9, `smoke` 9×6. Treat these as single base drawings.
+- Preserve icon padding at the component level: buttons use an 8px gap and 1.25× icons; modal icon wells are 52px wide/minimum 48px high with 2.5× icons. Do not invent one uniform icon box for differently sized grids.
+- Treat `developmentGrids.ts`'s “sprite atlas” comment as ambiguous: no packed atlas image, atlas metadata, tilemap, or atlas-generation command exists in the tracked tree.
+
+## Animation and feedback mapping
+
+Use CSS animations with stepped timing; do not introduce a global sprite FPS/state-machine contract. Read the event sequence in `components/GameTable.svelte`; its transient events drive the board, while persistent state drives resting art.
+
+| Trigger/state           | Existing mapping and timing                                                                                                     | Source                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Card idle               | Base plus two poses/overlays in a 7s `steps(1,end)` loop; changes near 82%, 88%, 94%                                            | `sprites/PixelSprite.svelte`                      |
+| Hover/focus/pressed     | Button rise −2px and brightness 1.16; press +2px; card rise −4px; legal-target ghost opacity `.9`                               | `app.css`, `ResourceCard.svelte`, `Board.svelte`  |
+| Settlement/city build   | 340ms `steps(5,end)` pop/upgrade; city reveal clip; sparkle 600ms `steps(4,end)`                                                | `BuildingSprite.svelte`                           |
+| Road/pier construction  | 380ms `steps(8,end)` directional clip reveal                                                                                    | `PixelSpan.svelte`                                |
+| Building idle           | Chimney 1.55s/4 steps; window/flag 2.8s/2 steps                                                                                 | `BuildingSprite.svelte`                           |
+| Dice roll               | 8 tumble pairs, 45ms each (~22.2 frame changes/s); settle after 370ms; settled shake 180ms/4 steps                              | `Dice.svelte`, `GameTable.svelte`                 |
+| Resource production     | After dice settle: 950ms flash/5 steps + fly/8 steps; clear production at 1200ms; hand gain 850ms/7 steps                       | `Board.svelte`, `GameTable.svelte`, `Hand.svelte` |
+| Build dust              | 600ms/5 steps; clear built event at 680ms                                                                                       | `Board.svelte`, `GameTable.svelte`                |
+| Robber move/idle        | 400ms/6-step hop from previous hex; idle 1s/2-step bob                                                                          | `Board.svelte`                                    |
+| Harbor claimed/idle     | Ship 1.9s/3-step alternate bob; pennant 1.1s/2 steps; ratio gain 650ms/5 steps; dust 450ms/4 steps                              | `HarborSprite.svelte`                             |
+| Legal/active indicator  | Target pulse 1.2s/2 steps; active player corner pulse 1s/2 steps                                                                | `Board.svelte`, `PlayerRail.svelte`               |
+| Entry/error/card notice | Panel entry 300ms/5 steps; error shake 240ms/4 steps; dev notice reveal 220ms/4 steps, lasts 2800ms                             | `app.css`, `GameTable.svelte`                     |
+| Ocean/particles         | Board tide 7.2s/18 steps; leaves 4s/6 steps; honor particle setting on board                                                    | `Board.svelte`                                    |
+| Lobby scenery           | Rotate six scenes every 12s while visible and motion enabled; sea 7.2s/88 steps; wheat sway 3s/3 steps and ripple 5.8s/65 steps | `LobbyShell.svelte`, `IslandScene.svelte`         |
+
+- Preserve OS `prefers-reduced-motion` and `[data-motion='reduced']`: disable transitions/animations; skip dice tumble delay; hide board particles/harvest travel/dust; show production lighting statically at opacity `.3`.
+- Do not conflate the particle checkbox with all motion: `settings.particles` gates board leaves; lobby particles currently follow motion suppression, not that checkbox.
+- Keep animation cosmetic: never postpone rule resolution or online authority until a visual finishes.
+
+## Board geometry, layering, and input
+
+- Use pointy-top hexes of radius `R=62` SVG units: width `√3R ≈107.39`, height `124`, horizontal neighbor spacing `√3R`, row spacing `1.5R=93`; use shared edges with no extra logical tile gap.
+- Use axial `(q,r)` in `packages/game-engine/src/board/topology.ts`; center world positions as `x=√3(q+r/2-centerX)`, `y=1.5(r-centerY)`, then multiply by `R` in `Board.svelte`.
+- Keep preset row strings in odd-row offset form (`board/presets.ts`); convert them through engine topology. Do not treat screen pixels as stable hex IDs; preserve generated vertex/edge adjacency.
+- Keep the canonical classic topology at 19 hexes/54 vertices/72 edges/9 ports; support expanded 30-hex 5–6-player boards and varying custom map sizes (`engine.test.ts`, presets). Do not hardcode 19 for every map.
+- Preserve SVG draw order: waves/grid → coastline shadows → hex terrain/tokens → harvest → harbors → roads → buildings → build smoke → robber → ambient leaves → robber/road/vertex input overlays.
+- Use DOM draw order, not entity z-depth sorting. Keep controls/notices/trade popup at `--z-controls:5`, dialogs at `--z-overlay:40`, and modal top-layer behavior.
+- Preserve legal vertex 28×28 transparent hit regions and road 26-unit transparent strokes. Show ghosts only on hover/focus; do not cover targets with decorative pointer events.
+- Keep pan/zoom in `Board.svelte`: zoom 1–3.5, drag/pinch/wheel, arrow-key pan and Home reset. Preserve CSS-zoom compensation and suppress clicks after a drag.
+- Keep `Board` keyed by game ID: its static geometry snapshot avoids local Immer-frozen topology/reactivity conflicts.
+
+## UI composition and control states
+
+- Use `components/GameTable.svelte` for the masthead, player rail, central chart/turn strip/map/actions/hand, and right-hand journal/bank/build costs. Preserve the 1760px maximum shell and desktop three-column layout.
+- Collapse rails into Settlers and Log & build costs modal drawers at 1040px; adapt hand/masthead at 560px and resource cards at 450px. Preserve minimum HTML width 320px.
+- Show turn ownership in the player card gold inset/corner marker and the parchment instruction strip; use coral during the viewer's robber move.
+- Keep five resource cards in `Hand.svelte`, tilted `(index−2)*3°`, with resource totals, VP, remaining pieces, and development-card tray. Keep private values sourced from `view.me`.
+- Use `ActionBar.svelte` for legal roll/end-turn actions and build-mode toggles; use disabled build/buy controls and cost tooltips rather than unactionable placement targets.
+- Use `TradePanel.svelte`'s Settlers and Bank & ports tabs, offer/request stacks, and bank ratio selection; show active trades over the map via `ActiveTrade.svelte`. Close optional panels during forced discard/robber/steal/game-over flows.
+- Reuse `PixelButton`, `PixelPanel`, `PixelModal`, and `PixelTooltip`. Keep square corners, 2px ink borders, timber/inset highlights, and hard pixel shadows; avoid replacing the theme with rounded floating cards.
+- Preserve button default/primary/hover/pressed/disabled/`aria-pressed` states in `app.css`: disabled opacity `.56`, primary gold with ink text, keyboard focus 2px gold outline. Preserve explicit selected outlines for cards/portraits.
+- Show parchment tooltips on hover or focus-within, with 5px/8px padding, 168px/48vw maximum width and no pointer interception; retain the coarse-pointer hover restriction.
+- Use native modal dialogs with focus restoration; keep mandatory dialogs non-dismissible when no `onClose` is supplied (`PixelModal.svelte`).
+- Preserve lobby hero/setup proportions (1.75fr:1fr desktop, stacked at 800px), stable online artwork height, per-scene crop/fallback, and usable setup even if art fails.
+
+## Typography and icon clarity
+
+- Use system vector fonts for body/UI: `'Avenir Next', 'Segoe UI', system-ui, sans-serif`; use `ui-monospace, 'SFMono-Regular', Consolas, monospace` for labels. Do not assume a bundled font or `@font-face`: none exists.
+- Use `sprites/PixelWord.svelte` for code-drawn 5×7 uppercase/digit/colon glyphs with a 6-unit advance; keep headings' accessible HTML equivalents because the SVG is `aria-hidden`.
+- Use body `.875rem` and small `.75rem` at standard settings; use 1rem/.875rem for large and 1.125rem/1rem for extra-large. Preserve compact `.9` CSS zoom as the current default (`ui/settings.svelte.ts`, `app.css`).
+- Preserve contextual pixel-word sizes: general 9px, map title 11px, table logo 18px, player VP 12px, token number viewport 26×14, lobby logo `clamp(42px,6.5vw,92px)`.
+- Keep resource labels at 9px (8px mobile), count badges 12px, and modal headings 1.55em. Acknowledge exceptions such as 7px trade-card labels; do not claim a universal readable-text minimum is enforced.
+- Use hero hard drop shadows (bark/ink) and small label text shadows from `LobbyShell.svelte`; use currentColor glyph fills elsewhere. Do not add a universal text outline absent from current CSS.
+- Preserve resource silhouettes, development-card marks, player symbols and patterned road dashes. Do not rely solely on color or substitute emoji for established pixel icons.
+
+## Audio and accessibility
+
+- Use synthesized Web Audio from `audio/sounds.ts` and `audio/mixer.ts`; do not reference nonexistent music/SFX files. Match short pitched chimes, filtered noise/build impacts, and optional low-pass surf ambience; no music track is checked in.
+- Route event cues through `audio/gameCues.ts`: roll/seven, harvest, road/settlement/city, offer/trade/decline, card/develop, robber/discard/steal, awards and win/rival-win. Preserve distinct own-turn/rival-turn cues and lower rival levels.
+- Preserve sound toggle, 0–100 volume, optional ambience, gesture unlock, hidden-tab muting, cleanup, and reconnect suppression of historical cue bursts. Keep audio randomness independent of game RNG.
+- Retain high-contrast ivory/gold on dark surfaces and ink on parchment, plus the optional brighter player palette and shape marks. Do not claim WCAG conformance or measured contrast ratios: no accessibility audit is checked in.
+- Preserve ARIA names, live guidance/alerts, native dialog focus, Enter/Space placement, map keyboard pan, UI scaling, reduced motion, and visual equivalents for sound cues.
+- **(proposed)** Check contrast, keyboard flow, pattern distinguishability, and 320px/large-scale layouts when adding a visual. Prefer scalable body text for new explanatory content; review existing tiny fixed labels before repeating them.
+
+## Asset pipeline and adding art
+
+- Use the actual code pipeline: `bitmap` splits letter rows; `sheet` stamps pixels; `compile` merges same-swatch horizontal runs into paths using `var(--px-...)`; `PixelSprite` renders crisp SVG or an imported image. Treat `.` as transparent.
+- Import PNGs through `art.ts`/`landscape.ts` using Vite; preserve `image-rendering: pixelated` and SVG `shape-rendering="crispEdges"`. Do not claim engine texture filtering/mipmap/compression settings exist.
+- Do not assume Aseprite, Tiled, TexturePacker, source PSDs, export presets, atlas packing, sprite trimming, or automated art-size checks: none is checked in. Treat original tools, PNG export settings, and raster provenance as unknown.
+- Do not hand-edit imported PNG binaries or generated build assets. Edit code grids as source; re-export raster replacements from the owning art source, documenting unavailable originals.
+- Use observed sizing as reference, not a hard limit: portraits 144² (~32–38KB), development faces 180×126 (~21–35KB), landscapes 1024×572 (~188–300KB), wool 218×174 (~24KB). **(proposed)** Retain equivalent dimensions/transparent framing and document any size increase; no byte ceiling exists.
+- **(proposed)** Add a new raster as a descriptively named PNG in the matching existing folder; document its authoring source, export dimensions/transparency, intended logical viewBox, and source license/provenance in the change description. Do not create an atlas unless a concrete need justifies the pipeline.
+- Register new small grids in `art.ts`/`SpriteName`, development icons in `developmentGrids.ts`, card faces in their art mapping, and scene images/focus/overlays in `landscape.ts`/`IslandScene.svelte`. Keep UI descriptions in `ui/presentation.ts`.
+- Preview at `/dev/sprites` during `pnpm dev:web`; preserve its production 404. Inspect both light/dark samples, 1×/2×/3×, silhouettes, orientations, ownership, placement effects, patterns, and reduced motion.
+- Acknowledge gallery gaps: it samples only wood/brick/sheep resource art and red/blue/white/orange/green/brown pieces, omitting wheat/ore and teal/purple piece rows. **(proposed)** Extend samples when changing omitted art instead of assuming full coverage.
+- Run affected browser flows and production/PWA checks after asset-delivery changes; verify offline hashed asset loading and fallback. Use the screenshot paths above as visual references, not as generated sprite sources.
+
+## Do and don't
+
+- **Do:** add a recognizable stepped ore/tool silhouette with shared slate/stone/ivory highlights; **don't:** replace a HUD icon with a soft photographic thumbnail or smooth gradient badge.
+- **Do:** keep cottage/city player tint, ink outline and shape mark; **don't:** communicate ownership using an unmarked new hue alone.
+- **Do:** add a restrained stepped sparkle tied to an existing event and honor reduced motion; **don't:** add perpetual smooth zoom/rotation or let animation decide legal game state.
+- **Do:** keep landscape detail and sprite framing consistent with `scenes/archipelago.png`; **don't:** replace board terrain with full-resolution perspective landscape art that obscures tokens and hit targets.
