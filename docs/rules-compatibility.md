@@ -36,3 +36,16 @@ is unchanged; this does not emulate engine versions predating that audit.
 Verified: all ten slots of a 9:1 hand, empty/single-resource hands, one RNG draw,
 conservation, immutable command inputs, event redaction, explicit/unversioned
 legacy behavior, replay initialization/state hashes, and command replay.
+
+## CAT-13: sole-recipient resource shortages
+
+Decision: in version 2, if only one player is entitled to a scarce resource on
+a roll, they receive the remaining bank supply. Count recipients by player,
+not by producing buildings. If multiple players are entitled, none receives
+that scarce resource; other resource production is independent. Disabled bank
+scarcity still grants full production without drawing down the bank.
+
+Version 1 and unversioned legacy states retain all-or-none payouts even for a
+sole recipient. `resourcesProduced.production` reports actual transfers, and
+`blockedResources` continues to mark resources with a shortfall, including
+partially fulfilled demand. No RNG draws or new event fields are added.

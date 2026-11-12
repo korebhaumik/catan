@@ -57,7 +57,7 @@ describe('audit rule regressions', () => {
     expect(result.state.players[0]!.resources.wood).toBe(1);
   });
 
-  it.fails('gives the remaining bank card to the sole player entitled to that resource', () => {
+  it('gives the remaining bank card to the sole player entitled to that resource', () => {
     const state = makeGame();
     for (const hex of Object.values(state.board.hexes)) hex.token = null;
     const hex = Object.values(state.board.hexes).find((candidate) => candidate.terrain === 'forest')!;

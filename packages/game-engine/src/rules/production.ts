@@ -44,7 +44,12 @@ export function produceResources(state: GameState, diceTotal: number): Productio
     if (demand[resource] === 0) continue;
     if (state.config.bankScarcity && state.bank[resource] < demand[resource]) {
       blockedResources.push(resource);
-      for (const player of state.players) production[player.id]![resource] = 0;
+      const recipients = state.players.filter((player) => production[player.id]![resource] > 0);
+      if (state.config.rulesVersion === 2 && recipients.length === 1) {
+        production[recipients[0]!.id]![resource] = state.bank[resource];
+      } else {
+        for (const player of state.players) production[player.id]![resource] = 0;
+      }
     }
   }
 
