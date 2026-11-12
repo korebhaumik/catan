@@ -24,10 +24,6 @@ export function countPlayerRoads(board: BoardState, playerId: PlayerId): number 
   return Object.values(board.roads).filter((owner) => owner === playerId).length;
 }
 
-export function countPlayerBuildings(board: BoardState, playerId: PlayerId): number {
-  return Object.values(board.buildings).filter((building) => building.playerId === playerId).length;
-}
-
 export function countPlayerSettlements(board: BoardState, playerId: PlayerId): number {
   return Object.values(board.buildings).filter(
     (building) => building.playerId === playerId && building.kind === 'settlement',
@@ -81,7 +77,7 @@ export function canPlaceSettlement(
   if (!vertex) return false;
   if (board.buildings[vertexId]) return false;
   if (vertexHasAdjacentBuilding(board, vertexId)) return false;
-  if (countPlayerBuildings(board, playerId) >= PIECE_LIMITS.settlements) return false;
+  if (countPlayerSettlements(board, playerId) >= PIECE_LIMITS.settlements) return false;
   if (!options.setup && !playerHasRoadOnVertex(board, playerId, vertexId)) return false;
   return true;
 }

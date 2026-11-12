@@ -11,13 +11,12 @@ import {
   calculatePublicVictoryPoints,
   calculateVictoryPoints,
 } from '../rules/scoring';
-import { countPlayerBuildings, countPlayerCities, countPlayerRoads, PIECE_LIMITS } from '../rules/placement';
+import { countPlayerSettlements, countPlayerCities, countPlayerRoads, PIECE_LIMITS } from '../rules/placement';
 import { getLegalHints } from './legal';
 
 function publicPlayer(state: GameState, playerId: PlayerId): PublicPlayer {
   const player = state.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new Error('Unknown player');
-  const buildings = countPlayerBuildings(state.board, playerId);
   return {
     id: player.id,
     seat: player.seat,
@@ -28,7 +27,7 @@ function publicPlayer(state: GameState, playerId: PlayerId): PublicPlayer {
     devCardCount: player.devCards.length,
     publicVictoryPoints: calculatePublicVictoryPoints(state, playerId),
     roadsLeft: Math.max(0, PIECE_LIMITS.roads - countPlayerRoads(state.board, playerId)),
-    settlementsLeft: Math.max(0, PIECE_LIMITS.settlements - buildings),
+    settlementsLeft: Math.max(0, PIECE_LIMITS.settlements - countPlayerSettlements(state.board, playerId)),
     citiesLeft: Math.max(0, PIECE_LIMITS.cities - countPlayerCities(state.board, playerId)),
     knightsPlayed: player.knightsPlayed,
     connected: player.connected,

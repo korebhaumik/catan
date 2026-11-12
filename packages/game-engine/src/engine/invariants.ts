@@ -2,7 +2,7 @@ import type { GameState } from '../model/types';
 import { RESOURCES } from '../model/types';
 import { RuleError } from '../model/errors';
 import { bankSupply } from '../model/resources';
-import { countPlayerBuildings, countPlayerCities, countPlayerRoads, PIECE_LIMITS } from '../rules/placement';
+import { countPlayerSettlements, countPlayerCities, countPlayerRoads, PIECE_LIMITS } from '../rules/placement';
 
 export function assertInvariants(state: GameState): void {
   if (state.phase.kind === 'gameOver' && !state.winnerId) {
@@ -23,8 +23,8 @@ export function assertInvariants(state: GameState): void {
     if (countPlayerRoads(state.board, player.id) > PIECE_LIMITS.roads) {
       throw new RuleError('INVARIANT', `${player.name} has too many roads`);
     }
-    if (countPlayerBuildings(state.board, player.id) > PIECE_LIMITS.settlements) {
-      throw new RuleError('INVARIANT', `${player.name} has too many buildings`);
+    if (countPlayerSettlements(state.board, player.id) > PIECE_LIMITS.settlements) {
+      throw new RuleError('INVARIANT', `${player.name} has too many settlements`);
     }
     if (countPlayerCities(state.board, player.id) > PIECE_LIMITS.cities) {
       throw new RuleError('INVARIANT', `${player.name} has too many cities`);
