@@ -1,5 +1,16 @@
 import type { CommandEnvelope, GameState } from '../model/types';
 import { applyCommand } from './applyCommand';
+import { createGame, type CreateGameOptions } from './createGame';
+
+/** Rebuild a saved game's initial state, preserving unversioned legacy configs. */
+export function createReplayGame(options: CreateGameOptions): GameState {
+  const state = createGame({
+    ...options,
+    config: { ...options.config, rulesVersion: options.config?.rulesVersion ?? 1 },
+  });
+  if (options.config?.rulesVersion === undefined) delete state.config.rulesVersion;
+  return state;
+}
 
 export interface ReplayResult {
   state: GameState;

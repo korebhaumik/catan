@@ -30,11 +30,10 @@ function makeGame(config: Parameters<typeof createGame>[0]['config'] = {}): Game
 
 afterEach(() => vi.restoreAllMocks());
 
-// Each case was first run as an ordinary failing test. Keep the desired behavior
-// executable with it.fails while gameplay/privacy/replay decisions are pending.
-// A later fix must turn the corresponding case into a normal passing test.
-describe('deferred rule decisions', () => {
-  it.fails('selects a random card rather than a random resource type when stealing', () => {
+// Each case was first run as an ordinary failing test. Resolved cases use normal
+// tests; pending gameplay/privacy/replay decisions remain executable with it.fails.
+describe('audit rule regressions', () => {
+  it('selects a random card rather than a random resource type when stealing', () => {
     const state = makeGame();
     const hex = Object.values(state.board.hexes).find((candidate) => candidate.id !== state.board.robberHex)!;
     state.phase = { kind: 'steal', playerId: 'p0', hexId: hex.id, candidates: ['p1'], reason: 'seven' };

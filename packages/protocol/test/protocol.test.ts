@@ -7,6 +7,12 @@ import {
 } from '../src';
 
 describe('protocol validation', () => {
+  it('keeps the engine rules version out of client-editable lobby config', () => {
+    const message = { type: 'updateRoomOptions', config: { rulesVersion: 1, friendlyRobber: true }, boardSeed: '', turnSeconds: 0, bots: [] };
+    expect(parseClientMessage(JSON.stringify(message))).toEqual({
+      ...message, config: { friendlyRobber: true },
+    });
+  });
   it('accepts supported capacities and up to five bot names', () => {
     const create = { type: 'createRoom', name: 'Host' };
     expect(parseClientMessage(JSON.stringify(create))).toEqual(create);

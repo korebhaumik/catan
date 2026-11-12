@@ -110,6 +110,20 @@ export function stealRandomResource(state: GameState, thiefId: PlayerId, victimI
   const victim = state.players.find((candidate) => candidate.id === victimId);
   const thief = state.players.find((candidate) => candidate.id === thiefId);
   if (!victim || !thief) return null;
+  if (state.config.rulesVersion === 2) {
+    const total = resourceTotal(victim.resources);
+    if (total === 0) return null;
+    let cardIndex = nextInt(state.rng, total);
+    for (const resource of RESOURCES) {
+      if (cardIndex < victim.resources[resource]) {
+        victim.resources[resource] -= 1;
+        thief.resources[resource] += 1;
+        return resource;
+      }
+      cardIndex -= victim.resources[resource];
+    }
+    return null;
+  }
   const available = RESOURCES.filter((resource) => victim.resources[resource] > 0);
   if (available.length === 0) return null;
   const resource = available[nextInt(state.rng, available.length)];

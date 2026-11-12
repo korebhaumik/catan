@@ -10,6 +10,7 @@ export const MIN_VICTORY_POINTS = 5;
 export const MAX_VICTORY_POINTS = 20;
 
 export const DEFAULT_CONFIG: GameConfig = {
+  rulesVersion: 2,
   playerCount: DEFAULT_TABLE_SIZE,
   victoryPoints: 10,
   hideBankCounts: true,
@@ -31,6 +32,9 @@ export interface CreateGameOptions {
 
 export function createGame(options: CreateGameOptions): GameState {
   const config: GameConfig = { ...DEFAULT_CONFIG, ...options.config, playerCount: options.players.length };
+  if (config.rulesVersion !== 1 && config.rulesVersion !== 2) {
+    throw new Error('Unsupported rules version');
+  }
   if (config.playerCount < 2 || config.playerCount > MAX_TABLE_SIZE) {
     throw new Error(`Catan requires 2-${MAX_TABLE_SIZE} players`);
   }
