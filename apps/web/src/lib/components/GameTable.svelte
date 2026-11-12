@@ -166,7 +166,7 @@
       }
       const roll = events.findLast((event) => event.type === 'diceRolled');
       if (roll) {
-        const harvest = events.findLast((event) => event.type === 'resourcesProduced') ?? null;
+        const harvest = events.findLast((event) => event.type === 'resourcesProduced' && event.seq > roll.seq) ?? null;
         clearTimeout(rollTimer);
         clearTimeout(harvestTimer);
         production = null;
