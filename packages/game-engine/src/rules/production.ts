@@ -1,7 +1,7 @@
 import type { GameState, PlayerId, Resource, ResourceMap, VertexId } from '../model/types';
 import { RESOURCES } from '../model/types';
 import { emptyResources, resourceTotal } from '../model/resources';
-import { calculateVictoryPoints } from './scoring';
+import { calculatePublicVictoryPoints, calculateVictoryPoints } from './scoring';
 import { nextInt } from '../rng';
 import { TERRAIN_RESOURCE } from '../board/topology';
 
@@ -105,7 +105,12 @@ export function robberCandidates(state: GameState, robberId: PlayerId, hexId: st
     if (candidates.includes(building.playerId)) continue;
     const player = state.players.find((candidate) => candidate.id === building.playerId);
     if (!player || resourceTotal(player.resources) === 0) continue;
-    if (state.config.friendlyRobber && calculateVictoryPoints(state, player.id) <= 2) continue;
+    if (state.config.friendlyRobber) {
+      const points = state.config.rulesVersion === 2
+        ? calculatePublicVictoryPoints(state, player.id)
+        : calculateVictoryPoints(state, player.id);
+      if (points <= 2) continue;
+    }
     candidates.push(player.id);
   }
   return candidates;

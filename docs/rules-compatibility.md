@@ -49,3 +49,16 @@ Version 1 and unversioned legacy states retain all-or-none payouts even for a
 sole recipient. `resourcesProduced.production` reports actual transfers, and
 `blockedResources` continues to mark resources with a shortfall, including
 partially fulfilled demand. No RNG draws or new event fields are added.
+
+## CAT-14: friendly-robber privacy
+
+Decision: version 2 protects players with at most two building/award VP.
+Development-card VP never changes this protection, whether the score-display
+option is hidden or visible. Thus swapping a hidden Knight for a hidden VP
+card cannot alter a public robber move, steal phase or target list. The bot's
+existing public-point protection evaluation uses this same building/award score.
+Empty hands and the mover's own buildings remain excluded as before.
+
+Version 1 and unversioned states keep the previous total-point protection for
+legacy command replays. The default friendly-robber setting is still false.
+No additional hidden hand/card data is published by this fix.

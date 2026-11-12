@@ -71,7 +71,7 @@ describe('audit rule regressions', () => {
     expect(state.bank.wood).toBe(0);
   });
 
-  it.fails('does not change public robber eligibility when an opponent has a hidden VP card', () => {
+  it('does not change public robber eligibility when an opponent has a hidden VP card', () => {
     const state = makeGame({ friendlyRobber: true });
     const hex = Object.values(state.board.hexes).find((candidate) => candidate.terrain !== 'desert')!;
     const vertices = Object.values(state.board.vertices).filter((vertex) => vertex.hexes.includes(hex.id));
