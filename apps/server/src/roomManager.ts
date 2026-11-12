@@ -6,7 +6,7 @@ import {
   chooseBotCommand,
   createGame,
   expiredTurnMove,
-  isTradeResponder,
+  nextBotActor,
   PORTRAIT_COLORS,
   supportsBoardMap,
   toView,
@@ -625,7 +625,7 @@ export class RoomManager {
       room.botTradeTurn = room.game.turnNumber;
       room.botTradeUntil = 0;
     }
-    const actorId = this.nextBotActor(room);
+    const actorId = nextBotActor(room.game);
     if (!actorId) return;
     const { phase, turn } = room.game;
     if (phase.kind === 'turn' && actorId === turn.playerId && turn.hasRolled && !room.botTradeUntil) {
@@ -666,42 +666,6 @@ export class RoomManager {
     });
     room.game = result.state;
     this.afterGameChange(room);
-  }
-
-  private nextBotActor(room: Room): PlayerId | null {
-    const game = room.game;
-    if (!game) return null;
-    const phase = game.phase;
-    if (phase.kind === 'gameOver') return null;
-    if (phase.kind === 'setup') {
-      const player = room.players[phase.seatIndex];
-      return player?.isBot ? player.id : null;
-    }
-    if (phase.kind === 'discard') {
-      const pending = phase.pending;
-      const player = room.players.find(
-        (candidate) => candidate.isBot && pending[candidate.id] !== undefined,
-      );
-      return player?.id ?? null;
-    }
-    if (phase.kind === 'robber' || phase.kind === 'steal') {
-      const player = room.players.find((candidate) => candidate.id === phase.playerId);
-      return player?.isBot ? player.id : null;
-    }
-    if (phase.kind === 'turn') {
-      if (game.trade) {
-        const responder = room.players.find(
-          (candidate) =>
-            candidate.isBot &&
-            isTradeResponder(game, candidate.id) &&
-            game.trade?.responses[candidate.id] === undefined,
-        );
-        if (responder) return responder.id;
-      }
-      const player = room.players.find((candidate) => candidate.id === phase.playerId);
-      return player?.isBot ? player.id : null;
-    }
-    return null;
   }
 
   private requireHostedLobby(session: Session): Room | null {

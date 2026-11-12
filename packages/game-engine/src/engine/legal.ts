@@ -3,27 +3,18 @@ import type {
   GameState,
   LegalHints,
   PlayerId,
-  Resource,
 } from '../model/types';
 import { RESOURCES } from '../model/types';
 import { canAfford } from '../model/resources';
 import { findPlayableCard } from '../rules/development';
 import {
   bestBankRatio,
-  canPlaceRoad,
-  canPlaceSettlement,
-  canUpgradeToCity,
   COSTS,
   getCityCandidates,
   getRoadCandidates,
   getSettlementCandidates,
 } from '../rules/placement';
-import { canExecuteDomesticTrade, canOfferToActiveBot, isTradeResponder } from '../rules/trade';
-import { discardAmountForHand, robberCandidates } from '../rules/production';
-
-function currentTurnPlayer(state: GameState): PlayerId | null {
-  return state.phase.kind === 'turn' ? state.phase.playerId : null;
-}
+import { canExecuteDomesticTrade, isTradeResponder } from '../rules/trade';
 
 export function getPlayableDevCardIds(state: GameState, playerId: PlayerId): string[] {
   if (state.phase.kind !== 'turn' || state.phase.playerId !== playerId) return [];
@@ -96,6 +87,16 @@ export function getLegalCommands(state: GameState, playerId: PlayerId): GameComm
 
   if (!state.turn.hasRolled) {
     commands.push({ type: 'rollDice' });
+    if (state.config.allowTradeBeforeRoll) {
+      for (const give of RESOURCES) {
+        const ratio = bestBankRatio(state, playerId, give);
+        if (player.resources[give] < ratio) continue;
+        for (const receive of RESOURCES) {
+          if (receive === give || state.bank[receive] < 1) continue;
+          commands.push({ type: 'maritimeTrade', give, receive });
+        }
+      }
+    }
     if (state.turn.freeRoads > 0) {
       for (const edgeId of getRoadCandidates(state, playerId, { setup: false })) {
         commands.push({ type: 'buildRoad', edgeId });
@@ -221,31 +222,4 @@ export function getLegalHints(state: GameState, viewerId: PlayerId | null): Lega
   }
 
   return emptyHints;
-}
-
-export function canPlayerAct(state: GameState, playerId: PlayerId): boolean {
-  if (state.phase.kind === 'gameOver') return false;
-  if (state.phase.kind === 'setup') return state.players[state.phase.seatIndex]?.id === playerId;
-  if (state.phase.kind === 'discard') return state.phase.pending[playerId] !== undefined;
-  if (state.phase.kind === 'robber' || state.phase.kind === 'steal') {
-    return state.phase.playerId === playerId;
-  }
-  return state.phase.playerId === playerId || isTradeResponder(state, playerId) ||
-    state.trade?.proposer === playerId || canOfferToActiveBot(state, playerId);
-}
-
-export function getDiscardAmount(state: GameState, playerId: PlayerId): number {
-  if (state.phase.kind === 'discard') return state.phase.pending[playerId] ?? 0;
-  return discardAmountForHand(state, playerId);
-}
-
-export function getRobberTargets(state: GameState, playerId: PlayerId, hexId: string): PlayerId[] {
-  return robberCandidates(state, playerId, hexId);
-}
-
-export function getTradeValue(offer: Record<Resource, number>, request: Record<Resource, number>): number {
-  return RESOURCES.reduce(
-    (total, resource) => total + offer[resource] - request[resource],
-    0,
-  );
 }

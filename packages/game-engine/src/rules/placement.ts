@@ -6,7 +6,6 @@ import type {
   Resource,
   VertexId,
 } from '../model/types';
-import { canAfford, emptyResources } from '../model/resources';
 
 export const COSTS = {
   road: { wood: 1, brick: 1, sheep: 0, wheat: 0, ore: 0 },
@@ -23,10 +22,6 @@ export const PIECE_LIMITS = {
 
 export function countPlayerRoads(board: BoardState, playerId: PlayerId): number {
   return Object.values(board.roads).filter((owner) => owner === playerId).length;
-}
-
-export function countPlayerBuildings(board: BoardState, playerId: PlayerId): number {
-  return Object.values(board.buildings).filter((building) => building.playerId === playerId).length;
 }
 
 export function countPlayerSettlements(board: BoardState, playerId: PlayerId): number {
@@ -61,7 +56,8 @@ export function playerHasRoadOnVertex(board: BoardState, playerId: PlayerId, ver
 export function vertexConnectsToPlayer(board: BoardState, playerId: PlayerId, vertexId: VertexId): boolean {
   const vertex = board.vertices[vertexId];
   if (!vertex) return false;
-  if (board.buildings[vertexId]?.playerId === playerId) return true;
+  const building = board.buildings[vertexId];
+  if (building) return building.playerId === playerId;
   return playerHasRoadOnVertex(board, playerId, vertexId);
 }
 
@@ -82,7 +78,7 @@ export function canPlaceSettlement(
   if (!vertex) return false;
   if (board.buildings[vertexId]) return false;
   if (vertexHasAdjacentBuilding(board, vertexId)) return false;
-  if (countPlayerBuildings(board, playerId) >= PIECE_LIMITS.settlements) return false;
+  if (countPlayerSettlements(board, playerId) >= PIECE_LIMITS.settlements) return false;
   if (!options.setup && !playerHasRoadOnVertex(board, playerId, vertexId)) return false;
   return true;
 }
@@ -137,23 +133,6 @@ export function getCityCandidates(state: GameState, playerId: PlayerId): VertexI
   return Object.keys(state.board.buildings).filter((vertexId) =>
     canUpgradeToCity(state, playerId, vertexId),
   );
-}
-
-export function canPayFor(state: GameState, playerId: PlayerId, cost: Partial<Record<Resource, number>>): boolean {
-  const player = state.players.find((candidate) => candidate.id === playerId);
-  if (!player) return false;
-  return canAfford(player.resources, { ...emptyResources(), ...cost });
-}
-
-export function portRatiosForPlayer(state: GameState, playerId: PlayerId): number[] {
-  const ratios: number[] = [];
-  for (const port of Object.values(state.board.ports)) {
-    const ownsPort = port.vertices.some(
-      (vertexId) => state.board.buildings[vertexId]?.playerId === playerId,
-    );
-    if (ownsPort) ratios.push(port.ratio);
-  }
-  return ratios;
 }
 
 export function bestBankRatio(

@@ -1,7 +1,7 @@
-import type { GameCommand, GameState, PlayerId, Resource, ResourceMap } from '../model/types';
+import type { GameState, PlayerId, Resource, ResourceMap } from '../model/types';
 import { RESOURCES } from '../model/types';
-import { addResources, canAfford, emptyResources, resourceTotal, subtractResources } from '../model/resources';
-import { bestBankRatio, canPayFor } from './placement';
+import { addResources, canAfford, resourceTotal, subtractResources } from '../model/resources';
+import { bestBankRatio } from './placement';
 import { RuleError } from '../model/errors';
 
 export function canOfferToActiveBot(
@@ -28,8 +28,9 @@ export function validateTradeMaps(offer: ResourceMap, request: ResourceMap): voi
     throw new RuleError('TRADE_INVALID', 'A trade must give and receive at least one resource');
   }
   for (const resource of RESOURCES) {
-    if (offer[resource] < 0 || request[resource] < 0) {
-      throw new RuleError('TRADE_INVALID', 'Trade amounts cannot be negative');
+    if (!Number.isInteger(offer[resource]) || !Number.isInteger(request[resource]) ||
+      offer[resource] < 0 || request[resource] < 0) {
+      throw new RuleError('TRADE_INVALID', 'Trade amounts must be non-negative integers');
     }
     if (offer[resource] > 0 && request[resource] > 0) {
       throw new RuleError('TRADE_INVALID', 'The same resource cannot be both offered and requested');
@@ -87,23 +88,4 @@ export function executeDomesticTrade(
   addResources(proposer.resources, request);
   subtractResources(responder.resources, request);
   addResources(responder.resources, offer);
-}
-
-export function tradeCommandValue(offer: ResourceMap, request: ResourceMap): number {
-  return resourceTotal(offer) - resourceTotal(request);
-}
-
-export function emptyTradeMaps(): { offer: ResourceMap; request: ResourceMap } {
-  return { offer: emptyResources(), request: emptyResources() };
-}
-
-export function canRespondWithTrade(
-  state: GameState,
-  playerId: PlayerId,
-  command: Extract<GameCommand, { type: 'respondTrade' }>,
-): boolean {
-  const trade = state.trade;
-  if (!trade || trade.id !== command.offerId || !isTradeResponder(state, playerId)) return false;
-  if (!command.accept) return true;
-  return canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, playerId);
 }

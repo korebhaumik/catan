@@ -154,8 +154,8 @@ it('trades with the sixth seat while conserving the larger resource supply', () 
 });
 
 describe('robber and discard scenarios', () => {
-  it('rolls a forced seven, discards, moves the robber and steals', () => {
-    let state = makeGame();
+  it.each([1, 2] as const)('rolls a forced seven, discards, moves the robber and steals under rules version %i', (rulesVersion) => {
+    let state = makeGame(3, { rulesVersion });
     setTurn(state, 'p0', { hasRolled: false });
     give(state, 'p0', 'wood', 8);
     give(state, 'p1', 'brick', 8);
@@ -213,8 +213,9 @@ describe('robber and discard scenarios', () => {
     expect(steal.ok).toBe(true);
     if (!steal.ok) return;
     expect(steal.state.phase.kind).toBe('turn');
-    expect(steal.state.players[0]?.resources.ore).toBe(1);
-    expect(steal.state.players[1]?.resources.ore).toBe(0);
+    const resource = rulesVersion === 1 ? 'ore' : 'brick';
+    expect(steal.state.players[0]?.resources[resource]).toBe(1);
+    expect(steal.state.players[1]?.resources[resource]).toBe(rulesVersion === 1 ? 0 : 3);
   });
 
   it('skips robbing a player protected by the friendly robber rule', () => {

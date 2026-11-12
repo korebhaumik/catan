@@ -85,6 +85,8 @@ export interface BoardState {
 }
 
 export interface GameConfig {
+  // Missing on historical games/replays: retain version 1 behavior.
+  rulesVersion?: 1 | 2;
   playerCount: number;
   mapId?: BoardMapId;
   victoryPoints: number;

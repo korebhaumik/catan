@@ -87,8 +87,6 @@ export const gameCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('endTurn') }),
 ]);
 
-export type ParsedGameCommand = z.infer<typeof gameCommandSchema>;
-
 export const gameConfigPatchSchema = z.object({
   mapId: z.enum(BOARD_MAP_IDS).optional(),
   victoryPoints: z.number().int().min(MIN_VICTORY_POINTS).max(MAX_VICTORY_POINTS).optional(),
@@ -155,7 +153,6 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 ]);
 
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
-export type ClientMessageType = ClientMessage['type'];
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
@@ -220,8 +217,6 @@ export type ServerMessage =
   | { type: 'error'; code: ServerErrorCode; message: string }
   | { type: 'replay'; replay: ReplayData }
   | { type: 'pong'; at: number };
-
-export type ServerMessageType = ServerMessage['type'];
 
 export function parseClientMessage(raw: string): ClientMessage | null {
   let parsed: unknown;

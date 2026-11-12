@@ -16,3 +16,4 @@ export * from './engine/view';
 export * from './engine/replay';
 export * from './engine/turnTimeout';
 export * from './ai/bot';
+export * from './ai/actor';

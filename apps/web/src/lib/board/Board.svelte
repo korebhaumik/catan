@@ -9,6 +9,7 @@
   import PixelSpan from '$lib/sprites/PixelSpan.svelte';
   import { pieceStyle, roadPatterns } from '$lib/sprites/pieces';
   import { mapPortVertices } from './portVertices';
+  import { BOARD_RADIUS, boardDimensions, boardViewBox, constrainPan, zoomAt } from './viewport';
   import HexTile from './HexTile.svelte';
 
   let { view, mode, onVertex, onEdge, onHex, production, built, highlightedPlayerId }: {
@@ -23,7 +24,7 @@
   } = $props();
 
   const settings = getSettings();
-  const radius = 62;
+  const radius = BOARD_RADIUS;
   const half = Math.sqrt(3) * radius / 2;
   const hexShape = `0,${-radius} ${half},${-radius / 2} ${half},${radius / 2} 0,${radius} ${-half},${radius / 2} ${-half},${-radius / 2}`;
   const board = $derived(view.board);
@@ -55,40 +56,27 @@
     }
   }
 
-  const mapVertices = Object.values(map.vertices);
-  const boardWidth = Math.max(724, 2 * Math.ceil(radius * Math.max(...mapVertices.map(({ x }) => Math.abs(x)))) + 186);
-  const boardHeight = Math.max(660, 2 * Math.ceil(radius * Math.max(...mapVertices.map(({ y }) => Math.abs(y)))) + 164);
+  const dimensions = boardDimensions(Object.values(map.vertices));
+  const { width: boardWidth, height: boardHeight } = dimensions;
   const waveWidth = boardWidth + 124;
   const waveHeight = boardHeight - 8;
   let frame: HTMLElement;
   let viewportSize = $state<DOMRectReadOnly>();
   let zoom = $state(1);
   let pan = $state({ x: 0, y: 0 });
-  const viewBox = $derived.by(() => {
-    const { width, height } = viewportSize ?? { width: 0, height: 0 };
-    if (!width || !height) return `${-boardWidth / 2} ${-boardHeight / 2} ${boardWidth} ${boardHeight}`;
-
-    // Draw at the current zoom while keeping the board's centered fit and screen-space pan.
-    const scale = Math.min(width / boardWidth, height / boardHeight) * zoom;
-    const left = (-width / 2 - pan.x) / scale;
-    const top = (-height / 2 - pan.y) / scale;
-    return `${left} ${top} ${width / scale} ${height / scale}`;
-  });
+  const viewBox = $derived(boardViewBox(dimensions, viewportSize, zoom, pan));
   const pointers = new Map<number, { x: number; y: number }>();
   let gestureMoved = false;
 
   function constrain(x: number, y: number, atZoom: number) {
     if (!frame) return;
-    const limitX = frame.clientWidth * atZoom * .48;
-    const limitY = frame.clientHeight * atZoom * .48;
-    pan = { x: Math.max(-limitX, Math.min(x, limitX)), y: Math.max(-limitY, Math.min(y, limitY)) };
+    pan = constrainPan({ x, y }, { width: frame.clientWidth, height: frame.clientHeight }, atZoom);
   }
 
   function magnify(next: number, x = 0, y = 0) {
-    const clamped = Math.min(3.5, Math.max(1, next));
-    const ratio = clamped / zoom;
-    constrain(x + (pan.x - x) * ratio, y + (pan.y - y) * ratio, clamped);
-    zoom = clamped;
+    const magnified = zoomAt(zoom, next, pan, { x, y });
+    constrain(magnified.pan.x, magnified.pan.y, magnified.zoom);
+    zoom = magnified.zoom;
   }
 
   function start(event: PointerEvent) {
