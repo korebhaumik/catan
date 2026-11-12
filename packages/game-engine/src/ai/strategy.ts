@@ -3,6 +3,7 @@ import { RESOURCES } from '../model/types';
 import { emptyResources } from '../model/resources';
 import { TERRAIN_RESOURCE } from '../board/topology';
 import {
+  PIECE_LIMITS,
   COSTS,
   bestBankRatio,
   countPlayerRoads,
@@ -127,7 +128,7 @@ export function chooseGoal(state: GameState, playerId: PlayerId, hand: ResourceM
     });
   }
   const sites = getSettlementCandidates(state, playerId, { setup: true });
-  const roadsLeft = 15 - countPlayerRoads(state.board, playerId);
+  const roadsLeft = PIECE_LIMITS.roads - countPlayerRoads(state.board, playerId);
   const allowed = new Set(sites);
   for (const site of expansionSites(state, playerId)) {
     if (!allowed.has(site.vertexId) || site.path.length > roadsLeft) continue;

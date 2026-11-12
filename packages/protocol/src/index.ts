@@ -87,7 +87,6 @@ export const gameCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('endTurn') }),
 ]);
 
-
 export const gameConfigPatchSchema = z.object({
   mapId: z.enum(BOARD_MAP_IDS).optional(),
   victoryPoints: z.number().int().min(MIN_VICTORY_POINTS).max(MAX_VICTORY_POINTS).optional(),
@@ -218,7 +217,6 @@ export type ServerMessage =
   | { type: 'error'; code: ServerErrorCode; message: string }
   | { type: 'replay'; replay: ReplayData }
   | { type: 'pong'; at: number };
-
 
 export function parseClientMessage(raw: string): ClientMessage | null {
   let parsed: unknown;

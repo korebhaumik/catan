@@ -60,4 +60,3 @@ export function assertInvariants(state: GameState): void {
     }
   }
 }
-

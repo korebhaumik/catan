@@ -690,7 +690,6 @@ function applyCommandInternal(state: GameState, actorId: PlayerId, command: Game
   }
 }
 
-
 export function applyCommand(
   state: GameState,
   actorId: PlayerId,
