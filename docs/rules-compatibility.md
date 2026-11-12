@@ -101,3 +101,42 @@ deterministic draws only when the retry limit is reached.
 The regression is fault-injected retry exhaustion. No naturally failing seed
 or occurrence rate is claimed. The legacy fallback is intentionally retained
 only on the compatibility path; current games enforce nonadjacent red tokens.
+
+## Backlog completion and validation
+
+All five tickets were implemented sequentially on `codex/catan-backlog-fixes`
+and submitted to Tackle as **In Review**. The AI backlog was empty afterward.
+Each fix has its own commit and a reproduction that failed before the fix.
+
+| Ticket | Commit | Focused regression suite |
+| --- | --- | --- |
+| CAT-12 | `656841a` | `steal.test.ts` |
+| CAT-13 | `242437c` | `productionScarcity.test.ts` |
+| CAT-14 | `86453b4` | `friendlyRobber.test.ts` |
+| CAT-15 | `2cc64ab` | `victoryVisibility.test.ts`, `e2e/victoryPoints.spec.ts` |
+| CAT-16 | `c4bab20` | `boardFallback.test.ts` |
+
+The original five reproductions also remain in `deferredRules.test.ts`, now
+as ordinary passing regressions. No expected failures remain in the suite.
+
+| Check | Starting checkpoint | Final result |
+| --- | --- | --- |
+| `pnpm typecheck` | Pass | Pass; zero Svelte errors or warnings |
+| `pnpm test` | 164 pass, 5 expected failures | 214 pass, zero expected failures |
+| `pnpm build` | Pass | Pass |
+| `pnpm test:e2e` | 44 pass | 46 pass |
+| `pnpm test:pwa` | Not rerun at the starting checkpoint | 2 pass, desktop and mobile |
+| Lint | No script configured | No script configured |
+
+Typecheck, unit/integration tests, and build passed after every ticket before
+the next was claimed. Final browser coverage includes local and online games,
+reconnects, map setup, score display, offline play, and reduced-motion cases.
+These were automated browser checks; no separate manual playtest was performed.
+
+No refactoring, code removal, dependency changes, or artwork changes were made.
+The optional rules-version field and replay initializer support the behavior
+changes above without rewriting historical commands. The documented audit-era
+turn-start victory limitation remains; this is not universal compatibility
+with all earlier engine releases. No new blockers or guide conflicts were found.
+The connected Tackle server lacks subtask tools, so verification progress was
+recorded in ticket descriptions instead.

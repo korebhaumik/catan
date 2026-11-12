@@ -1,5 +1,11 @@
 # Deep rules and board audit
 
+Follow-up: CAT-12 through CAT-16 resolved all five deferred findings below on
+`codex/catan-backlog-fixes`. Their reproductions are now ordinary passing tests.
+See [rules compatibility decisions](rules-compatibility.md) for current-game
+behavior, legacy replay handling, and the scope of each fix. The remainder of
+this report records the original audit and its findings at that time.
+
 Branch: `codex/deep-rule-audit`. Baseline: `ef67bd8`.
 Node 24.11.1; pnpm 10.22.0.
 
@@ -62,12 +68,11 @@ victory check, and one corrected animation predicate.
 
 ## Findings deliberately not fixed
 
-All five cases were first executed as ordinary failing tests. They are retained
-in `packages/game-engine/test/deferredRules.test.ts` as **`it.fails` expected
-failures**, not skipped tests. They assert proposed/desired behavior and expose
-the current discrepancy. A future fix will make its expected-failure test fail
-until that case is changed to an ordinary test. This keeps the standard suite
-usable without representing unresolved issues as fixed.
+All five cases were first executed as ordinary failing tests. At audit time,
+`packages/game-engine/test/deferredRules.test.ts` retained them as `it.fails`
+expected failures so the suite remained usable while decisions were pending.
+The CAT-12 through CAT-16 follow-up has converted all five to ordinary passing
+regressions, with separate tests for the legacy compatibility path.
 
 For rule comparisons, the [official CATAN base-game FAQ](https://www.catan.com/faq/basegame)
 describes the single-recipient shortage exception, circular roads, incumbent
