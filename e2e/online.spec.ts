@@ -169,7 +169,7 @@ test('two players complete an online game turn and the host reconnects', async (
     await takeTurn(host);
     await expect(guest.getByRole('button', { name: 'Roll dice' })).toBeVisible();
     await takeTurn(guest);
-    await expect(host.getByRole('button', { name: 'Roll dice' })).toBeVisible();
+    await expect(host.getByRole('button', { name: 'Roll dice' })).toBeVisible({ timeout: 25_000 });
 
     await host.reload();
     await expect(host.locator('svg[aria-label="Catan board"]')).toBeVisible();

@@ -6,6 +6,7 @@ import {
   chooseBotCommand,
   createGame,
   expiredTurnMove,
+  isTradeResponder,
   PORTRAIT_COLORS,
   supportsBoardMap,
   toView,
@@ -36,6 +37,7 @@ import {
 
 const BOT_COLORS = [...PORTRAIT_COLORS].reverse();
 const BOT_NAMES = ['Ada', 'Boris', 'Cleo', 'Dara', 'Eli'];
+const BOT_TRADE_WINDOW_MS = 15_000;
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export interface Session {
@@ -73,6 +75,8 @@ interface Room {
   commands: CommandEnvelope[];
   seenCommandIds: Set<string>;
   botTimer: ReturnType<typeof setTimeout> | null;
+  botTradeTurn: number;
+  botTradeUntil: number;
   turnTimer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -281,6 +285,8 @@ export class RoomManager {
       commands: [],
       seenCommandIds: new Set(),
       botTimer: null,
+      botTradeTurn: 0,
+      botTradeUntil: 0,
       turnTimer: null,
     };
     this.rooms.set(code, room);
@@ -454,11 +460,13 @@ export class RoomManager {
       gameId: `game-${randomUUID()}`,
       seed: `${Date.now()}-${randomUUID()}`,
       ...(room.boardSeed ? { boardSeed: room.boardSeed } : {}),
-      config: { ...room.config, closeDeclinedTrades: true },
+      config: { ...room.config, allowOffersToActiveBot: true, closeDeclinedTrades: true },
       players: gamePlayers,
     });
     room.status = 'playing';
     room.timedTurn = 0;
+    room.botTradeTurn = 0;
+    room.botTradeUntil = 0;
     room.startedAt = Date.now();
     room.commands = [];
     room.seenCommandIds.clear();
@@ -613,35 +621,51 @@ export class RoomManager {
       room.botTimer = null;
     }
     if (room.status !== 'playing' || !room.game) return;
+    if (room.botTradeTurn !== room.game.turnNumber) {
+      room.botTradeTurn = room.game.turnNumber;
+      room.botTradeUntil = 0;
+    }
     const actorId = this.nextBotActor(room);
     if (!actorId) return;
-    room.botTimer = setTimeout(() => {
-      room.botTimer = null;
-      if (room.status !== 'playing' || !room.game) return;
-      if (room.turnDeadline !== null && Date.now() >= room.turnDeadline) {
-        this.advanceExpiredTurn(room);
-        return;
-      }
-      const command = chooseBotCommand(room.game, actorId);
-      if (!command) {
-        this.onLog(`Bot ${actorId} found no legal command`);
-        return;
-      }
-      const result = applyCommand(room.game, actorId, command);
-      if (!result.ok) {
-        this.onLog(
-          `Bot ${actorId} produced an illegal command ${command.type}: ${result.error.code} ${result.error.message}`,
-        );
-        return;
-      }
-      room.commands.push({
-        commandId: `bot-${room.commands.length + 1}`,
-        playerId: actorId,
-        command,
-      });
-      room.game = result.state;
-      this.afterGameChange(room);
-    }, this.botDelayMs);
+    const { phase, turn } = room.game;
+    if (phase.kind === 'turn' && actorId === turn.playerId && turn.hasRolled && !room.botTradeUntil) {
+      room.botTradeUntil = Date.now() + BOT_TRADE_WINDOW_MS;
+    }
+    room.botTimer = setTimeout(() => this.playBot(room, actorId), this.botDelayMs);
+  }
+
+  private playBot(room: Room, actorId: PlayerId): void {
+    room.botTimer = null;
+    if (room.status !== 'playing' || !room.game) return;
+    const now = Date.now();
+    if (room.turnDeadline !== null && now >= room.turnDeadline) {
+      this.advanceExpiredTurn(room);
+      return;
+    }
+    const command = chooseBotCommand(room.game, actorId);
+    if (!command) {
+      this.onLog(`Bot ${actorId} found no legal command`);
+      return;
+    }
+    // Keep the turn open for human trade offers, as in local games.
+    if (command.type === 'endTurn' && now < room.botTradeUntil) {
+      room.botTimer = setTimeout(() => this.playBot(room, actorId), room.botTradeUntil - now);
+      return;
+    }
+    const result = applyCommand(room.game, actorId, command);
+    if (!result.ok) {
+      this.onLog(
+        `Bot ${actorId} produced an illegal command ${command.type}: ${result.error.code} ${result.error.message}`,
+      );
+      return;
+    }
+    room.commands.push({
+      commandId: `bot-${room.commands.length + 1}`,
+      playerId: actorId,
+      command,
+    });
+    room.game = result.state;
+    this.afterGameChange(room);
   }
 
   private nextBotActor(room: Room): PlayerId | null {
@@ -669,7 +693,7 @@ export class RoomManager {
         const responder = room.players.find(
           (candidate) =>
             candidate.isBot &&
-            candidate.id !== game.trade?.proposer &&
+            isTradeResponder(game, candidate.id) &&
             game.trade?.responses[candidate.id] === undefined,
         );
         if (responder) return responder.id;
