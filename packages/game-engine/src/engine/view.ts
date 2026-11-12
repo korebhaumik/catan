@@ -11,7 +11,7 @@ import {
   calculatePublicVictoryPoints,
   calculateVictoryPoints,
 } from '../rules/scoring';
-import { countPlayerBuildings, countPlayerCities, countPlayerRoads } from '../rules/placement';
+import { countPlayerBuildings, countPlayerCities, countPlayerRoads, PIECE_LIMITS } from '../rules/placement';
 import { getLegalHints } from './legal';
 
 function publicPlayer(state: GameState, playerId: PlayerId): PublicPlayer {
@@ -27,9 +27,9 @@ function publicPlayer(state: GameState, playerId: PlayerId): PublicPlayer {
     resourceCount: resourceTotal(player.resources),
     devCardCount: player.devCards.length,
     publicVictoryPoints: calculatePublicVictoryPoints(state, playerId),
-    roadsLeft: Math.max(0, 15 - countPlayerRoads(state.board, playerId)),
-    settlementsLeft: Math.max(0, 5 - buildings),
-    citiesLeft: Math.max(0, 4 - countPlayerCities(state.board, playerId)),
+    roadsLeft: Math.max(0, PIECE_LIMITS.roads - countPlayerRoads(state.board, playerId)),
+    settlementsLeft: Math.max(0, PIECE_LIMITS.settlements - buildings),
+    citiesLeft: Math.max(0, PIECE_LIMITS.cities - countPlayerCities(state.board, playerId)),
     knightsPlayed: player.knightsPlayed,
     connected: player.connected,
   };
