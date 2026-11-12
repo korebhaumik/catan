@@ -62,3 +62,23 @@ Empty hands and the mover's own buildings remain excluded as before.
 Version 1 and unversioned states keep the previous total-point protection for
 legacy command replays. The default friendly-robber setting is still false.
 No additional hidden hand/card data is published by this fix.
+
+## CAT-15: visible victory-point totals
+
+Decision: in version 2, `hiddenVictoryPoints: false` publishes each player's
+total VP number to owners, opponents and spectators in every phase, including
+game over. It does not publish development-card identities, other players'
+hands, or private event payloads. Private owner totals remain accurate in both
+modes; hidden mode remains the default and preserves building/award-only public
+scores. Existing rails, final standings and podium ranking consume these
+published numbers without a new UI control or a new view field.
+
+Legacy version 1/unversioned games retain their historical score views even
+when the old flag was false. `calculatePublicVictoryPoints` remains the
+building/award subtotal used by the friendly-robber rule and bot heuristics;
+the view chooses total points only for explicitly visible-score version 2 games.
+
+Publishing total VP necessarily reveals the number of VP-card points by
+subtraction. This is the chosen disclosure when the option is explicitly false;
+private card IDs, non-VP card types and event payloads are still redacted. The
+owner's rail continues to show their private total in either mode.

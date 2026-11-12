@@ -25,7 +25,9 @@ function publicPlayer(state: GameState, playerId: PlayerId): PublicPlayer {
     isBot: player.isBot,
     resourceCount: resourceTotal(player.resources),
     devCardCount: player.devCards.length,
-    publicVictoryPoints: calculatePublicVictoryPoints(state, playerId),
+    publicVictoryPoints: state.config.rulesVersion === 2 && state.config.hiddenVictoryPoints === false
+      ? calculateVictoryPoints(state, playerId)
+      : calculatePublicVictoryPoints(state, playerId),
     roadsLeft: Math.max(0, PIECE_LIMITS.roads - countPlayerRoads(state.board, playerId)),
     settlementsLeft: Math.max(0, PIECE_LIMITS.settlements - countPlayerSettlements(state.board, playerId)),
     citiesLeft: Math.max(0, PIECE_LIMITS.cities - countPlayerCities(state.board, playerId)),

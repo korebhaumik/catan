@@ -94,7 +94,7 @@ describe('audit rule regressions', () => {
     expect(withCard.state.phase).toEqual(withoutCard.state.phase);
   });
 
-  it.fails('reveals VP totals when hiddenVictoryPoints is explicitly disabled', () => {
+  it('reveals VP totals when hiddenVictoryPoints is explicitly disabled', () => {
     const state = makeGame({ hiddenVictoryPoints: false });
     state.players[1]!.devCards.push({ id: 'visible-vp', type: 'victoryPoint', boughtOnTurn: 0 });
     expect(calculateVictoryPoints(state, 'p1')).toBe(1);
