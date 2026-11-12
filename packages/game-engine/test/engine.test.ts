@@ -11,7 +11,6 @@ import {
   stateHash,
   toView,
   type CommandEnvelope,
-  type GameCommand,
   type GameState,
   type PlayerId,
   type PlayerInput,

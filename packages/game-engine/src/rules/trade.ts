@@ -1,7 +1,7 @@
-import type { GameCommand, GameState, PlayerId, Resource, ResourceMap } from '../model/types';
+import type { GameState, PlayerId, Resource, ResourceMap } from '../model/types';
 import { RESOURCES } from '../model/types';
-import { addResources, canAfford, emptyResources, resourceTotal, subtractResources } from '../model/resources';
-import { bestBankRatio, canPayFor } from './placement';
+import { addResources, canAfford, resourceTotal, subtractResources } from '../model/resources';
+import { bestBankRatio } from './placement';
 import { RuleError } from '../model/errors';
 
 export function canOfferToActiveBot(
@@ -87,23 +87,4 @@ export function executeDomesticTrade(
   addResources(proposer.resources, request);
   subtractResources(responder.resources, request);
   addResources(responder.resources, offer);
-}
-
-export function tradeCommandValue(offer: ResourceMap, request: ResourceMap): number {
-  return resourceTotal(offer) - resourceTotal(request);
-}
-
-export function emptyTradeMaps(): { offer: ResourceMap; request: ResourceMap } {
-  return { offer: emptyResources(), request: emptyResources() };
-}
-
-export function canRespondWithTrade(
-  state: GameState,
-  playerId: PlayerId,
-  command: Extract<GameCommand, { type: 'respondTrade' }>,
-): boolean {
-  const trade = state.trade;
-  if (!trade || trade.id !== command.offerId || !isTradeResponder(state, playerId)) return false;
-  if (!command.accept) return true;
-  return canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, playerId);
 }

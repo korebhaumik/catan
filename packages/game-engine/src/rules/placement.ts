@@ -6,7 +6,6 @@ import type {
   Resource,
   VertexId,
 } from '../model/types';
-import { canAfford, emptyResources } from '../model/resources';
 
 export const COSTS = {
   road: { wood: 1, brick: 1, sheep: 0, wheat: 0, ore: 0 },
@@ -137,23 +136,6 @@ export function getCityCandidates(state: GameState, playerId: PlayerId): VertexI
   return Object.keys(state.board.buildings).filter((vertexId) =>
     canUpgradeToCity(state, playerId, vertexId),
   );
-}
-
-export function canPayFor(state: GameState, playerId: PlayerId, cost: Partial<Record<Resource, number>>): boolean {
-  const player = state.players.find((candidate) => candidate.id === playerId);
-  if (!player) return false;
-  return canAfford(player.resources, { ...emptyResources(), ...cost });
-}
-
-export function portRatiosForPlayer(state: GameState, playerId: PlayerId): number[] {
-  const ratios: number[] = [];
-  for (const port of Object.values(state.board.ports)) {
-    const ownsPort = port.vertices.some(
-      (vertexId) => state.board.buildings[vertexId]?.playerId === playerId,
-    );
-    if (ownsPort) ratios.push(port.ratio);
-  }
-  return ratios;
 }
 
 export function bestBankRatio(

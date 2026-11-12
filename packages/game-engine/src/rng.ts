@@ -37,12 +37,3 @@ export function shuffle<T>(rng: RngState, values: readonly T[]): T[] {
   }
   return result;
 }
-
-export function pick<T>(rng: RngState, values: readonly T[]): T {
-  if (values.length === 0) throw new Error('Cannot pick from an empty array');
-  return values[nextInt(rng, values.length)] as T;
-}
-
-export function randomResourceKey(rng: RngState, values: readonly string[]): string {
-  return values[nextInt(rng, values.length)] as string;
-}

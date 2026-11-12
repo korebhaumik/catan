@@ -30,8 +30,6 @@ import {
   countPlayerBuildings,
   countPlayerCities,
   countPlayerRoads,
-  getRoadCandidates,
-  getSettlementCandidates,
   PIECE_LIMITS,
 } from '../rules/placement';
 import {
@@ -774,23 +772,4 @@ export function applyCommand(
     }
     throw error;
   }
-}
-
-export function getSetupCandidates(state: GameState, actorId: PlayerId): {
-  settlements: string[];
-  roads: string[];
-} {
-  if (state.phase.kind !== 'setup') return { settlements: [], roads: [] };
-  const player = state.players[state.phase.seatIndex];
-  if (!player || player.id !== actorId) return { settlements: [], roads: [] };
-  if (state.phase.step === 'settlement') {
-    return { settlements: getSettlementCandidates(state, actorId, { setup: true }), roads: [] };
-  }
-  return {
-    settlements: [],
-    roads: getRoadCandidates(state, actorId, {
-      setup: true,
-      setupVertex: state.phase.lastSettlement,
-    }),
-  };
 }

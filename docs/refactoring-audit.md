@@ -29,3 +29,37 @@ bank shortages, robber blocking, disabled scarcity, exact build/card payments,
 atomic rejection and immutable inputs, placement distance/connectivity, setup
 roads, city ownership, pre-roll knight return flags, road loops/branches, and
 public/private VP totals. Rule behavior is unchanged in this phase.
+
+## Phase 1: dead code
+
+Removed 17 unused exported functions, one private helper, three unused protocol
+type aliases, and their unused imports. The removed exports are:
+
+- RNG: `pick`, `randomResourceKey`.
+- Resource maps: `cloneResources`, `resourceEntries`, `isEmptyResourceMap`.
+- Placement/scoring: `canPayFor`, `portRatiosForPlayer`, `hasWon`,
+  `countRoadsForPlayer` (duplicated `countPlayerRoads`).
+- Trade: `tradeCommandValue`, `emptyTradeMaps`, `canRespondWithTrade`.
+- Command/legal wrappers: `getSetupCandidates`, `canPlayerAct`,
+  `getDiscardAmount`, `getRobberTargets`, `getTradeValue`.
+- Protocol aliases: `ParsedGameCommand`, `ClientMessageType`, `ServerMessageType`.
+
+Usage was checked across source, tests, benchmarks, routes, and configuration,
+including namespace imports. These are private workspace packages; their entry
+points no longer expose the removed helpers. No wire/state shapes changed.
+`countPlayerSettlements` is retained for the piece-count correction in phase 3.
+The frozen legacy bot was left intact, including an unused parameter reported by
+an optional `tsc --noUnusedLocals --noUnusedParameters` audit.
+
+No whole source files or raster assets were proven unused. Reviewed sprite
+name lookups, card/portrait/landscape maps, scene particles, dev gallery,
+manifest icons, CSS references, and service-worker asset inclusion. Retained
+legacy avatar/color registrations and gallery art because usage is data driven.
+All package dependencies have runtime, build, test, CLI, or documented tooling
+roles. The direct root `playwright` dependency overlaps `@playwright/test`'s
+transitive dependency; retained it as explicit browser-install tooling. An
+attempt to remove it with pnpm was blocked by this environment's store-location
+mismatch and made no package/lockfile changes.
+
+Phase 1 gate: lint unavailable (scripts inspected), typecheck pass with zero
+Svelte diagnostics, 87 tests pass, production build pass.

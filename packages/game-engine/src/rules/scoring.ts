@@ -1,4 +1,4 @@
-import type { BoardState, EdgeId, GameState, PlayerId, VertexId } from '../model/types';
+import type { EdgeId, GameState, PlayerId, VertexId } from '../model/types';
 
 export function calculatePublicVictoryPoints(state: GameState, playerId: PlayerId): number {
   let points = 0;
@@ -106,12 +106,4 @@ export function updateLargestArmy(state: GameState): boolean {
   if (next === state.awards.largestArmy) return false;
   state.awards.largestArmy = next;
   return true;
-}
-
-export function hasWon(state: GameState, playerId: PlayerId): boolean {
-  return calculateVictoryPoints(state, playerId) >= state.config.victoryPoints;
-}
-
-export function countRoadsForPlayer(board: BoardState, playerId: PlayerId): number {
-  return Object.values(board.roads).filter((owner) => owner === playerId).length;
 }
