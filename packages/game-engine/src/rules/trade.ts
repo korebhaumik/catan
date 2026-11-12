@@ -28,8 +28,9 @@ export function validateTradeMaps(offer: ResourceMap, request: ResourceMap): voi
     throw new RuleError('TRADE_INVALID', 'A trade must give and receive at least one resource');
   }
   for (const resource of RESOURCES) {
-    if (offer[resource] < 0 || request[resource] < 0) {
-      throw new RuleError('TRADE_INVALID', 'Trade amounts cannot be negative');
+    if (!Number.isInteger(offer[resource]) || !Number.isInteger(request[resource]) ||
+      offer[resource] < 0 || request[resource] < 0) {
+      throw new RuleError('TRADE_INVALID', 'Trade amounts must be non-negative integers');
     }
     if (offer[resource] > 0 && request[resource] > 0) {
       throw new RuleError('TRADE_INVALID', 'The same resource cannot be both offered and requested');
