@@ -42,7 +42,7 @@ export function createGame(options: CreateGameOptions): GameState {
   const mapId = config.mapId ?? defaultBoardMap(config.playerCount);
   const seed = options.seed ?? `${Date.now()}-${Math.random()}`;
   const rng = createRng(seed);
-  const board = createBoard(options.boardSeed ? createRng(options.boardSeed) : rng, mapId, config.playerCount);
+  const board = createBoard(options.boardSeed ? createRng(options.boardSeed) : rng, mapId, config.playerCount, config.rulesVersion);
   const supply = bankSupply(config.playerCount);
   const bank = { wood: supply, brick: supply, sheep: supply, wheat: supply, ore: supply };
   const players: PlayerState[] = options.players.map((player, seat) => ({

@@ -82,3 +82,22 @@ Publishing total VP necessarily reveals the number of VP-card points by
 subtraction. This is the chosen disclosure when the option is explicitly false;
 private card IDs, non-VP card types and event payloads are still redacted. The
 owner's rail continues to show their private total in either mode.
+
+## CAT-16: Classic board fallback
+
+Decision: after 500 unsuccessful number shuffles, version 2 Classic boards use
+the existing axial-color fallback used by other presets. Red tokens occupy
+one axial-color class, whose cells are never neighbors; remaining tokens fill
+the rest. Terrain/token counts and board topology remain unchanged. As before,
+ports are assigned afterward from the resulting RNG state.
+
+Version 1 and unversioned replays retain the fixed Classic fallback and its RNG
+sequence. `createGame` forwards the rules version into board generation;
+`createBoard` defaults to version 2 and accepts an explicit fourth version
+argument for legacy callers. Ordinary successful-shuffle boards and their RNG
+states are identical between versions. The new fallback consumes its own
+deterministic draws only when the retry limit is reached.
+
+The regression is fault-injected retry exhaustion. No naturally failing seed
+or occurrence rate is claimed. The legacy fallback is intentionally retained
+only on the compatibility path; current games enforce nonadjacent red tokens.

@@ -30,8 +30,8 @@ function makeGame(config: Parameters<typeof createGame>[0]['config'] = {}): Game
 
 afterEach(() => vi.restoreAllMocks());
 
-// Each case was first run as an ordinary failing test. Resolved cases use normal
-// tests; pending gameplay/privacy/replay decisions remain executable with it.fails.
+// Each case first failed during the audit. All five are now normal regressions
+// for current games; focused versioned tests preserve legacy behavior separately.
 describe('audit rule regressions', () => {
   it('selects a random card rather than a random resource type when stealing', () => {
     const state = makeGame();
@@ -101,7 +101,7 @@ describe('audit rule regressions', () => {
     expect(toView(state, 'p0').players[1]!.publicVictoryPoints).toBe(1);
   });
 
-  it.fails('keeps red number tokens nonadjacent if Classic exhausts all shuffle retries', () => {
+  it('keeps red number tokens nonadjacent if Classic exhausts all shuffle retries', () => {
     // Fault injection forces the compatibility fallback; no natural failing seed is claimed.
     const shuffle = vi.spyOn(rngModule, 'shuffle').mockImplementation((_rng, values) => [...values]);
     const board = createBoard(createRng('forced-classic-fallback'), 'classic', 4);

@@ -249,7 +249,7 @@ function assignTerrain(rng: RngState, hexes: Hex[], expanded: boolean): void {
   });
 }
 
-function assignNumbers(rng: RngState, hexes: Hex[], mapId: BoardMapId, expanded: boolean): void {
+function assignNumbers(rng: RngState, hexes: Hex[], mapId: BoardMapId, expanded: boolean, rulesVersion: 1 | 2): void {
   const nonDesert = hexes.filter((hex) => hex.terrain !== 'desert');
   const numberTokens = expanded ? EXPANDED_TOKENS
     : [...NUMBER_TOKENS, ...EXTRA_TOKENS.slice(0, nonDesert.length - NUMBER_TOKENS.length)];
@@ -260,7 +260,7 @@ function assignNumbers(rng: RngState, hexes: Hex[], mapId: BoardMapId, expanded:
     });
     if (!hasAdjacentRedNumbers(hexes)) return;
   }
-  if (mapId === 'classic') {
+  if (mapId === 'classic' && rulesVersion === 1) {
     // Preserve the classic fallback for existing seeds and replays.
     nonDesert.forEach((hex, index) => { hex.token = NUMBER_TOKENS[index] ?? null; });
     return;
@@ -361,14 +361,16 @@ export function createBoard(
   rng: RngState,
   mapId: BoardMapId = 'classic',
   playerCount = mapId === 'expanded' ? MAX_TABLE_SIZE : DEFAULT_TABLE_SIZE,
+  rulesVersion: 1 | 2 = 2,
 ): BoardState {
+  if (rulesVersion !== 1 && rulesVersion !== 2) throw new Error('Unsupported rules version');
   if (!supportsBoardMap(mapId, playerCount)) {
     throw new Error(`Map ${mapId} does not support ${playerCount} players`);
   }
   const expanded = playerCount > DEFAULT_TABLE_SIZE;
   const { hexes, vertices, edges } = buildTopology(boardCoordinates(mapId, expanded));
   assignTerrain(rng, hexes, expanded);
-  assignNumbers(rng, hexes, mapId, expanded);
+  assignNumbers(rng, hexes, mapId, expanded, rulesVersion);
   const ports = assignPorts(rng, hexes, vertices, edges, mapId, expanded);
 
   const hexesById: Record<HexId, Hex> = {};
