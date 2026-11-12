@@ -134,7 +134,8 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await expect(options.getByLabel('Victory points to win')).toHaveValue('10');
   await options.getByLabel('Victory points to win').fill('12');
   await options.getByLabel('Turn limit (seconds)').fill('45');
-  await options.getByLabel('World seed (optional)').fill('timed-1');
+  // This seed gives Ada a spare brick and makes the lumber exchange advance her goal.
+  await options.getByLabel('World seed (optional)').fill('timed-17');
   await options.getByLabel('Hide bank card counts').uncheck();
   await options.getByRole('button', { name: 'Save options' }).click();
   await page.getByRole('button', { name: 'Start local game' }).click();
