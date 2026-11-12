@@ -622,6 +622,7 @@ function applyEndTurn(state: GameState, actorId: PlayerId): void {
     freeRoads: 0,
   };
   emit(state, 'turnStarted', `${next.name}'s turn`, next.id);
+  maybeWin(state, next.id);
 }
 
 function applyCommandInternal(state: GameState, actorId: PlayerId, command: GameCommand): void {
