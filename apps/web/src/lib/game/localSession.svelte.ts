@@ -4,7 +4,7 @@ import {
   createGame,
   DEFAULT_TABLE_SIZE,
   expiredTurnMove,
-  isTradeResponder,
+  nextBotActor,
   PORTRAIT_COLORS,
   supportsBoardMap,
   TABLE_SIZES,
@@ -141,42 +141,6 @@ export class LocalGameSession implements GameSession {
     this.schedule();
   }
 
-  private nextBotActor(): PlayerId | null {
-    const phase = this.state.phase;
-    if (phase.kind === 'gameOver') return null;
-
-    if (phase.kind === 'setup') {
-      const player = this.state.players[phase.seatIndex];
-      return player?.isBot ? player.id : null;
-    }
-
-    if (phase.kind === 'discard') {
-      const pendingBot = this.state.players.find(
-        (player) => player.isBot && phase.pending[player.id] !== undefined,
-      );
-      return pendingBot?.id ?? null;
-    }
-
-    if (phase.kind === 'robber' || phase.kind === 'steal') {
-      const player = this.state.players.find((candidate) => candidate.id === phase.playerId);
-      return player?.isBot ? player.id : null;
-    }
-
-    if (phase.kind === 'turn') {
-      const trade = this.state.trade;
-      if (trade) {
-        const responder = this.state.players.find((player) =>
-          player.isBot && isTradeResponder(this.state, player.id) && !trade.responses[player.id],
-        );
-        if (responder) return responder.id;
-      }
-      const player = this.state.players.find((candidate) => candidate.id === phase.playerId);
-      return player?.isBot ? player.id : null;
-    }
-
-    return null;
-  }
-
   private schedule(): void {
     this.dispose();
     const { phase, turnNumber, turn } = this.state;
@@ -197,7 +161,7 @@ export class LocalGameSession implements GameSession {
       if (remaining <= 0) return;
     }
 
-    const actor = this.nextBotActor();
+    const actor = nextBotActor(this.state);
     if (!actor) return;
     if (phase.kind === 'turn' && actor === turn.playerId && turn.hasRolled && !this.botTradeUntil) {
       this.botTradeUntil = now + BOT_TRADE_WINDOW_MS;
