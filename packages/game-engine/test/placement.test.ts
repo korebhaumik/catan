@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCommand,
+  canPlaceRoad,
   canPlaceSettlement,
   countPlayerCities,
   countPlayerSettlements,
@@ -93,5 +94,41 @@ describe('independent settlement and city supplies', () => {
     const state = makeGame();
     placeBuildings(state, Array<Building['kind']>(count).fill(kind));
     expect(applyCommand(state, 'p0', { type: 'endTurn' })).toMatchObject({ ok: false, error: { code: 'INVARIANT' } });
+  });
+});
+
+describe('roads blocked by opposing buildings', () => {
+  it.each(['settlement', 'city'] as const)('rejects expansion through an opponent %s in hints and commands', (kind) => {
+    const state = makeGame();
+    const vertex = Object.values(state.board.vertices).find((candidate) => candidate.edges.length === 3)!;
+    const [incoming, outgoing] = vertex.edges;
+    state.board.roads[incoming!] = 'p0';
+    state.board.buildings[vertex.id] = { playerId: 'p1', kind };
+    fund(state, { ...emptyResources(), wood: 1, brick: 1 });
+    const before = structuredClone(state);
+
+    expect(canPlaceRoad(state, 'p0', outgoing!, { setup: false })).toBe(false);
+    expect(getLegalHints(state, 'p0').build.roads).not.toContain(outgoing);
+    expect(applyCommand(state, 'p0', { type: 'buildRoad', edgeId: outgoing! })).toMatchObject({
+      ok: false, error: { code: 'INVALID_PLACEMENT' },
+    });
+    expect(state).toEqual(before);
+  });
+
+  it('still connects through an owned building and can approach a rival from the other endpoint', () => {
+    const state = makeGame();
+    const vertex = Object.values(state.board.vertices).find((candidate) => candidate.edges.length === 3)!;
+    const [incoming, outgoing] = vertex.edges;
+    state.board.roads[incoming!] = 'p0';
+    state.board.buildings[vertex.id] = { playerId: 'p0', kind: 'city' };
+    expect(canPlaceRoad(state, 'p0', outgoing!, { setup: false })).toBe(true);
+    state.board.buildings[vertex.id]!.playerId = 'p1';
+    const edge = state.board.edges[outgoing!]!;
+    const other = edge.v1 === vertex.id ? edge.v2 : edge.v1;
+    const connection = state.board.vertices[other]!.edges.find((id) => id !== outgoing)!;
+    state.board.roads[connection] = 'p0';
+    expect(canPlaceRoad(state, 'p0', outgoing!, { setup: false })).toBe(true);
+    fund(state, { ...emptyResources(), wood: 1, brick: 1 });
+    expect(applyCommand(state, 'p0', { type: 'buildRoad', edgeId: outgoing! }).ok).toBe(true);
   });
 });

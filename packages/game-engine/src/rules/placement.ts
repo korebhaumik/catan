@@ -56,7 +56,8 @@ export function playerHasRoadOnVertex(board: BoardState, playerId: PlayerId, ver
 export function vertexConnectsToPlayer(board: BoardState, playerId: PlayerId, vertexId: VertexId): boolean {
   const vertex = board.vertices[vertexId];
   if (!vertex) return false;
-  if (board.buildings[vertexId]?.playerId === playerId) return true;
+  const building = board.buildings[vertexId];
+  if (building) return building.playerId === playerId;
   return playerHasRoadOnVertex(board, playerId, vertexId);
 }
 
