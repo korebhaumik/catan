@@ -87,6 +87,16 @@ export function getLegalCommands(state: GameState, playerId: PlayerId): GameComm
 
   if (!state.turn.hasRolled) {
     commands.push({ type: 'rollDice' });
+    if (state.config.allowTradeBeforeRoll) {
+      for (const give of RESOURCES) {
+        const ratio = bestBankRatio(state, playerId, give);
+        if (player.resources[give] < ratio) continue;
+        for (const receive of RESOURCES) {
+          if (receive === give || state.bank[receive] < 1) continue;
+          commands.push({ type: 'maritimeTrade', give, receive });
+        }
+      }
+    }
     if (state.turn.freeRoads > 0) {
       for (const edgeId of getRoadCandidates(state, playerId, { setup: false })) {
         commands.push({ type: 'buildRoad', edgeId });
