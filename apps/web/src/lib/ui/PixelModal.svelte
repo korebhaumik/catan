@@ -4,12 +4,13 @@
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import { onMount } from 'svelte';
 
-  let { title, eyebrow, icon, onClose, children, wide = false }: {
+  let { title, eyebrow, icon, onClose, children, heading, wide = false }: {
     title: string;
     eyebrow?: string;
     icon?: SpriteName;
     onClose?: () => void;
     children: Snippet;
+    heading?: Snippet<[titleId: string, title: string]>;
     wide?: boolean;
   } = $props();
 
@@ -28,16 +29,20 @@
 <dialog bind:this={dialog} aria-labelledby={titleId}
   class:wide class="fixed pixel-modal panel frame-corners pixel-enter"
   oncancel={(event) => { event.preventDefault(); onClose?.(); }}>
-  <header>
-    {#if icon}<div class="dialog-icon"><PixelSprite name={icon} scale={2.5} /></div>{/if}
-    <div>
-      {#if eyebrow}<div class="pixel-label">{eyebrow}</div>{/if}
-      <h2 id={titleId}>{title}</h2>
-    </div>
-    {#if onClose}
-      <button type="button" class="btn close" aria-label="Close dialog" onclick={onClose}>×</button>
-    {/if}
-  </header>
+  {#if heading}
+    {@render heading(titleId, title)}
+  {:else}
+    <header>
+      {#if icon}<div class="dialog-icon"><PixelSprite name={icon} scale={2.5} /></div>{/if}
+      <div>
+        {#if eyebrow}<div class="pixel-label">{eyebrow}</div>{/if}
+        <h2 id={titleId}>{title}</h2>
+      </div>
+      {#if onClose}
+        <button type="button" class="btn close" aria-label="Close dialog" onclick={onClose}>×</button>
+      {/if}
+    </header>
+  {/if}
   {@render children()}
 </dialog>
 

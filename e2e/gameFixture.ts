@@ -1,5 +1,6 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { applyCommand, createGame, toView, type GameState } from '../packages/game-engine/src/index';
+import type { PauseView } from '../packages/protocol/src/index';
 
 // Drive the real remote session with deterministic engine state, without test hooks in the app.
 export function fixtureGame(): GameState {
@@ -19,9 +20,10 @@ export function fixtureGame(): GameState {
 
 export async function serveGame(page: Page, initial: GameState, viewerId = 'human') {
   let state = initial;
+  let pause: PauseView | undefined;
   let socket: WebSocketRoute;
   let connected = false;
-  const sendView = () => socket.send(JSON.stringify({ type: 'view', view: toView(state, viewerId) }));
+  const sendView = () => socket.send(JSON.stringify({ type: 'view', view: toView(state, viewerId), pause }));
   await page.routeWebSocket('**/ws', (route) => {
     socket = route;
     connected = true;
@@ -45,6 +47,7 @@ export async function serveGame(page: Page, initial: GameState, viewerId = 'huma
   return {
     state: () => state,
     update(next: GameState) { state = next; if (connected) sendView(); },
+    updatePause(next: PauseView) { pause = next; if (connected) sendView(); },
     disconnect() { connected = false; socket.close(); },
   };
 }

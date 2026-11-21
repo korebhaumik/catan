@@ -74,6 +74,17 @@ describe('protocol validation', () => {
     expect(parseClientMessage('{"type":"nope"}')).toBeNull();
   });
 
+  it('validates pause votes and withdrawals for both game states', () => {
+    for (const paused of [true, false]) {
+      for (const vote of [true, false]) {
+        const message = { type: 'pauseVote', paused, vote };
+        expect(parseClientMessage(JSON.stringify(message))).toEqual(message);
+      }
+    }
+    expect(parseClientMessage('{"type":"pauseVote","vote":true}')).toBeNull();
+    expect(parseClientMessage('{"type":"pauseVote","paused":false,"vote":"true"}')).toBeNull();
+  });
+
   it('normalizes names and room codes', () => {
     const parsed = parseClientMessage(
       JSON.stringify({ type: 'joinRoom', roomCode: ' abcd2 ', name: '  Ada  ' }),

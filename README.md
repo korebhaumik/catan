@@ -8,6 +8,7 @@ trade resources, and race for victory against bots or friends online.
 ## Play your way
 
 - **Solo or online.** Play locally against strategic bots, or host a room, share an invite, and fill spare seats with bots. Reconnect to your seat after a refresh.
+- **Take a break.** Pause or resume a local game yourself. Online, either action needs votes from at least half the human seats, rounded up. The turn clock and bots wait while the game is paused.
 - **A different island each time.** Choose a map preset and world seed, with expanded 30-hex boards for five or six players.
 - **Build, trade, compete.** Roads, settlements, cities, ports, development cards, the robber, Longest Road, and Largest Army.
 - **Make it your table.** Pick portraits, name bots, set turn limits and victory targets, and adjust sound, interface size, and motion.

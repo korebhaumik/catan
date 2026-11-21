@@ -46,6 +46,76 @@ async function finishSetup(page: Page): Promise<void> {
   throw new Error('Setup did not reach the first turn');
 }
 
+test('local pause freezes bots and the turn clock until resumed', async ({ page }) => {
+  const time = new Date('2026-01-01T12:00:00Z');
+  await page.clock.install({ time });
+  await page.clock.pauseAt(new Date(time.getTime() + 1000));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => localStorage.setItem('catan.ui', JSON.stringify({ scale: 'extra-large', patterns: true })));
+  await page.goto('/play?name=Player&players=3&turnSeconds=20&seed=pause');
+
+  const pause = page.getByRole('button', { name: 'Pause game' });
+  const paused = page.getByRole('dialog', { name: 'Game paused' });
+  const resume = paused.getByRole('button', { name: 'Resume game' });
+  const settlement = page.getByRole('button', { name: /Place settlement at/ }).first();
+  const road = page.getByRole('button', { name: /Build road at/ }).first();
+  await settlement.dispatchEvent('click');
+  await road.dispatchEvent('click');
+  await pause.click();
+  await expect(paused).toBeVisible();
+  await expect(paused.getByText('Setup / Round 1')).toBeVisible();
+  await expect(resume).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(paused).toBeVisible();
+  await page.clock.runFor(5000);
+  await expect(page.locator('.turn-strip')).toContainText('Ada is placing a starting settlement');
+
+  await resume.click();
+  await expect(paused).toBeHidden();
+  await expect(pause).toBeFocused();
+  await page.clock.runFor(3500);
+  await settlement.dispatchEvent('click');
+  await road.dispatchEvent('click');
+  const roll = page.getByRole('button', { name: 'Roll dice' });
+  await expect(roll).toBeVisible();
+  await page.clock.runFor(5000);
+  await pause.click();
+  const clock = paused.getByRole('timer');
+  await expect(clock).toHaveText('0:15');
+  await page.clock.fastForward(60_000);
+  await expect(clock).toHaveText('0:15');
+  await expect(page.locator('main')).toHaveAttribute('inert', '');
+  await roll.dispatchEvent('click');
+  await expect(paused.getByRole('alert')).toHaveText('The game is paused.');
+  await resume.click();
+  await expect(page.getByRole('timer')).toHaveText('0:15');
+  await page.clock.runFor(14_999);
+  await expect(roll).toBeVisible();
+  await page.clock.runFor(1);
+  await expect(roll).toHaveCount(0);
+});
+
+test('resuming restores an open trade draft and its keyboard focus', async ({ page }) => {
+  await page.goto('/play?players=3&turnSeconds=0&hideBankCounts=false');
+  await page.getByRole('button', { name: 'Trade', exact: true }).click();
+  const trade = page.getByRole('dialog', { name: 'Trade harbor' });
+  await trade.getByRole('button', { name: 'Bank & ports' }).click();
+  const ore = trade.getByRole('button', { name: 'Ore: 19', exact: true });
+  await ore.click();
+  await expect(ore).toHaveAttribute('aria-pressed', 'true');
+
+  const pause = trade.getByRole('button', { name: 'Pause game' });
+  await pause.press('Enter');
+  const paused = page.getByRole('dialog', { name: 'Game paused' });
+  await expect(paused).toBeVisible();
+  await paused.getByRole('button', { name: 'Resume game' }).press('Enter');
+  await expect(paused).toBeHidden();
+  await expect(trade).toBeVisible();
+  await expect(pause).toBeFocused();
+  await expect(ore).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('local game completes setup, rolls dice and survives the robber flow', async ({ page }) => {
   const errors = watchErrors(page);
 

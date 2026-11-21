@@ -1,4 +1,5 @@
 import type { GameCommand, GameView } from '@catan/game-engine';
+import type { PauseView } from '@catan/protocol';
 
 /**
  * The small surface the game table needs. Both the local engine session and the
@@ -12,6 +13,9 @@ export interface GameSession {
   readonly canRestart?: boolean;
   readonly restartLabel?: string;
   readonly turnDeadline?: number | null;
+  readonly pause: PauseView | null;
   send(command: GameCommand): void;
+  /** Cast or withdraw a vote for the requested pause state. */
+  setPauseVote(paused: boolean, vote: boolean): void;
   restart(): void;
 }

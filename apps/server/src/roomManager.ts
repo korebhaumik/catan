@@ -70,6 +70,8 @@ interface Room {
   turnSeconds: number;
   turnDeadline: number | null;
   timedTurn: number;
+  pausedAt: number | null;
+  pauseVotes: Set<PlayerId>;
   game: GameState | null;
   gamePlayers: PlayerInput[];
   commands: CommandEnvelope[];
@@ -149,10 +151,7 @@ export class RoomManager {
   }
 
   dispose(): void {
-    for (const room of this.rooms.values()) {
-      if (room.botTimer) clearTimeout(room.botTimer);
-      if (room.turnTimer) clearTimeout(room.turnTimer);
-    }
+    for (const room of this.rooms.values()) this.clearGameTimers(room);
     this.rooms.clear();
     this.sessionsByToken.clear();
     this.sessionsByPlayer.clear();
@@ -186,6 +185,9 @@ export class RoomManager {
         return;
       case 'rematch':
         this.handleRematch(session);
+        return;
+      case 'pauseVote':
+        this.handlePauseVote(session, message.paused, message.vote);
         return;
       case 'command':
         this.handleCommand(session, message.commandId, message.command);
@@ -280,6 +282,8 @@ export class RoomManager {
       turnSeconds: 0,
       turnDeadline: null,
       timedTurn: 0,
+      pausedAt: null,
+      pauseVotes: new Set(),
       game: null,
       gamePlayers: [],
       commands: [],
@@ -465,6 +469,8 @@ export class RoomManager {
     });
     room.status = 'playing';
     room.timedTurn = 0;
+    room.pausedAt = null;
+    room.pauseVotes.clear();
     room.botTradeTurn = 0;
     room.botTradeUntil = 0;
     room.startedAt = Date.now();
@@ -499,6 +505,49 @@ export class RoomManager {
     this.broadcastRoom(room);
   }
 
+  private handlePauseVote(session: Session, paused: boolean, vote: boolean): void {
+    const room = session.roomCode ? this.rooms.get(session.roomCode) : null;
+    if (!room) {
+      this.fail(session, 'NOT_IN_ROOM', 'You are not in a room.');
+      return;
+    }
+    if (room.status !== 'playing') {
+      this.fail(session, 'INVALID_STATE', 'You can only vote during a game.');
+      return;
+    }
+    if (this.sessionsByPlayer.get(session.playerId) !== session ||
+      !room.players.some((player) => player.id === session.playerId && !player.isBot && player.connected)) {
+      this.fail(session, 'INVALID_STATE', 'Only connected human players can vote.');
+      return;
+    }
+    if (paused === (room.pausedAt !== null)) {
+      this.sendViewTo(session, room);
+      return;
+    }
+    if (vote) room.pauseVotes.add(session.playerId);
+    else room.pauseVotes.delete(session.playerId);
+    if (room.pauseVotes.size >= this.pauseVotesRequired(room)) {
+      room.pauseVotes.clear();
+      const now = Date.now();
+      if (room.pausedAt === null) {
+        room.pausedAt = now;
+        this.clearGameTimers(room);
+      } else {
+        const elapsed = now - room.pausedAt;
+        if (room.turnDeadline !== null) room.turnDeadline += elapsed;
+        if (room.botTradeUntil) room.botTradeUntil += elapsed;
+        room.pausedAt = null;
+        this.scheduleTurn(room);
+        this.scheduleBots(room);
+      }
+    }
+    this.broadcastView(room);
+  }
+
+  private pauseVotesRequired(room: Room): number {
+    return Math.ceil(room.players.filter((player) => !player.isBot).length / 2);
+  }
+
   private handleCommand(session: Session, commandId: string, command: GameCommand): void {
     const room = session.roomCode ? this.rooms.get(session.roomCode) : null;
     if (!room) {
@@ -518,6 +567,10 @@ export class RoomManager {
     }
     if (room.seenCommandIds.has(commandId)) {
       this.sendViewTo(session, room);
+      return;
+    }
+    if (room.pausedAt !== null) {
+      this.fail(session, 'INVALID_STATE', 'The game is paused.');
       return;
     }
     if (room.turnDeadline !== null && Date.now() >= room.turnDeadline) {
@@ -564,8 +617,7 @@ export class RoomManager {
   private afterGameChange(room: Room): void {
     if (room.game?.phase.kind === 'gameOver' && room.status !== 'finished') {
       room.status = 'finished';
-      if (room.botTimer) clearTimeout(room.botTimer);
-      room.botTimer = null;
+      this.clearGameTimers(room);
       this.onLog(`Room ${room.code} finished. Winner: ${room.game.winnerId}`);
     }
     this.scheduleTurn(room);
@@ -575,27 +627,31 @@ export class RoomManager {
   }
 
   private scheduleTurn(room: Room): void {
+    if (room.pausedAt !== null) return;
     if (room.status !== 'playing' || !room.game || room.turnSeconds === 0) {
       if (room.turnTimer) clearTimeout(room.turnTimer);
       room.turnTimer = null;
       room.turnDeadline = null;
       return;
     }
-    if (room.timedTurn === room.game.turnNumber) return;
-    if (room.turnTimer) clearTimeout(room.turnTimer);
-    room.timedTurn = room.game.turnNumber;
-    room.turnDeadline = Date.now() + room.turnSeconds * 1000;
+    if (room.timedTurn !== room.game.turnNumber) {
+      if (room.turnTimer) clearTimeout(room.turnTimer);
+      room.turnTimer = null;
+      room.timedTurn = room.game.turnNumber;
+      room.turnDeadline = Date.now() + room.turnSeconds * 1000;
+    }
+    if (room.turnTimer || room.turnDeadline === null) return;
     const deadline = room.turnDeadline;
     const expire = () => {
       const remaining = deadline - Date.now();
       if (remaining > 0) room.turnTimer = setTimeout(expire, remaining);
       else this.advanceExpiredTurn(room);
     };
-    room.turnTimer = setTimeout(expire, room.turnSeconds * 1000);
+    room.turnTimer = setTimeout(expire, Math.max(0, deadline - Date.now()));
   }
 
   private advanceExpiredTurn(room: Room): void {
-    if (room.status !== 'playing' || !room.game) return;
+    if (room.status !== 'playing' || !room.game || room.pausedAt !== null) return;
     if (room.turnTimer) clearTimeout(room.turnTimer);
     room.turnTimer = null;
     const turnNumber = room.game.turnNumber;
@@ -620,7 +676,7 @@ export class RoomManager {
       clearTimeout(room.botTimer);
       room.botTimer = null;
     }
-    if (room.status !== 'playing' || !room.game) return;
+    if (room.status !== 'playing' || !room.game || room.pausedAt !== null) return;
     if (room.botTradeTurn !== room.game.turnNumber) {
       room.botTradeTurn = room.game.turnNumber;
       room.botTradeUntil = 0;
@@ -636,7 +692,7 @@ export class RoomManager {
 
   private playBot(room: Room, actorId: PlayerId): void {
     room.botTimer = null;
-    if (room.status !== 'playing' || !room.game) return;
+    if (room.status !== 'playing' || !room.game || room.pausedAt !== null) return;
     const now = Date.now();
     if (room.turnDeadline !== null && now >= room.turnDeadline) {
       this.advanceExpiredTurn(room);
@@ -749,7 +805,25 @@ export class RoomManager {
       const roomPlayer = room.players.find((candidate) => candidate.id === player.id);
       return { ...player, connected: roomPlayer?.connected ?? player.connected };
     });
-    this.send(session, { type: 'view', view, turnDeadline: room.turnDeadline });
+    const paused = room.pausedAt !== null;
+    this.send(session, {
+      type: 'view',
+      view,
+      turnDeadline: paused ? null : room.turnDeadline,
+      ...(room.status === 'playing' ? {
+        pause: {
+          paused,
+          remainingTurnMs: room.pausedAt === null || room.turnDeadline === null
+            ? null
+            : Math.max(0, room.turnDeadline - room.pausedAt),
+          vote: {
+            count: room.pauseVotes.size,
+            required: this.pauseVotesRequired(room),
+            voted: room.pauseVotes.has(session.playerId),
+          },
+        },
+      } : {}),
+    });
   }
 
   private sendToPlayer(playerId: PlayerId, message: ServerMessage): void {
@@ -796,10 +870,15 @@ export class RoomManager {
     throw new Error('Could not allocate a room code');
   }
 
-  private destroyRoom(room: Room): void {
+  private clearGameTimers(room: Room): void {
     if (room.botTimer) clearTimeout(room.botTimer);
     if (room.turnTimer) clearTimeout(room.turnTimer);
     room.botTimer = null;
+    room.turnTimer = null;
+  }
+
+  private destroyRoom(room: Room): void {
+    this.clearGameTimers(room);
     this.rooms.delete(room.code);
     this.onLog(`Room ${room.code} closed`);
   }

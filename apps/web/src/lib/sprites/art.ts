@@ -652,6 +652,24 @@ const hourglass = bitmap(`
 .xwwwwwwwx.
 .xxxxxxxxx.
 `);
+const pause = bitmap(`
+xxx.xxx
+xix.xix
+xyx.xyx
+xyx.xyx
+xyx.xyx
+xax.xax
+xxx.xxx
+`);
+const resume = bitmap(`
+xx.....
+xixx...
+xyyyxx.
+xyyyyyx
+xyyyxx.
+xaxx...
+xx.....
+`);
 const back = bitmap(`
 xxxxxxxxxx
 xywwwwwwyx
@@ -822,7 +840,7 @@ const source = {
   devMonopoly: bitmap(developmentGrids.devMonopoly.icon),
   devVictory: bitmap(developmentGrids.devVictory.icon),
   wood, brick, sheep: wool, wheat: grain, ore, settlement, city, road, robber, ship, dock, harborDeck, harborShed, harborShip, mooring,
-  crown, knight, monopoly, hourglass, back, devBack, sparkle, smoke, compass, menu, book, army, longestRoad,
+  crown, knight, monopoly, hourglass, pause, resume, back, devBack, sparkle, smoke, compass, menu, book, army, longestRoad,
   pine, oak, peak, cactus, kiln, clay, skull, wheatPlant: wheat, rock, sheepAnimal: sheep,
   avatar0: avatar('r', 'c', 'j', 0), avatar1: avatar('v', 'e', 't', 1),
   avatar2: avatar('k', 'n', 'j', 2), avatar3: avatar('o', 'y', 'w', 3),

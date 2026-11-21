@@ -1,14 +1,16 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { RESOURCES, type Resource } from '@catan/game-engine';
   import { devCards } from '$lib/ui/presentation';
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import ResourceCard from './ResourceCard.svelte';
 
-  let { mode, onConfirm, onCancel }: {
+  let { mode, onConfirm, onCancel, controls }: {
     mode: 'yearOfPlenty' | 'monopoly';
     onConfirm: (value: [Resource, Resource] | Resource) => void;
     onCancel: () => void;
+    controls?: Snippet;
   } = $props();
 
   let first = $state<Resource>('wood');
@@ -35,6 +37,7 @@
   <PixelButton primary onclick={() => onConfirm(mode === 'monopoly' ? first : [first, second])}>
     {mode === 'monopoly' ? 'Monopolize' : 'Take resources'}
   </PixelButton>
+  {@render controls?.()}
 </PixelModal>
 
 <style>
