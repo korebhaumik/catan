@@ -1,4 +1,83 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureGame, serveGame } from './gameFixture';
+
+test('online pause and resume require half the human seats and survive a reconnect', async ({ page: host, browser }) => {
+  const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const thirdContext = await browser.newContext();
+  try {
+    const guest = await guestContext.newPage();
+    const third = await thirdContext.newPage();
+    await host.goto('/online?name=Host');
+    await host.getByRole('button', { name: 'Create room' }).click();
+    const roomCode = await host.locator('.room-code').innerText();
+    for (const [page, name, color] of [[guest, 'Guest', 'teal'], [third, 'Third', 'purple']] as const) {
+      await page.goto(`/online?name=${name}&room=${roomCode}`);
+      await page.getByRole('button', { name: new RegExp(`${color} pieces`) }).click();
+      await page.getByRole('button', { name: 'Join', exact: true }).click();
+    }
+    await expect(host.getByText('Players · 3/4')).toBeVisible();
+    await host.getByRole('button', { name: 'Add bot' }).click();
+    await host.getByRole('button', { name: 'Start game' }).click();
+
+    const paused = (page: Page) => page.getByRole('dialog', { name: 'Game paused' });
+    const voteToPause = (page: Page) => page.getByRole('button', { name: 'Vote to pause' });
+    await expect(voteToPause(guest)).toHaveAccessibleDescription('0 of 2 votes to pause.');
+    await expect(voteToPause(guest)).toContainText('0/2');
+    await voteToPause(host).click();
+    await expect(voteToPause(guest)).toContainText('1/2');
+    await expect(voteToPause(guest)).toHaveAccessibleDescription('1 of 2 votes to pause.');
+    await expect(paused(host)).toBeHidden();
+    await host.getByRole('button', { name: 'Withdraw pause vote' }).click();
+    await expect(voteToPause(guest)).toContainText('0/2');
+    await voteToPause(host).click();
+    await voteToPause(guest).click();
+    for (const page of [host, guest, third]) await expect(paused(page)).toBeVisible();
+    const settlement = host.getByRole('button', { name: /Place settlement at/ }).first();
+    await expect(host.locator('main')).toHaveAttribute('inert', '');
+    await settlement.dispatchEvent('click');
+    await expect(paused(host).getByRole('alert')).toContainText('The game is paused.');
+
+    await paused(guest).getByRole('button', { name: 'Vote to resume' }).click();
+    await expect(paused(host).getByText('1 of 2 votes to resume')).toBeVisible();
+    await expect(paused(guest).getByText('Your vote is in')).toBeVisible();
+    await guestContext.setOffline(true);
+    await expect(paused(guest).getByRole('button', { name: 'Withdraw resume vote' })).toBeDisabled();
+    await expect(paused(guest).getByText('You’re offline.', { exact: false })).toBeVisible();
+    await guestContext.setOffline(false);
+    await guest.reload();
+    await expect(paused(guest).getByRole('button', { name: 'Withdraw resume vote' })).toBeVisible();
+    await paused(third).getByRole('button', { name: 'Vote to resume' }).click();
+    for (const page of [host, guest, third]) await expect(paused(page)).toBeHidden();
+    await expect(host.getByText(/The game is paused\./)).toHaveCount(0);
+    await settlement.dispatchEvent('click');
+    await expect(host.getByText('Place a road connected to your new settlement.')).toBeVisible();
+  } finally {
+    await guestContext.close();
+    await thirdContext.close();
+  }
+});
+
+test('a remote pause preserves a pending discard and returns keyboard focus', async ({ page }) => {
+  const state = fixtureGame();
+  state.phase = { kind: 'discard', pending: { human: 4 } };
+  state.players[0]!.resources.wood = 8;
+  state.bank.wood -= 8;
+  const game = await serveGame(page, state);
+  const discard = page.getByRole('dialog', { name: 'Discard resources' });
+  const lumber = discard.getByRole('button', { name: 'Discard one Lumber' });
+  await lumber.press('Enter');
+  await expect(discard.getByText('1 / 4 selected')).toBeVisible();
+
+  const vote = { count: 0, required: 2, voted: false };
+  game.updatePause({ paused: true, remainingTurnMs: 14_000, vote });
+  const pause = page.getByRole('dialog', { name: 'Game paused' });
+  await expect(pause.getByRole('button', { name: 'Vote to resume' })).toBeFocused();
+  await expect(pause.getByRole('timer')).toHaveText('0:14');
+  game.updatePause({ paused: false, remainingTurnMs: null, vote });
+  await expect(pause).toBeHidden();
+  await expect(discard.getByText('1 / 4 selected')).toBeVisible();
+  await expect(lumber).toBeFocused();
+});
 
 test('a five-player room lists all seats and reconnects on mobile', async ({ page: host, browser }) => {
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -162,6 +241,12 @@ test('two players complete an online game turn and the host reconnects', async (
     await trade.getByRole('button', { name: 'Bank & ports' }).click();
     await expect(trade.getByRole('button', { name: 'Lumber: 19', exact: true })).toBeVisible();
     await trade.getByRole('button', { name: 'Close dialog' }).click();
+
+    await host.getByRole('button', { name: 'Vote to pause' }).click();
+    const guestPause = guest.getByRole('dialog', { name: 'Game paused' });
+    await expect(guestPause).toBeVisible();
+    await guestPause.getByRole('button', { name: 'Vote to resume' }).click();
+    await expect(host.getByRole('dialog', { name: 'Game paused' })).toBeHidden();
 
     await finishOnlineSetup(host, guest);
     await expect(host.getByRole('timer')).toBeVisible();

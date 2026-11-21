@@ -115,12 +115,39 @@ describe('multiplayer bot trade window', () => {
     }
   });
 
-  it('still enforces a shorter configured turn deadline', async () => {
+  it('enforces a shorter turn deadline with the same time remaining after a pause', async () => {
     await startGame(2);
     await waitForTradeWindow();
     const message = [...messages].reverse().find((message) => message.type === 'view');
     if (message?.type !== 'view' || typeof message.turnDeadline !== 'number') throw new Error('Expected a turn deadline');
-    await vi.advanceTimersByTimeAsync(message.turnDeadline - Date.now());
+    const remainingTurnMs = message.turnDeadline - Date.now();
+    const seq = view().seq;
+    send({ type: 'pauseVote', paused: true, vote: true });
+    expect(messages.at(-1)).toMatchObject({ type: 'view', pause: { paused: true, remainingTurnMs }, turnDeadline: null });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(view().seq).toBe(seq);
+    expect(vi.getTimerCount()).toBe(0);
+
+    send({ type: 'pauseVote', paused: false, vote: true });
+    expect(messages.at(-1)).toMatchObject({ type: 'view', pause: { paused: false }, turnDeadline: Date.now() + remainingTurnMs });
+    await vi.advanceTimersByTimeAsync(remainingTurnMs - 1);
+    expect(view().turnNumber).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(view().turnNumber).toBe(3);
+  });
+
+  it('preserves the remaining bot trade window', async () => {
+    await startGame();
+    await waitForTradeWindow();
+    await vi.advanceTimersByTimeAsync(5000);
+    send({ type: 'pauseVote', paused: true, vote: true });
+    const seq = view().seq;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(view().seq).toBe(seq);
+    send({ type: 'pauseVote', paused: false, vote: true });
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(view().turnNumber).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
     expect(view().turnNumber).toBe(3);
   });
 
@@ -133,5 +160,79 @@ describe('multiplayer bot trade window', () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(messages).toHaveLength(count);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('multiplayer pause votes', () => {
+  let manager: RoomManager;
+
+  beforeEach(() => { manager = new RoomManager(); });
+  afterEach(() => manager.dispose());
+
+  function connect() {
+    const messages: ServerMessage[] = [];
+    const session = manager.connect({
+      readyState: WebSocket.OPEN,
+      send: (data: string) => { messages.push(JSON.parse(data) as ServerMessage); },
+      close: () => {},
+    } as unknown as WebSocket);
+    return {
+      session,
+      messages,
+      send: (message: ClientMessage) => manager.handleRaw(session, JSON.stringify(message)),
+      snapshot: () => {
+        const message = [...messages].reverse().find((message) => message.type === 'view');
+        if (!message) throw new Error('Expected a game view');
+        return message;
+      },
+    };
+  }
+
+  it('counts unique human seats, keeps votes across reconnect, and blocks gameplay until the resume vote passes', () => {
+    const host = connect();
+    const guest = connect();
+    const third = connect();
+    const pause = { type: 'pauseVote', paused: true, vote: true } as const;
+    const resume = { ...pause, paused: false };
+    host.send({ type: 'createRoom', name: 'Host' });
+    host.send(pause);
+    expect(host.messages.at(-1)).toMatchObject({ type: 'error', code: 'INVALID_STATE' });
+    const roomCode = host.session.roomCode!;
+    guest.send({ type: 'joinRoom', roomCode, name: 'Guest' });
+    third.send({ type: 'joinRoom', roomCode, name: 'Third' });
+    host.send({ type: 'addBot' });
+    host.send({ type: 'startGame' });
+
+    host.send(pause);
+    host.send(pause);
+    expect(guest.snapshot().pause).toMatchObject({ paused: false, vote: { count: 1, required: 2, voted: false } });
+    host.send({ ...pause, vote: false });
+    expect(guest.snapshot().pause?.vote?.count).toBe(0);
+    host.send(pause);
+
+    const settlement = host.snapshot().view.legal.commands[0]!;
+    host.send({ type: 'command', commandId: 'settlement', command: settlement });
+    const { seq, legal } = host.snapshot().view;
+    const road = { type: 'command', commandId: 'road', command: legal.commands[0]! } as const;
+    guest.send(pause);
+    expect(host.snapshot().pause).toEqual({
+      paused: true, remainingTurnMs: null, vote: { count: 0, required: 2, voted: false },
+    });
+    host.send(road);
+    expect(host.messages.at(-1)).toMatchObject({ type: 'error', message: 'The game is paused.' });
+    expect(host.snapshot().view.seq).toBe(seq);
+
+    guest.send(resume);
+    manager.disconnect(guest.session);
+    expect(host.snapshot().pause?.vote).toEqual({ count: 1, required: 2, voted: false });
+    const reconnected = connect();
+    reconnected.send({ type: 'auth', token: guest.session.token });
+    expect(reconnected.snapshot().pause?.vote).toEqual({ count: 1, required: 2, voted: true });
+    reconnected.send(resume);
+    expect(host.snapshot().pause?.paused).toBe(true);
+    host.send(resume);
+    expect(third.snapshot().pause).toMatchObject({ paused: false, vote: { count: 0, required: 2 } });
+    host.send(road);
+    expect(host.snapshot().view.seq).toBeGreaterThan(seq);
   });
 });

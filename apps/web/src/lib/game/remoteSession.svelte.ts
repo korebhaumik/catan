@@ -3,6 +3,7 @@ import {
   parseServerMessage,
   serializeMessage,
   type ClientMessage,
+  type PauseView,
   type ReplayData,
   type RoomView,
   type ServerMessage,
@@ -52,6 +53,7 @@ export interface RemoteSessionOptions {
 export class RemoteSession implements GameSession {
   view = $state<GameView | null>(null);
   turnDeadline = $state<number | null>(null);
+  pause = $state<PauseView | null>(null);
   room = $state<RoomView | null>(null);
   error = $state<string | null>(null);
   lastMessage = $state('');
@@ -154,6 +156,10 @@ export class RemoteSession implements GameSession {
       command,
     };
     this.socket.send(serializeMessage(message));
+  }
+
+  setPauseVote(paused: boolean, vote: boolean): void {
+    this.sendMessage({ type: 'pauseVote', paused, vote });
   }
 
   restart(): void {
@@ -260,15 +266,18 @@ export class RemoteSession implements GameSession {
           this.replay = null;
           this.view = null;
           this.turnDeadline = null;
+          this.pause = null;
         }
         this.room = message.room;
         return;
       case 'view': {
         const previousSeq = this.view?.seq ?? -1;
+        const wasPaused = this.pause?.paused ?? false;
         if (this.view && this.view.gameId !== message.view.gameId) this.replay = null;
         this.view = message.view;
         this.turnDeadline = message.turnDeadline ?? null;
-        if (message.view.seq > previousSeq) this.error = null;
+        this.pause = message.pause ?? null;
+        if (message.view.seq > previousSeq || (this.pause?.paused ?? false) !== wasPaused) this.error = null;
         const latest = message.view.log.at(-1);
         if (latest) this.lastMessage = latest.message;
         return;
@@ -277,6 +286,7 @@ export class RemoteSession implements GameSession {
         this.room = null;
         this.view = null;
         this.turnDeadline = null;
+        this.pause = null;
         this.replay = null;
         this.lastMessage = '';
         this.error = null;
@@ -343,6 +353,7 @@ export class RemoteSession implements GameSession {
       this.room = null;
       this.view = null;
       this.turnDeadline = null;
+      this.pause = null;
       this.error = 'Your previous session expired. Create or join a room again.';
       return;
     }

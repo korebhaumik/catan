@@ -143,6 +143,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('startGame') }),
   z.object({ type: z.literal('rematch') }),
+  z.object({ type: z.literal('pauseVote'), paused: z.boolean(), vote: z.boolean() }),
   z.object({
     type: z.literal('command'),
     commandId: idSchema,
@@ -189,6 +190,12 @@ export interface ReplayData {
   commands: CommandEnvelope[];
 }
 
+export interface PauseView {
+  paused: boolean;
+  remainingTurnMs: number | null;
+  vote?: { count: number; required: number; voted: boolean };
+}
+
 export type ServerErrorCode =
   | 'BAD_MESSAGE'
   | 'ROOM_NOT_FOUND'
@@ -212,7 +219,7 @@ export type ServerMessage =
     }
   | { type: 'room'; room: RoomView }
   | { type: 'leftRoom' }
-  | { type: 'view'; view: GameView; turnDeadline?: number | null }
+  | { type: 'view'; view: GameView; turnDeadline?: number | null; pause?: PauseView }
   | { type: 'commandRejected'; commandId: string; error: CommandError }
   | { type: 'error'; code: ServerErrorCode; message: string }
   | { type: 'replay'; replay: ReplayData }

@@ -27,6 +27,8 @@
   import DevCardModal from './DevCardModal.svelte';
   import TurnClock from './TurnClock.svelte';
   import AwardAnnouncement from './AwardAnnouncement.svelte';
+  import PauseButton from './PauseButton.svelte';
+  import PauseDialog from './PauseDialog.svelte';
 
   let { session, roomCode = null, connectionLabel = null, onLeave = null, onDownloadReplay = null }: {
     session: GameSession;
@@ -45,6 +47,9 @@
   let highlightedPlayerId = $state<PlayerId | null>(null);
 
   const view = $derived(session.view);
+  const pause = $derived(session.pause);
+  const paused = $derived(pause?.paused ?? false);
+  const pauseVote = $derived(pause?.vote);
   const phase = $derived(view?.phase);
   const active = $derived(phase?.kind === 'setup' ? view?.players[phase.seatIndex]
     : view?.players.find((player) => player.id === view?.turn.playerId));
@@ -56,6 +61,9 @@
   const phaseLabel = $derived(phase?.kind === 'setup' ? `Setup / Round ${phase.round}`
     : phase?.kind === 'discard' || phase?.kind === 'robber' || phase?.kind === 'steal' ? 'Robber'
     : phase?.kind === 'gameOver' ? 'Voyage complete' : `Turn ${view?.turnNumber ?? 1}`);
+  const pausedStep = $derived(phase?.kind === 'discard' ? 'Discard resources'
+    : phase?.kind === 'robber' ? 'Move the robber'
+    : phase?.kind === 'steal' ? 'Choose a player to rob' : phaseLabel);
 
   const guidance = $derived.by(() => {
     if (!phase) return '';
@@ -261,6 +269,14 @@
   }
 </script>
 
+{#snippet pauseControl()}
+  {#if pauseVote || !roomCode}
+    <div class="dialog-pause">
+      <PauseButton {paused} vote={pauseVote} disabled={!!connectionLabel} onVote={(vote) => session.setPauseVote(true, vote)} />
+    </div>
+  {/if}
+{/snippet}
+
 {#if view}
   <AwardAnnouncement notice={awardNotice} />
   <div class="table-shell">
@@ -272,9 +288,12 @@
       <div class="table-tags">
         <span>{roomCode ? `Room ${roomCode}` : 'Local table'}</span>
         <i></i>
-        <span>{phaseLabel}</span>
+        <span>{paused ? 'Paused' : phaseLabel}</span>
       </div>
       <nav aria-label="Table navigation">
+        {#if phase?.kind !== 'gameOver' && (pauseVote || !roomCode)}
+          <PauseButton compact {paused} vote={pauseVote} disabled={!!connectionLabel} onVote={(vote) => session.setPauseVote(true, vote)} />
+        {/if}
         {#if onLeave}
           <PixelButton onclick={onLeave}>Leave room</PixelButton>
         {:else}
@@ -284,14 +303,14 @@
       </nav>
     </header>
 
-    {#if connectionLabel}
+    {#if connectionLabel && !paused}
       <p class="notice" role="status">{connectionLabel}</p>
     {/if}
-    {#if session.error}
+    {#if session.error && !paused}
       {#key session.error}<p class="notice error" role="alert">{session.error}</p>{/key}
     {/if}
 
-    <main class="table-grid">
+    <main class="table-grid" inert={paused}>
       <aside class="settlers desktop-rail" aria-label="Settlers">
         <PlayerRail {view} activeId={active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
         <div class="table-stamp"><PixelSprite name="compass" scale={1} /><span>FIRST TO {view.config.victoryPoints} VP</span></div>
@@ -385,6 +404,7 @@
           <BuildCosts />
         </div>
       {/if}
+      {@render pauseControl()}
     </PixelModal>
   {/if}
 
@@ -394,11 +414,12 @@
       <TradePanel {view} error={session.error}
         onMaritimeTrade={(give, receive) => session.send({ type: 'maritimeTrade', give, receive })}
         onOfferTrade={(offer, request) => session.send({ type: 'offerTrade', offer, request })} />
+      {@render pauseControl()}
     </PixelModal>
   {/if}
 
   {#if discardAmount && view.me}
-    <DiscardModal amount={discardAmount} resources={view.me.resources} error={session.error}
+    <DiscardModal amount={discardAmount} resources={view.me.resources} error={session.error} controls={pauseControl}
       onDiscard={(resources) => session.send({ type: 'discard', resources })} />
   {/if}
 
@@ -414,11 +435,17 @@
           </PixelButton>
         {/each}
       </div>
+      {@render pauseControl()}
     </PixelModal>
   {/if}
 
   {#if devModal && !forced}
-    <DevCardModal mode={devModal} onConfirm={onDevConfirm} onCancel={() => devModal = null} />
+    <DevCardModal mode={devModal} onConfirm={onDevConfirm} onCancel={() => devModal = null} controls={pauseControl} />
+  {/if}
+
+  {#if pause?.paused}
+    <PauseDialog {pause} phaseLabel={pausedStep} {connectionLabel} error={session.error}
+      onResume={(vote) => session.setPauseVote(false, vote)} />
   {/if}
 
   {#if phase?.kind === 'gameOver'}
@@ -431,6 +458,7 @@
   .table-shell { max-width: 1760px; padding: 0 24px; margin: 0 auto; }
   .masthead { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 76px; border-bottom: 2px solid var(--line); margin-bottom: 16px; }
   .brand, .brand-crest, nav, .table-tags { display: flex; align-items: center; gap: 10px; }
+  .dialog-pause { display: flex; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
   .brand-crest { justify-content: center; width: 46px; height: 42px; background: var(--px-deep); border: 2px solid var(--px-wood); box-shadow: inset 0 0 0 2px var(--px-ink); }
   .brand > div:last-child { display: grid; gap: 4px; }
   .brand :global(.pixel-word) { height: 18px; color: var(--px-gold); }
@@ -488,15 +516,18 @@
     .drawers { display: flex; }
     .drawers :global(.btn) { flex: 1; }
   }
-  @media (max-width: 560px) {
-    .table-shell { padding: 0 10px; }
+  @media (max-width: 670px) {
     .masthead { min-height: 66px; flex-wrap: wrap; gap: 8px; padding: 8px 0; margin-bottom: 10px; }
     .brand-crest { width: 36px; height: 36px; }
     .brand :global(.pixel-word) { height: 13px; }
     .brand span { font-size: 8px; }
-    .table-tags { order: 1; width: 100%; padding: 4px 8px; border: 0; justify-content: center; }
-    nav { gap: 4px; }
-    nav :global(.btn) { padding-inline: 7px; }
+    .table-tags { flex: 1; padding: 0; border: 0; justify-content: flex-end; gap: 6px; text-align: right; }
+    .table-tags i { flex: none; }
+    .masthead nav { width: 100%; gap: 4px; flex-wrap: wrap; }
+    .masthead nav :global(.btn) { padding-inline: 7px; }
+  }
+  @media (max-width: 560px) {
+    .table-shell { padding: 0 10px; }
     .turn-strip { padding-inline: 6px; }
     .turn-tag { white-space: nowrap; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
   }

@@ -9,6 +9,9 @@
   `localStorage`; reconnecting with `auth` restores the same player, seat and room.
 - **Shared session surface.** `GameSession` is implemented by `LocalGameSession` (in-browser engine)
   and `RemoteSession` (WebSocket), so the game table is transport-agnostic.
+- **Pause.** The local session or server room stops gameplay and freezes its timers. Online votes
+  are per human seat and survive reconnects. A vote can be withdrawn until the threshold is reached.
+  Pause and resume leave the engine phase and replay command log intact.
 - **Rule choices.** Active domestic trade offers are cleared when a 7 is rolled, and trade responses
   are only legal during the `turn` phase. Both are deliberate simplifications documented in the
   engine tests.

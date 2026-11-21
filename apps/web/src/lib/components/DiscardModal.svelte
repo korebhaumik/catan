@@ -1,15 +1,17 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { RESOURCES, emptyResources, resourceTotal, type Resource, type ResourceMap } from '@catan/game-engine';
   import { resourceLabels } from '$lib/ui/presentation';
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
 
-  let { amount, resources, onDiscard, error }: {
+  let { amount, resources, onDiscard, error, controls }: {
     amount: number;
     resources: ResourceMap;
     onDiscard: (resources: Partial<ResourceMap>) => void;
     error: string | null;
+    controls?: Snippet;
   } = $props();
 
   const counts = $state<ResourceMap>(emptyResources());
@@ -43,6 +45,7 @@
     <span aria-live="polite">{total} / {amount} selected</span>
     <PixelButton primary disabled={total !== amount} onclick={() => onDiscard({ ...counts })}>Discard</PixelButton>
   </div>
+  {@render controls?.()}
 </PixelModal>
 
 <style>

@@ -88,7 +88,7 @@ Read paths below relative to `apps/web/src/lib/`. Treat dimensions as logical gr
 | PWA icons                     | 192×192; 512×512; maskable 512×512 PNG                   | Use manifest purpose/dimensions; no animation                                        | `apps/web/static/icons/catan-{192,512,maskable-512}.png`                                                                                       |
 
 - Use icon names from `SpriteName` in `sprites/art.ts`, not arbitrary filenames in components.
-- Use remaining action/status grids as defined: `crown` 16×11, `knight`/`monopoly` 16×14, `hourglass` 11×12, `compass`/`menu` 13×13, `book` 15×11, `army` 15×9, `longestRoad` 15×8, `sparkle` 9×9, `smoke` 9×6. Treat these as single base drawings.
+- Use remaining action/status grids as defined: `crown` 16×11, `knight`/`monopoly` 16×14, `hourglass` 11×12, `pause`/`resume` 7×7, `compass`/`menu` 13×13, `book` 15×11, `army` 15×9, `longestRoad` 15×8, `sparkle` 9×9, `smoke` 9×6. Treat these as single base drawings.
 - Preserve icon padding at the component level: buttons use an 8px gap and 1.25× icons; modal icon wells are 52px wide/minimum 48px high with 2.5× icons. Do not invent one uniform icon box for differently sized grids.
 - Treat `developmentGrids.ts`'s “sprite atlas” comment as ambiguous: no packed atlas image, atlas metadata, tilemap, or atlas-generation command exists in the tracked tree.
 

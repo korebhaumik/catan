@@ -16,6 +16,7 @@ import {
   type PlayerId,
   type TableSize,
 } from '@catan/game-engine';
+import type { PauseView } from '@catan/protocol';
 import type { GameSession } from './session';
 import { DEFAULT_LOCAL_TURN_SECONDS, readVoyageOptions, type VoyageOptions } from './voyageOptions';
 
@@ -48,7 +49,6 @@ export class LocalGameSession implements GameSession {
   view = $state<GameView | null>(null);
   error = $state<string | null>(null);
   lastMessage = $state<string>('');
-  turnDeadline = $state<number | null>(null);
   readonly canRestart = true;
   readonly restartLabel = 'Play another game';
 
@@ -56,6 +56,8 @@ export class LocalGameSession implements GameSession {
   private state: GameState;
   private botTimer: ReturnType<typeof setTimeout> | undefined;
   private turnTimer: ReturnType<typeof setTimeout> | undefined;
+  private deadline = $state<number | null>(null);
+  private pausedAt = $state<number | null>(null);
   private scheduledTurn = 0;
   private botTradeUntil = 0;
   private humanName: string;
@@ -71,7 +73,39 @@ export class LocalGameSession implements GameSession {
     return this.view?.players.find((player) => player.id === this.humanId) ?? null;
   }
 
+  get turnDeadline(): number | null {
+    return this.pausedAt === null ? this.deadline : null;
+  }
+
+  get pause(): PauseView | null {
+    if (this.pausedAt === null) return null;
+    return {
+      paused: true,
+      remainingTurnMs: this.deadline === null ? null : Math.max(0, this.deadline - this.pausedAt),
+    };
+  }
+
+  setPauseVote(paused: boolean, vote: boolean): void {
+    if (!vote || this.state.phase.kind === 'gameOver' || paused === (this.pausedAt !== null)) return;
+    this.error = null;
+    const now = Date.now();
+    if (this.pausedAt === null) {
+      this.pausedAt = now;
+      this.clearTimers();
+    } else {
+      const elapsed = now - this.pausedAt;
+      if (this.deadline !== null) this.deadline += elapsed;
+      if (this.botTradeUntil) this.botTradeUntil += elapsed;
+      this.pausedAt = null;
+      this.schedule();
+    }
+  }
+
   send(command: GameCommand): void {
+    if (this.pausedAt !== null) {
+      this.error = 'The game is paused.';
+      return;
+    }
     if (this.view?.phase.kind === 'gameOver') return;
     if (this.turnDeadline !== null && Date.now() >= this.turnDeadline) {
       this.advanceExpiredTurn();
@@ -81,6 +115,10 @@ export class LocalGameSession implements GameSession {
   }
 
   dispose(): void {
+    this.clearTimers();
+  }
+
+  private clearTimers(): void {
     clearTimeout(this.botTimer);
     clearTimeout(this.turnTimer);
   }
@@ -88,7 +126,8 @@ export class LocalGameSession implements GameSession {
   restart(humanName = this.humanName): void {
     this.dispose();
     this.scheduledTurn = 0;
-    this.turnDeadline = null;
+    this.deadline = null;
+    this.pausedAt = null;
     this.botTradeUntil = 0;
     this.humanName = humanName;
     this.state = this.createState(humanName);
@@ -142,10 +181,11 @@ export class LocalGameSession implements GameSession {
   }
 
   private schedule(): void {
-    this.dispose();
+    this.clearTimers();
+    if (this.pausedAt !== null) return;
     const { phase, turnNumber, turn } = this.state;
     if (phase.kind === 'gameOver') {
-      this.turnDeadline = null;
+      this.deadline = null;
       return;
     }
     const now = Date.now();
@@ -153,7 +193,7 @@ export class LocalGameSession implements GameSession {
       this.scheduledTurn = turnNumber;
       this.botTradeUntil = 0;
       const seconds = this.setup.turnSeconds ?? DEFAULT_LOCAL_TURN_SECONDS;
-      this.turnDeadline = seconds > 0 ? now + seconds * 1000 : null;
+      this.deadline = seconds > 0 ? now + seconds * 1000 : null;
     }
     if (this.turnDeadline !== null) {
       const remaining = this.turnDeadline - now;
@@ -171,6 +211,7 @@ export class LocalGameSession implements GameSession {
   }
 
   private playBot(actor: PlayerId): void {
+    if (this.pausedAt !== null) return;
     const now = Date.now();
     if (this.turnDeadline !== null && now >= this.turnDeadline) {
       this.advanceExpiredTurn();
