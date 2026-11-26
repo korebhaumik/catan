@@ -11,9 +11,9 @@
 
 <fieldset>
   <legend class="pixel-label">{label}</legend>
-  <div class="count-options">
+  <div class="segmented count-options">
     {#each TABLE_SIZES as count (count)}
-      <button type="button" {disabled} class="btn count" aria-label={`${count} players`}
+      <button type="button" {disabled} class="count" aria-label={`${count} players`}
         aria-pressed={value === count} onclick={() => value = count}>
         <PixelWord text={String(count)} />
       </button>
@@ -22,8 +22,9 @@
 </fieldset>
 
 <style>
+  fieldset { min-width: 0; }
   legend { margin-bottom: 6px; }
-  .count-options { display: flex; flex-wrap: wrap; gap: 6px; }
-  .count { padding-inline: 0; width: 30px; min-height: 33px; color: var(--px-gold); }
-  .count[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--px-gold), 0 2px var(--px-ink); transform: none; }
+  .count-options { width: fit-content; }
+  .count { flex: none; width: 38px; color: var(--px-gold); }
+  .count :global(.pixel-word) { height: 11px; }
 </style>

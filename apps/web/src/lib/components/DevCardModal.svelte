@@ -34,7 +34,7 @@
       {/each}
     </div>
   {/if}
-  <PixelButton primary onclick={() => onConfirm(mode === 'monopoly' ? first : [first, second])}>
+  <PixelButton primary class="dev-confirm" onclick={() => onConfirm(mode === 'monopoly' ? first : [first, second])}>
     {mode === 'monopoly' ? 'Monopolize' : 'Take resources'}
   </PixelButton>
   {@render controls?.()}
@@ -42,5 +42,6 @@
 
 <style>
   h3 { margin: 12px 0 6px; }
-  .choices { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  :global(.btn.dev-confirm) { width: 100%; min-height: 46px; }
 </style>

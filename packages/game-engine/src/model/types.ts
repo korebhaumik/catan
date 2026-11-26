@@ -248,6 +248,35 @@ export interface GameEvent {
   playerId?: PlayerId;
   data?: Record<string, unknown>;
   privateTo?: PlayerId[];
+  resultsOnly?: { monopolyLosses: Record<PlayerId, number> };
+}
+
+export interface MatchPlayerStats {
+  vp: { settlements: number; cities: number; cards: number; road: number; army: number; total: number };
+  gained: ResourceMap;
+  blocked: ResourceMap;
+  stolen: number;
+  discarded: number;
+  monopolyGained: number;
+  monopolyLost: number | null;
+  plenty: number;
+  trades: { players: number; bank: number; ports: number };
+  rolls: number;
+  sevens: number;
+  robberMoves: number;
+  targets: Record<PlayerId, { placements: number; stolen: number }>;
+  bought: Record<DevCardType, number>;
+  played: Record<DevCardType, number>;
+  built: { settlements: number; cities: number; roads: number };
+  longestRoad: number;
+  knights: number;
+}
+
+export interface MatchStats {
+  players: Record<PlayerId, MatchPlayerStats>;
+  dice: number[];
+  progression: { turn: number; scores: Record<PlayerId, number> }[];
+  awards: { turn: number; message: string }[];
 }
 
 export type GameCommand =
@@ -358,6 +387,8 @@ export interface GameView {
   log: GameEvent[];
   legal: LegalHints;
   winnerId: PlayerId | null;
+  results?: MatchStats;
+  matchDurationMs?: number;
 }
 
 export interface CommandEnvelope {

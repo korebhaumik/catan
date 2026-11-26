@@ -33,7 +33,10 @@
 
 <style>
   details { padding: 10px 12px; }
-  summary { font-weight: 800; line-height: 1.4; }
+  summary { display: flex; align-items: center; gap: 6px; font-weight: 800; line-height: 1.4; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ''; margin-left: auto; width: 8px; height: 5px; background: var(--px-bark); clip-path: polygon(0 0, 100% 0, 50% 100%); transition: rotate var(--dur-1) var(--step-2); }
+  details:not([open]) summary::after { rotate: -90deg; }
   summary :global(.pixel-word) { margin-left: 3px; height: 8px; }
   dl { margin: 8px 0 0; }
   dl div { display: flex; justify-content: space-between; align-items: center; gap: 4px; border-top: 1px dashed #51342755; padding: 5px 0; }

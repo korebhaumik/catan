@@ -20,7 +20,8 @@
   <h2 class="pixel-section-title"><PixelSprite name="crown" scale={1} /><PixelWord text="SETTLERS" /><span class="sr-only">Settlers</span></h2>
   {#each view.players as player (player.id)}
     {@const mine = player.id === view.viewerId}
-    {@const vp = mine ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints}
+    {@const vp = view.results?.players[player.id]?.vp.total
+      ?? (mine ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints)}
     <article class="settler" class:active={player.id === activeId} class:highlighted={player.id === highlightedPlayerId} style={pieceStyle(player.color)}>
       <div class="player-main">
         <div class="portrait"><PixelSprite name={tableAvatar(player.color)} scale={2.5} /></div>
@@ -65,23 +66,25 @@
 <style>
   .rail { display: grid; gap: 8px; align-items: start; }
   h2 { padding: 0 0 4px 4px; min-height: 24px; }
-  .settler { background: var(--panel); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 2px var(--px-slate), 0 3px var(--px-ink); min-width: 0; position: relative; }
-  .settler.active { box-shadow: inset 0 0 0 2px var(--px-gold), 0 3px var(--px-ink); background: var(--panel-2); }
+  :global(.pixel-modal) h2 { display: none; }
+  .settler { background: var(--panel); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft), inset 3px 0 0 var(--px-piece), var(--shadow-1); min-width: 0; position: relative; transition: background-color var(--dur-2) var(--step-2); }
+  .settler.active { box-shadow: inset 0 0 0 2px var(--px-gold), inset 5px 0 0 var(--px-piece), var(--shadow-2); background: var(--panel-2); }
   .settler.highlighted { border-color: var(--px-foam); }
   .settler.active::after { content: ''; position: absolute; top: 0; right: 0; width: 7px; height: 7px; background: var(--px-ivory); animation: pixel-pulse 1s steps(2, end) infinite; }
   .player-main { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px; }
-  .portrait { display: grid; place-items: center; height: 46px; background: var(--px-deep); border: 2px solid var(--px-ink); box-shadow: inset 0 -3px var(--px-piece); }
+  .portrait { display: grid; place-items: center; height: 46px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 -3px var(--px-piece); }
   .identity { min-width: 0; }
-  .player-name { display: block; max-width: 100%; min-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 800; line-height: 1.15; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .player-name { display: block; max-width: 100%; min-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 800; line-height: 1.15; text-decoration: underline dotted var(--line); text-underline-offset: 4px; }
   .player-name:is(:hover, [aria-pressed='true']) { color: var(--px-foam); text-decoration-style: solid; }
-  .seat-label { font: 650 10px var(--font-label); color: var(--muted); text-transform: uppercase; }
+  .seat-label { font: 700 10px var(--font-label); letter-spacing: .1em; color: var(--faint); text-transform: uppercase; }
+  .active .seat-label { color: var(--px-gold); }
   .score { display: grid; min-width: 28px; justify-items: center; gap: 4px; color: var(--px-gold); font: 750 9px var(--font-label); }
   .score :global(.pixel-word) { height: 12px; animation: score-pop .24s steps(3, end); }
   @keyframes score-pop { 50% { scale: 1.3; } }
-  .player-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 8px 8px; background: var(--px-ink); padding: 4px; }
-  .player-counts span { display: flex; align-items: center; justify-content: center; gap: 4px; font: 650 11px var(--font-label); }
+  .player-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 0 8px 8px; background: var(--px-ink); border: 2px solid var(--px-ink); }
+  .player-counts span { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 3px 0; background: var(--surface-sunk); font: 700 11.5px var(--font-label); font-variant-numeric: tabular-nums; }
   .awards { display: grid; gap: 4px; padding: 0 8px 8px; }
-  .award-badge { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 3px 6px; text-align: left; color: var(--px-gold); background: var(--px-deep); }
+  .award-badge { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 3px 6px; text-align: left; color: var(--px-gold); background: var(--surface-sunk); border: 1px solid var(--px-amber); }
   .award-badge :global(.pixel-sprite) { flex-shrink: 0; }
   .award-name { font: 750 var(--small) var(--font-label); overflow-wrap: anywhere; }
   @media (max-width: 1040px) { .rail { grid-template-columns: repeat(2, minmax(0,1fr)); } h2 { grid-column: 1 / -1; } }

@@ -64,11 +64,13 @@ function emit(
   playerId?: PlayerId,
   data?: Record<string, unknown>,
   privateTo?: PlayerId[],
+  resultsOnly?: GameEvent['resultsOnly'],
 ): void {
   const event: GameEvent = { seq: state.seq + 1, type, message };
   if (playerId) event.playerId = playerId;
   if (data) event.data = data;
   if (privateTo) event.privateTo = privateTo;
+  if (resultsOnly) event.resultsOnly = resultsOnly;
   state.seq += 1;
   state.log.push(event);
 }
@@ -408,19 +410,21 @@ function applyPlayMonopoly(state: GameState, actorId: PlayerId, resource: Resour
   const player = requireTurn(state, actorId);
   takePlayableCard(state, player, 'monopoly');
   let total = 0;
+  const monopolyLosses: Record<PlayerId, number> = {};
   for (const other of state.players) {
     if (other.id === actorId) continue;
     const amount = other.resources[resource];
     if (amount <= 0) continue;
     other.resources[resource] = 0;
     player.resources[resource] += amount;
+    monopolyLosses[other.id] = amount;
     total += amount;
   }
   setTurnFlags(state, { devCardPlayed: true });
   emit(state, 'monopolyUsed', `${player.name} monopolized ${resource}`, actorId, {
     resource,
     total,
-  });
+  }, undefined, { monopolyLosses });
 }
 
 function applyMaritimeTrade(

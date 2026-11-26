@@ -26,6 +26,10 @@
   --px-foam: #77aba0;
   --px-violet: #665572;
   --px-skin: #e4ad7f;
+  /* Robber's curse on a blocked tile. */
+  --px-hex-shroud: #1d1229;
+  --px-arcane: #9a63c9;
+  --px-arcane-glow: #d7a8ff;
   --px-piece: var(--px-red);
   --px-piece-tone: 64%;
   --px-piece-light: color-mix(in srgb, var(--px-piece) var(--px-piece-tone), var(--px-ivory));
@@ -66,16 +70,42 @@
   --player-green: var(--px-lime);
   --player-brown: var(--px-tan);
 
-  --bg: var(--px-ink);
-  --panel: #23343a;
-  --panel-2: #2a4044;
-  --line: var(--px-slate);
+  /* Harbor Ledger semantic roles. Chrome stays quiet so the island art leads. */
+  --bg: #111c22;
+  --surface-sunk: #0d171c;
+  --panel: #1c2c32;
+  --panel-2: #24383d;
+  --panel-3: #2c4449;
+  --line: #3b5459;
+  --line-soft: #273c41;
+  --line-strong: var(--px-slate);
   --text: var(--px-ivory);
   --muted: #b9c5ba;
+  --faint: #8fa19d;
   --accent: var(--px-gold);
   --accent-2: var(--px-foam);
   --danger: #ffab99;
+  --success: var(--px-lime);
   --pixel: 4px;
+
+  /* Elevation: hard pixel shadows only. */
+  --shadow-1: 0 2px 0 var(--px-ink);
+  --shadow-2: 0 4px 0 var(--px-ink);
+  --shadow-3: 0 6px 0 #070e12, 0 0 0 1px #070e12;
+  --highlight: inset 0 2px 0 #ffffff10;
+
+  /* Type scale. Nothing in the chrome goes below --fs-label. */
+  --fs-label: .6875rem;
+  --fs-h3: 1.0625rem;
+  --fs-h2: 1.375rem;
+  --fs-h1: clamp(1.5rem, 2.3vw, 2rem);
+
+  /* Motion: stepped, short, cosmetic. */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --step-2: steps(2, end);
+  --step-4: steps(4, end);
   --gap-1: 4px;
   --gap-2: 8px;
   --gap-3: 12px;

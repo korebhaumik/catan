@@ -106,19 +106,19 @@
     onDownloadReplay={() => session?.downloadReplay()} />
 {:else}
   <LobbyShell online>
-    <div class="pixel-label harbor-label">
+    <div class="eyebrow harbor-label">
       <PixelSprite name="ship" scale={1.3} /> <span>Online harbor</span>
       {#if connecting}<span class="pending-connection" role="status">{connectionLabel}</span>{/if}
     </div>
-    <h2>{room ? 'Assemble your crew' : 'Meet at the harbor'}</h2>
+    <h2 class="title-1">{room ? 'Assemble your crew' : 'Meet at the harbor'}</h2>
 
     {#if !connecting && connectionLabel}<p class="connection" role="status">{connectionLabel}</p>{/if}
     {#if session?.error}<p class="error" role="alert">{session.error}</p>{/if}
 
     {#if room}
       <div class="invite">
-        <div><span class="pixel-label">Room code</span><div class="text-4xl room-code">{room.code}</div></div>
-        <PixelButton icon="book" onclick={copyInvite}>{copied ? 'Copied!' : 'Copy invite link'}</PixelButton>
+        <div class="ticket"><span class="pixel-label">Room code</span><div class="text-4xl room-code">{room.code}</div></div>
+        <PixelButton class="btn-sm" icon="book" onclick={copyInvite}>{copied ? 'Copied!' : 'Copy invite link'}</PixelButton>
       </div>
       {#if copyError}<p class="error" role="alert">{copyError}</p>{/if}
 
@@ -126,13 +126,13 @@
       <ul class="seats">
         {#each room.players as player (player.id)}
           <li style:--seat-color={`var(--player-${player.color})`}>
-            <PixelSprite name={tableAvatar(player.color)} scale={1.9} />
+            <span class="seat-portrait"><PixelSprite name={tableAvatar(player.color)} scale={1.9} /></span>
             <span class="identity">
               <strong><span class="marker" aria-label={player.color}>{playerMarks[player.color]}</span> {player.name}</strong>
               <small>{player.id === session?.humanId ? 'You · ' : ''}{player.isHost ? 'Host' : player.isBot ? 'Bot' : player.connected ? 'Settler' : 'Offline'}</small>
             </span>
             {#if isHost && player.isBot}
-              <PixelButton aria-label={`Remove ${player.name}`} disabled={!!connectionLabel} onclick={() => session?.removeBot(player.id)}>Remove</PixelButton>
+              <PixelButton class="btn-sm btn-ghost" aria-label={`Remove ${player.name}`} disabled={!!connectionLabel} onclick={() => session?.removeBot(player.id)}>Remove</PixelButton>
             {/if}
           </li>
         {/each}
@@ -148,7 +148,7 @@
         {#if !options.rules.allowDomesticTrade} · Bank and port trades only{/if}
         · {BOARD_MAPS[options.mapId ?? defaultBoardMap(roomCapacity)].name} map
       </p>
-      <p class="hint">{room.canStart ? (isHost ? 'Your crew is ready to sail.' : 'The crew is ready. The host can start the game.')
+      <p class="hint" class:ready={room.canStart}>{room.canStart ? (isHost ? 'Your crew is ready to sail.' : 'The crew is ready. The host can start the game.')
         : room.players.length >= minimum ? 'Waiting for every settler to reconnect.'
         : `A voyage needs at least ${minimum} settlers. Invite a settler or add a bot.`}</p>
       <div class="room-actions">
@@ -158,29 +158,32 @@
         {#if isHost}
           <PixelButton icon="compass" aria-haspopup="dialog" disabled={session?.connection !== 'online'}
             onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
-          <PixelButton primary icon="ship" disabled={!!connectionLabel || !room.canStart} onclick={() => session?.startGame()}>Start game</PixelButton>
+          <PixelButton primary class="start" icon="ship" disabled={!!connectionLabel || !room.canStart} onclick={() => session?.startGame()}>Start game</PixelButton>
         {/if}
-        <PixelButton disabled={!!connectionLabel} onclick={leaveRoom}>Leave room</PixelButton>
+        <PixelButton class="btn-ghost" disabled={!!connectionLabel} onclick={leaveRoom}>Leave room</PixelButton>
       </div>
     {:else}
       <p class="hint entry-hint">Host or join. Reconnect to your seat.</p>
       <div class="room-setup">
         <label class="field">
           <span class="pixel-label">Your name</span>
-          <input bind:value={name} maxlength="24" placeholder="Player" />
+          <input bind:value={name} maxlength="24" placeholder="Player" autocomplete="nickname" />
         </label>
         <PortraitPicker disabled={session?.connection !== 'online'} />
-        <TableSizePicker bind:value={capacity} label="Room size" disabled={session?.connection !== 'online'} />
-        <PixelButton primary icon="ship" disabled={session?.connection !== 'online'} onclick={createRoom}>Create room</PixelButton>
+        <div class="host-row">
+          <TableSizePicker bind:value={capacity} label="Room size" disabled={session?.connection !== 'online'} />
+          <PixelButton primary icon="ship" disabled={session?.connection !== 'online'} onclick={createRoom}>Create room</PixelButton>
+        </div>
 
         <form class="join" onsubmit={(event) => { event.preventDefault(); joinRoom(); }}>
+          <span class="or" aria-hidden="true">or join a crew</span>
           <label class="field">
             <span class="pixel-label">Room code</span>
             <input class="code-input" bind:value={roomCodeInput} maxlength="5" placeholder="ABCDE" autocapitalize="characters" />
           </label>
           <PixelButton type="submit" disabled={session?.connection !== 'online' || roomCodeInput.trim().length < 5}>Join</PixelButton>
         </form>
-        <a class="btn" href={`/?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play locally</a>
+        <a class="btn btn-ghost local-link" href={`/?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play locally</a>
       </div>
     {/if}
   </LobbyShell>
@@ -196,32 +199,45 @@
 
 <style>
   .harbor-label { display: flex; align-items: center; gap: 8px; }
-  .pending-connection { margin-inline-start: auto; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  h2 { font-weight: 900; font-size: clamp(24px, 2.5vw, 35px); letter-spacing: -.045em; line-height: 1.1; margin: 8px 0 12px; }
-  .connection, .error { padding: 6px 8px; background: var(--px-ink); margin-bottom: 8px; }
+  .pending-connection { margin-inline-start: auto; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .06em; }
+  h2 { margin: 10px 0 12px; }
+  .connection, .error { padding: 7px 10px; background: var(--surface-sunk); border-left: 3px solid currentColor; margin-bottom: 10px; }
   .connection { color: var(--px-gold); }
   .error { color: var(--danger); }
   .invite, .room-heading, .room-actions, .seats li, .join { display: flex; align-items: center; gap: 8px; }
-  .invite { padding: 8px 10px; background: var(--px-deep); border: 2px solid var(--px-ink); justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .room-code { color: var(--px-gold); font: 900 clamp(1.55rem, 2.5vw, 2.2rem)/1.2 var(--font-label); letter-spacing: .1em; }
-  .room-heading { justify-content: space-between; margin-top: 14px; flex-wrap: wrap; }
+  .invite {
+    justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px;
+    background: var(--surface-sunk); border: 2px dashed var(--px-wood); box-shadow: 0 0 0 2px var(--px-ink);
+  }
+  .ticket { display: grid; gap: 2px; }
+  .room-code { color: var(--px-gold); font: 900 clamp(1.55rem, 2.5vw, 2.2rem)/1.15 var(--font-label); letter-spacing: .14em; text-shadow: 0 3px var(--px-bark); }
+  .room-heading { justify-content: space-between; margin-top: 16px; flex-wrap: wrap; }
   .room-heading span, .hint { color: var(--muted); font-size: var(--small); }
   .hint { margin: 8px 0 12px; }
-  .entry-hint { margin-bottom: 16px; }
-  .rules-summary { margin-top: 12px; font-size: var(--small); }
+  .hint.ready { color: var(--success); }
+  .entry-hint { margin: -4px 0 16px; }
+  .rules-summary { margin-top: 12px; padding: 8px 10px; font-size: var(--small); color: var(--muted); background: var(--surface-sunk); border-left: 3px solid var(--line); }
   .room-actions { flex-wrap: wrap; }
-  .seats { display: grid; gap: 4px; margin-top: 6px; }
-  .seats li { min-height: 42px; background: var(--panel-2); padding: 5px 8px; border-left: 3px solid var(--seat-color, var(--line)); }
+  .room-actions :global(.btn) { flex: 1 0 auto; }
+  .seats { display: grid; gap: 2px; margin-top: 6px; background: var(--px-ink); border: 2px solid var(--px-ink); }
+  .seats li { min-height: 46px; background: var(--panel-2); padding: 5px 8px; box-shadow: inset 3px 0 0 var(--seat-color, var(--line)); }
+  .seat-portrait { display: grid; place-items: center; width: 36px; height: 34px; background: var(--surface-sunk); }
   .identity { display: grid; flex: 1; min-width: 0; }
   .identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .identity small, .open-seat { color: var(--muted); }
+  .open-seat { justify-content: center; background: repeating-linear-gradient(-45deg, var(--panel), var(--panel) 6px, var(--panel-2) 6px, var(--panel-2) 12px) !important; font: 700 var(--fs-label) var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
   .marker { color: var(--seat-color); }
-  .room-setup { display: grid; gap: 12px; }
-  .room-setup > :global(.btn) { min-height: 42px; }
-  .field { display: grid; gap: 5px; flex: 1; min-width: 0; }
+  .room-setup { display: grid; gap: 14px; }
+  .host-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 12px; }
+  .host-row :global(.btn) { min-height: 44px; }
+  .field { display: grid; gap: 6px; flex: 1; min-width: 0; }
   .field input { width: 100%; }
-  .join { align-items: end; position: relative; }
-  .join::before { content: ''; position: absolute; inset-inline: 0; top: -6px; border-top: 1px dashed var(--line); }
-  .join :global(.btn) { min-height: 38px; }
+  .join { align-items: end; position: relative; padding-top: 14px; border-top: 2px solid var(--line-soft); }
+  .or { position: absolute; top: -9px; left: 0; padding-right: 8px; background: var(--panel); color: var(--faint); font: 700 var(--fs-label)/1.3 var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
+  .join :global(.btn) { min-height: 40px; }
   .code-input { text-transform: uppercase; font-family: var(--font-label); letter-spacing: .13em; }
+  .local-link { min-height: 38px; }
+  @media (max-width: 420px) {
+    .host-row { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

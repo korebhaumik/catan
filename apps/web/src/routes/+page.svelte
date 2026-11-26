@@ -44,18 +44,23 @@
 <svelte:head><title>Catan · The Island Table</title></svelte:head>
 
 <LobbyShell>
-  <div class="pixel-label voyage"><PixelSprite name="ship" scale={1.2} /> Local voyage</div>
-  <h2>Chart a new game</h2>
+  <div class="eyebrow"><PixelSprite name="ship" scale={1.2} /> Local voyage</div>
+  <h2 class="title-1">Chart a new game</h2>
   <p class="intro">{BOARD_MAPS[localOptions.mapId ?? defaultBoardMap(playerCount)].name} map · First to {options.rules.victoryPoints} victory points.</p>
 
   <form onsubmit={(event) => { event.preventDefault(); void startLocalGame(); }}>
-    <label class="field"><span class="pixel-label">Your name</span><input name="name" bind:value={name} maxlength="18" placeholder="Player" /></label>
-    <PortraitPicker disabled={!ready} />
-    <TableSizePicker bind:value={playerCount} disabled={!ready} />
-
-    <PixelButton icon="compass" disabled={!ready} aria-haspopup="dialog" onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
-    <PixelButton type="submit" primary icon="ship" disabled={!ready || starting}>{starting ? 'Setting sail…' : 'Start local game'}</PixelButton>
-    <a class="btn" href={`/online?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play online <span aria-hidden="true">→</span></a>
+    <div class="group">
+      <label class="field"><span class="pixel-label">Your name</span><input name="name" bind:value={name} maxlength="18" placeholder="Player" autocomplete="nickname" /></label>
+      <PortraitPicker disabled={!ready} />
+    </div>
+    <div class="group table-row">
+      <TableSizePicker bind:value={playerCount} disabled={!ready} />
+      <PixelButton class="options-button" icon="compass" disabled={!ready} aria-haspopup="dialog" onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
+    </div>
+    <div class="launch">
+      <PixelButton type="submit" primary class="btn-lg" icon="ship" disabled={!ready || starting}>{starting ? 'Setting sail…' : 'Start local game'}</PixelButton>
+      <a class="btn btn-ghost" href={`/online?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play online <span aria-hidden="true">→</span></a>
+    </div>
   </form>
 </LobbyShell>
 
@@ -69,12 +74,18 @@
 {/if}
 
 <style>
-  .voyage { display: flex; align-items: center; gap: 8px; }
-  h2 { font-weight: 900; font-size: clamp(25px, 2.6vw, 37px); letter-spacing: -.045em; line-height: 1.1; margin-top: 7px; }
-  .intro { color: var(--muted); margin: 8px 0 16px; }
-  form, .field { display: grid; gap: 9px; }
-  form { gap: 12px; }
-  .field { gap: 5px; }
+  h2 { margin-top: 8px; }
+  .intro { color: var(--muted); margin: 4px 0 14px; }
+  form { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+  .group { display: grid; gap: 12px; padding-bottom: 14px; border-bottom: 2px solid var(--line-soft); }
+  .table-row { grid-template-columns: auto minmax(0, 1fr); align-items: end; }
+  .table-row :global(.options-button) { min-height: 40px; }
+  .field { display: grid; gap: 6px; }
   input { width: 100%; }
-  form > :global(.btn) { min-height: 42px; }
+  .launch { display: grid; gap: 8px; margin-top: auto; }
+  .launch > :global(.btn) { min-height: 44px; }
+  .launch > :global(.btn-lg) { min-height: 50px; }
+  @media (max-width: 420px) {
+    .table-row { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

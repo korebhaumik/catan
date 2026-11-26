@@ -22,7 +22,7 @@
 </script>
 
 {#if view.me && player}
-  <section class="hand panel frame-corners" aria-label="Your hand">
+  <section class="hand panel frame-corners rise-in" aria-label="Your hand">
     <div class="hand-stack">
       <div class="hand-title">
         <h2 class="pixel-section-title"><PixelWord text="YOUR HAND" /><span class="sr-only">Your hand</span></h2>
@@ -75,22 +75,23 @@
 
 <style>
   .hand { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 16px 16px; }
-  .hand-title { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-  .hand-title span { font: 650 10px var(--font-label); }
+  .hand-title { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .hand-title span { font: 700 10.5px var(--font-label); letter-spacing: .06em; color: var(--faint); }
   .fan { display: flex; gap: 5px; padding: 0 3px 5px; }
   .card-holder { transform: translateY(var(--drop)) rotate(var(--tilt)); position: relative; }
   .card-holder:hover { transform: translateY(-3px); z-index: 1; }
   .gain { position: absolute; top: 5px; right: 0; padding: 2px 4px; background: var(--px-ink); color: var(--px-gold); font: 850 14px var(--font-label); animation: up .85s steps(7, end) both; }
   @keyframes up { to { transform: translateY(-24px); opacity: 0; } }
-  .inventory { display: grid; gap: 6px; min-width: 135px; }
+  .inventory { display: grid; gap: 8px; min-width: 150px; padding: 10px 12px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); }
   .score, .pieces, .pieces span { display: flex; align-items: center; gap: 6px; }
   .score { color: var(--px-gold); font-family: var(--font-label); }
-  .score strong { font-size: 1.05em; }
+  .score strong { font-size: 1.15em; font-variant-numeric: tabular-nums; }
   .score span, .pieces { color: var(--muted); font: 700 11px var(--font-label); }
   .pieces { justify-content: space-between; }
   .dev-count { color: var(--px-gold); }
   .dev-tray { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 14px; }
-  .dev-card { display: flex; flex-direction: column; align-items: center; padding: 8px; text-align: center; }
+  .dev-card { display: flex; flex-direction: column; align-items: center; padding: 10px; text-align: center; }
+  .dev-card :global(.btn) { width: 100%; }
   .dev-card h3 { font-weight: 850; padding-top: 4px; }
   .dev-card p { font-size: var(--small); margin: 4px 0 8px; flex: 1; }
   :global([data-motion='reduced']) .gain { display: none; }

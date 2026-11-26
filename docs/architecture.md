@@ -12,6 +12,10 @@
 - **Pause.** The local session or server room stops gameplay and freezes its timers. Online votes
   are per human seat and survive reconnects. A vote can be withdrawn until the threshold is reached.
   Pause and resume leave the engine phase and replay command log intact.
+- **Match results.** The engine derives final statistics from the authoritative board and full
+  event log. Viewers receive the same totals once the match ends. During play, the view keeps
+  private card and transfer details redacted. Elapsed time comes from the local session or room
+  and includes setup and pauses.
 - **Rule choices.** Active domestic trade offers are cleared when a 7 is rolled, and trade responses
   are only legal during the `turn` phase. Both are deliberate simplifications documented in the
   engine tests.

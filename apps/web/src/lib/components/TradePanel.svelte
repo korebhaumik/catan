@@ -71,7 +71,7 @@
 
 {#if error}<p class="trade-error" role="alert">{error}</p>{/if}
 
-<div class="tabs" aria-label="Trading partners">
+<div class="tabs segmented" aria-label="Trading partners">
   <PixelButton icon="monopoly" aria-pressed={tab === 'players'} onclick={() => tab = 'players'}>Settlers</PixelButton>
   <PixelButton icon="ship" aria-pressed={tab === 'bank'} onclick={() => tab = 'bank'}>Bank &amp; ports</PixelButton>
 </div>
@@ -120,16 +120,18 @@
 
 <style>
   .tabs, .trade-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  .tabs { padding-bottom: 12px; border-bottom: 2px solid var(--line); }
-  .trade-note { margin: 10px 0; }
+  .tabs { margin-bottom: 4px; }
+  .tabs :global(.btn) { min-height: 38px; }
+  .trade-note { margin: 10px 0; font-size: var(--small); }
   .trade-error { color: var(--danger); margin-bottom: 10px; }
-  h3 { margin: 12px 0 8px; font-weight: 850; }
+  h3 { margin: 14px 0 8px; font-weight: 850; }
   .terms { display: grid; grid-template-columns: repeat(5, minmax(0, 66px)); gap: 8px; margin-bottom: 10px; }
   .terms :global(.resource-card) { width: 100%; }
   .stack { display: grid; justify-items: center; gap: 5px; min-width: 0; }
-  .stack small { color: var(--muted); font: 600 9px var(--font-label); }
+  .stack small { color: var(--muted); font: 600 9.5px var(--font-label); }
   .stack :global(.btn) { min-height: 30px; width: 100%; }
-  .trade-actions { margin-top: 12px; }
+  .trade-actions { margin-top: 14px; padding-top: 14px; border-top: 2px solid var(--line-soft); }
+  .trade-actions :global(.btn) { flex: 1; min-height: 44px; }
   @media (max-width: 430px) {
     .terms { grid-template-columns: repeat(5, minmax(0, 43px)); gap: 5px; }
     .terms :global(.card-label) { letter-spacing: 0; font-size: 7px; }
