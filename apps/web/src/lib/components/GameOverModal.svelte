@@ -181,9 +181,10 @@
 <style>
   :global(.pixel-modal.match-results-modal[open]) {
     display: flex; flex-direction: column; width: min(calc(100% - 28px), 860px);
-    max-height: calc(100dvh / var(--interface-zoom, 1) - 24px); padding: 0; overflow: hidden;
+    --results-top: clamp(12px, 7dvh, 72px);
+    max-height: calc(100dvh / var(--interface-zoom, 1) - var(--results-top) - 12px); padding: 0; overflow: hidden;
     /* Anchor to the top so the header stays put while tabs change the height. */
-    margin-top: clamp(12px, 7dvh, 72px);
+    margin-top: var(--results-top);
   }
   .results-heading {
     display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px;
@@ -254,7 +255,7 @@
   .confetti i { position: absolute; top: -5px; width: 4px; height: 4px; box-shadow: 0 1px 0 var(--px-ink); animation: fall 2.4s steps(18, end) both; }
   @keyframes fall { to { transform: translate(12px, 115px) rotate(180deg); opacity: 0; } }
   @media (max-width: 600px) {
-    :global(.pixel-modal.match-results-modal[open]) { margin-top: auto; }
+    :global(.pixel-modal.match-results-modal[open]) { --results-top: 12px; margin-top: auto; }
     .results-heading { padding: 10px 12px; gap: 8px; }
     .victor { flex: 1; gap: 10px; }
     .winner-portrait { width: 51px; height: 50px; }
@@ -287,7 +288,7 @@
     .you, .target { display: none; }
   }
   @media (max-height: 480px) {
-    :global(.pixel-modal.match-results-modal[open]) { margin-top: auto; }
+    :global(.pixel-modal.match-results-modal[open]) { --results-top: 12px; margin-top: auto; }
     .results-heading { padding-block: 6px; }
     .results-nav button { min-height: 34px; }
   }
