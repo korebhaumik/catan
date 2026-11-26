@@ -26,6 +26,10 @@
   --px-foam: #77aba0;
   --px-violet: #665572;
   --px-skin: #e4ad7f;
+  /* Robber's curse on a blocked tile. */
+  --px-hex-shroud: #1d1229;
+  --px-arcane: #9a63c9;
+  --px-arcane-glow: #d7a8ff;
   --px-piece: var(--px-red);
   --px-piece-tone: 64%;
   --px-piece-light: color-mix(in srgb, var(--px-piece) var(--px-piece-tone), var(--px-ivory));

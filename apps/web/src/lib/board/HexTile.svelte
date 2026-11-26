@@ -7,13 +7,18 @@
   let { hex, radius, blocked = false, part = 'all' }: { hex: Hex; radius: number; blocked?: boolean; part?: 'all' | 'token' } = $props();
   const art = $derived(terrains[hex.terrain][Math.abs(hex.q * 2 + hex.r) % 3]);
   const pips = $derived(hex.token === null ? 0 : 6 - Math.abs(7 - hex.token));
-  // Chain links for a token the robber has captured: two strands from the upper
-  // rim down to a padlock below the pips, clear of the number slot.
-  const chain = (from: number, to: number) => Array.from({ length: 8 }, (_, i) => ({
-    x: Math.round(from + (to - from) * i / 7) - 2,
-    y: Math.round(-8 + 32 * i / 7) - 2,
-  }));
-  const strands = [chain(-20, -7), chain(20, 7)];
+  // The robber's curse: dark vines creep from four corners toward the token,
+  // stopping short of it so the number stays readable.
+  const vines = [-150, -30, 30, 150].map((degrees, v) => {
+    const angle = degrees * Math.PI / 180;
+    const ux = Math.cos(angle), uy = Math.sin(angle);
+    return Array.from({ length: 18 }, (_, i) => {
+      const r = (.92 - i * .03) * radius;
+      const wave = Math.sin(i * .6 + v * 1.7) * 3.5;
+      return { x: Math.round(ux * r - uy * wave) - 1, y: Math.round(uy * r + ux * wave) - 1, thorn: i % 5 === 2, side: i % 10 < 5 ? 1 : -1, ux, uy };
+    });
+  });
+  const motes = [{ x: -22, y: 6, d: 0 }, { x: 21, y: -2, d: .5 }, { x: -12, y: 22, d: 1 }, { x: 14, y: 20, d: 1.5 }];
 </script>
 
 <g class={part === 'all' ? 'hex-tile' : 'token-overlay'} transform={`translate(${hex.x * radius} ${hex.y * radius})`} pointer-events={part === 'token' ? 'none' : undefined}>
@@ -28,34 +33,46 @@
     <use href="#hex-shape" fill="none" stroke="var(--px-ink)" stroke-width="6" opacity=".25" transform="translate(0 -3)" />
   </g>
   <use href="#hex-shape" fill="none" stroke="var(--px-ink)" stroke-width="2" opacity=".72" />
+  {#if blocked}
+    <g class="curse" aria-hidden="true" shape-rendering="crispEdges">
+      <use href="#hex-shape" fill="var(--px-hex-shroud)" opacity=".42" />
+      <use class="curse-edge" href="#hex-shape" fill="none" stroke="var(--px-arcane)" stroke-width="3" stroke-dasharray="6 6" opacity=".8" />
+      {#each vines as vine, v (v)}
+        {#each vine as bud (`${bud.x},${bud.y}`)}
+          <rect x={bud.x - 1} y={bud.y - 1} width="5" height="5" fill="var(--px-hex-shroud)" />
+        {/each}
+        {#each vine as bud, i (i)}
+          <rect x={bud.x} y={bud.y} width="3" height="3" fill={i % 4 === 0 ? '#6b3f91' : 'var(--px-arcane)'} />
+          {#if bud.thorn}
+            {@const tx = Math.round(bud.x - bud.uy * 5 * bud.side)}
+            {@const ty = Math.round(bud.y + bud.ux * 5 * bud.side)}
+            <rect x={tx - 1} y={ty - 1} width="4" height="4" fill="var(--px-hex-shroud)" />
+            <rect x={tx} y={ty} width="2" height="2" fill="var(--px-arcane-glow)" />
+          {/if}
+        {/each}
+        {@const tip = vine[vine.length - 1]}
+        <rect x={tip.x - 1} y={tip.y - 1} width="5" height="5" fill="var(--px-arcane-glow)" class="vine-tip" />
+      {/each}
+    </g>
+  {/if}
   {/if}
   {#if hex.token !== null}
     <g class:hot={hex.token === 6 || hex.token === 8} class:blocked class="number-token" transform="translate(0 3)" shape-rendering="crispEdges">
+      {#if blocked}
+        <path class="aura" d="M-12 -21H12v4h5v6h4v18h-4v6h-5v4h-24v-4h-5v-6h-4v-18h4v-6h5Z" fill="var(--px-arcane)" />
+      {/if}
       <path d="M-10 -17H10v4h5v6h4v16h-4v6h-5v4h-20v-4h-5v-6h-4v-16h4v-6h5Z" fill="var(--px-bark)" opacity=".54" transform="translate(0 3)" />
-      <path d="M-10 -17H10v4h5v6h4v14h-4v6h-5v4h-20v-4h-5v-6h-4v-14h4v-6h5Z" fill={blocked ? 'var(--px-coral)' : 'var(--px-tan)'} />
+      <path d="M-10 -17H10v4h5v6h4v14h-4v6h-5v4h-20v-4h-5v-6h-4v-14h4v-6h5Z" fill={blocked ? 'var(--px-arcane-glow)' : 'var(--px-tan)'} />
       <path d="M-9 -15H9v4h5v5h3v11h-3v6h-5v4h-18v-4h-5v-6h-3v-11h3v-5h5Z" fill="var(--px-ivory)" />
       <svg x="-13" y="-9" width="26" height="14"><PixelWord text={String(hex.token)} /></svg>
       {#each Array(pips) as _, i (i)}
         <rect x={i * 4 - (pips - 1) * 2 - 1} y="8" width="2" height="2" fill="currentColor" />
       {/each}
       {#if blocked}
-        <g class="captured" aria-hidden="true">
-          {#each strands as strand, s (s)}
-            {#each strand as link, i (i)}
-              <rect x={link.x - 1} y={link.y - 1} width="6" height="6" fill="var(--px-ink)" />
-              <rect x={link.x} y={link.y} width="4" height="4" fill={i % 2 ? 'var(--px-stone)' : 'var(--px-snow)'} />
-              <rect x={link.x + 1} y={link.y + 1} width="2" height="2" fill="var(--px-slate)" />
-            {/each}
+        <g class="hex-ward" aria-hidden="true">
+          {#each motes as mote, i (i)}
+            <rect class="mote" x={mote.x} y={mote.y} width="2" height="2" fill="var(--px-arcane-glow)" style:animation-delay={`${mote.d}s`} />
           {/each}
-          <!-- Padlock: shackle, body, keyhole. -->
-          <path d="M-5 17h10v2h2v6h-4v-4h-6v4h-4v-6h2Z" fill="var(--px-ink)" />
-          <path d="M-4 18h8v1h1v6h-2v-4h-6v4h-2v-6h1Z" fill="var(--px-stone)" />
-          <rect x="-8" y="23" width="16" height="12" fill="var(--px-ink)" />
-          <rect x="-7" y="24" width="14" height="10" fill="var(--px-amber)" />
-          <rect x="-7" y="24" width="14" height="2" fill="var(--px-gold)" />
-          <rect x="-7" y="32" width="14" height="2" fill="var(--px-bark)" />
-          <rect x="-1" y="27" width="2" height="2" fill="var(--px-ink)" />
-          <rect x="-1" y="29" width="2" height="2" fill="var(--px-ink)" />
         </g>
       {/if}
     </g>
@@ -66,4 +83,11 @@
   .number-token { color: var(--px-bark); }
   .hot { color: var(--px-red); }
   .number-token :global(.pixel-word) { width: 100%; height: 100%; }
+  .aura { animation: aura-pulse 1.4s steps(2, end) infinite; }
+  @keyframes aura-pulse { 50% { opacity: .45; } }
+  .curse-edge { animation: curse-flow 1.2s steps(4, end) infinite; }
+  @keyframes curse-flow { to { stroke-dashoffset: -12; } }
+  .vine-tip { animation: aura-pulse 1.4s steps(2, end) infinite; }
+  .mote { animation: mote-rise 2s steps(5, end) infinite; }
+  @keyframes mote-rise { from { opacity: 0; } 30% { opacity: 1; } to { opacity: 0; transform: translateY(-14px); } }
 </style>
