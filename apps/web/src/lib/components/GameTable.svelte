@@ -92,6 +92,34 @@
     return 'Build, trade, or end your turn.';
   });
 
+  // Keep the turn toast in the header whenever the space between the chips and the icons can hold it.
+  const HEADER_TOAST_MIN = 360;
+  let topBar = $state<HTMLElement>();
+  let toastInHeader = $state(false);
+  $effect(() => {
+    const bar = topBar;
+    if (!bar || typeof ResizeObserver === 'undefined') return;
+    const lead = bar.querySelector<HTMLElement>('.lead');
+    const nav = bar.querySelector<HTMLElement>('nav');
+    if (!lead || !nav) return;
+    const measure = () => {
+      const leadEnd = lead.lastElementChild?.getBoundingClientRect().right;
+      const navStart = nav.firstElementChild?.getBoundingClientRect().left;
+      if (leadEnd === undefined || navStart === undefined || getComputedStyle(lead).display === 'contents') {
+        toastInHeader = false;
+        return;
+      }
+      // Rects include the interface zoom; compare in layout pixels with a gap on both sides.
+      const zoom = bar.getBoundingClientRect().width / (bar.offsetWidth || 1);
+      const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
+      toastInHeader = (navStart - leadEnd) / zoom - gap * 2 >= HEADER_TOAST_MIN;
+    };
+    const observer = new ResizeObserver(measure);
+    for (const element of [bar, ...lead.children, ...nav.children]) observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  });
+
   const turnKey = $derived(`${view?.gameId}:${phase?.kind}:${view?.turnNumber}`);
   $effect(() => {
     void turnKey;
@@ -282,6 +310,19 @@
   }
 </script>
 
+{#snippet turnToast()}
+  <!-- One live region: in the header while it fits beside the brand, chips and icons, otherwise a strip under the header. -->
+  <div class="turn-toast-region" class:in-header={toastInHeader} aria-live="polite">
+    {#key guidance}
+      <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
+        <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={toastInHeader ? 1.1 : 1.3} />
+        {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
+        <span class="turn-message">{guidance}</span>
+      </div>
+    {/key}
+  </div>
+{/snippet}
+
 {#snippet pauseControl()}
   {#if pauseVote || !roomCode}
     <div class="dialog-pause">
@@ -293,10 +334,10 @@
 {#if view}
   <AwardAnnouncement notice={awardNotice} />
   <div class="table-shell">
-    <TopBar label="Table navigation">
+    <TopBar label="Table navigation" context={toastInHeader ? turnToast : undefined} bind:element={topBar}>
       {#snippet meta()}
         <div class="table-tags">
-          <span class="chip">{roomCode ? `Room ${roomCode}` : 'Local table'}</span>
+          {#if roomCode}<span class="chip">Room {roomCode}</span>{/if}
           <span class="chip chip-accent" class:paused><i class="chip-dot"></i>{paused ? 'Paused' : phaseLabel}</span>
         </div>
       {/snippet}
@@ -315,16 +356,7 @@
       {/snippet}
     </TopBar>
 
-    <!-- Turn guidance floats as a toast on wide screens and sits in flow under the header on phones, so it never covers the map or hand. -->
-    <div class="turn-toast-region" aria-live="polite">
-      {#key guidance}
-        <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
-          <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={1.3} />
-          {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
-          <span>{guidance}</span>
-        </div>
-      {/key}
-    </div>
+    {#if !toastInHeader}{@render turnToast()}{/if}
 
     {#if connectionLabel && !paused}
       <p class="notice" role="status">{connectionLabel}</p>
@@ -513,15 +545,8 @@
   .chart-title span { color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .14em; }
   .roll-display { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 8px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); }
   .roll-display > span { color: var(--px-gold); font: 850 17px var(--font-label); min-width: 26px; text-align: center; }
-  /* Leave room for the bottom-floating toast (up to three lines) so the hand can scroll clear of it. */
-  @media (max-width: 1360px) { .table-shell { padding-bottom: 112px; } }
-  .turn-toast-region {
-    position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: calc(var(--z-controls) + 2);
-    width: max-content; max-width: min(560px, calc(100% - 24px)); pointer-events: none;
-  }
-  @media (max-width: 1360px) {
-    .turn-toast-region { top: auto; bottom: 16px; }
-  }
+  .turn-toast-region { display: flex; justify-content: center; max-width: 720px; margin: 0 auto 14px; }
+  .turn-toast-region.in-header { min-width: 0; max-width: 560px; margin: 0; }
   .turn-strip {
     display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 16px 7px 12px;
     color: var(--px-ink); background: var(--px-paper); border: 2px solid var(--px-ink);
@@ -531,8 +556,15 @@
   }
   .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 6px 0 2px #070e12; }
   @keyframes toast-in { from { opacity: 0; translate: 0 -12px; } }
-  @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
-  @media (max-width: 1360px) { .turn-strip { animation-name: toast-up; } }
+  .in-header .turn-strip {
+    min-height: 40px; gap: 8px; padding: 4px 12px 4px 8px; font-size: 13px; line-height: 1.25;
+    box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 4px 0 2px #070e12;
+  }
+  .in-header .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 4px 0 2px #070e12; }
+  .in-header .turn-strip.robber-step { box-shadow: inset 0 2px 0 #f3b48f; }
+  .in-header .turn-strip :global(.pixel-sprite) { flex: none; }
+  .in-header .turn-tag { white-space: nowrap; }
+  .in-header .turn-message { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .turn-tag { flex: none; padding: 2px 6px; color: var(--px-ivory); background: var(--px-bark); font: 800 .8em/1.3 var(--font-label); letter-spacing: .08em; text-transform: uppercase; }
   .robber-step { background: var(--px-coral); box-shadow: inset 0 2px 0 #f3b48f; }
   .robber-step .turn-tag { background: var(--px-red); }
@@ -579,10 +611,9 @@
     .drawers :global(.btn) { flex: 1; }
   }
   @media (max-width: 670px) {
-    .table-shell { padding-bottom: 0; }
     .table-shell :global(.top-bar nav .btn .pixel-sprite) { display: none; }
-    .turn-toast-region { position: static; translate: none; width: auto; max-width: none; margin-bottom: 14px; }
-    .turn-strip { min-height: 36px; gap: 8px; padding: 5px 10px 5px 8px; font-size: 13px; line-height: 1.3; box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 4px 0 2px #070e12; animation-name: toast-in; }
+    .turn-toast-region:not(.in-header) { display: block; max-width: none; }
+    .turn-strip { min-height: 36px; gap: 8px; padding: 5px 10px 5px 8px; font-size: 13px; line-height: 1.3; box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 4px 0 2px #070e12; }
     .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 4px 0 2px #070e12; }
     .turn-strip.robber-step { box-shadow: inset 0 2px 0 #f3b48f; }
     .turn-strip :global(.pixel-sprite) { flex: none; }

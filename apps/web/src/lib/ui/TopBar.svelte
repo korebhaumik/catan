@@ -4,8 +4,9 @@
   import PixelWord from '$lib/sprites/PixelWord.svelte';
 
   // The shared header for the lobby, online harbor, and game table.
-  let { context, meta, actions, label = 'Main navigation', href = '/' }: {
-    context?: Snippet;
+  let { context, meta, actions, label = 'Main navigation', href = '/', element = $bindable() }: {
+    context?: Snippet | undefined;
+    element?: HTMLElement | undefined;
     meta?: Snippet;
     actions?: Snippet;
     label?: string;
@@ -13,7 +14,7 @@
   } = $props();
 </script>
 
-<header class="top-bar">
+<header class="top-bar" class:has-context={!!context} bind:this={element}>
   <div class="lead">
   <a {href} class="brand" aria-label="Catan home">
     <span class="crest"><PixelSprite name="ship" scale={1.6} /></span>
@@ -36,6 +37,10 @@
     min-height: 72px; margin-bottom: 20px; border-bottom: 2px solid var(--line-soft);
     box-shadow: 0 1px 0 #00000059;
   }
+  /* Equal side columns keep a centre item on the page centre; it only shifts when a side would collide. */
+  .top-bar.has-context { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+  .top-bar.has-context .lead { justify-self: start; }
+  .top-bar.has-context nav { justify-self: end; }
   .lead { display: flex; align-items: center; gap: 18px; min-width: 0; }
   .meta { display: flex; min-width: 0; }
   .brand { display: flex; align-items: center; gap: 12px; width: fit-content; color: var(--px-gold); text-decoration: none; }
