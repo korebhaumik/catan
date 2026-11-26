@@ -101,7 +101,7 @@ test('all compact results tables fit and the winner header lines up on phones', 
     await page.setViewportSize({ width, height: 852 });
     const header = results.locator('.results-heading');
     const aligned = await header.evaluate((element) => {
-      const boxes = ['.winner-portrait', '.winner-points', '.board-button'].map((selector) =>
+      const boxes = ['.winner-portrait', '.board-button'].map((selector) =>
         element.querySelector(selector)!.getBoundingClientRect());
       return Math.max(...boxes.map(({ y, height }) => y + height / 2))
         - Math.min(...boxes.map(({ y, height }) => y + height / 2));

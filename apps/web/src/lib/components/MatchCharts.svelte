@@ -56,8 +56,8 @@
       {#each turnTicks as turn (turn)}
         <text x={chartX(turn)} y="164" text-anchor="middle">{turn}</text>
       {/each}
-      <text x="30" y="18" text-anchor="end">VP</text>
-      <text x="240" y="179" text-anchor="middle">Turn</text>
+      <text class="axis-title" x="30" y="18" text-anchor="end">VP</text>
+      <text class="axis-title" x="233" y="178" text-anchor="middle">Turn</text>
       {#each stats.awards as award (award)}
         <line class="award" x1={chartX(award.turn)} x2={chartX(award.turn)} y1="23" y2="146">
           <title>Turn {award.turn} · {award.message}</title>
@@ -113,7 +113,8 @@
   .key i, .key b { width: 12px; height: 9px; background: var(--px-gold); }
   .key b { height: 2px; margin-left: 8px; background: var(--px-foam); }
   figure > svg { display: block; width: 100%; max-height: 270px; }
-  text { fill: var(--muted); font: 750 13px var(--font-label); }
+  text { fill: var(--muted); font: 700 9.5px var(--font-label); }
+  .axis-title { fill: var(--faint); }
   .axis { stroke: var(--line); }
   .bar { fill: var(--px-gold); }
   .expected, .series { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
@@ -136,6 +137,7 @@
   th, td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; }
   thead { background: var(--panel); position: sticky; top: 0; }
   @media (max-width: 600px) {
+    text { font-size: 16px; }
     table { table-layout: fixed; font-size: clamp(.625rem, 3vw, var(--small)); }
     th, td { padding-inline: 2px; }
     thead th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
