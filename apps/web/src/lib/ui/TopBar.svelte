@@ -37,8 +37,10 @@
     min-height: 72px; margin-bottom: 20px; border-bottom: 2px solid var(--line-soft);
     box-shadow: 0 1px 0 #00000059;
   }
-  /* A centre item takes the free space between the brand and the actions. */
-  .top-bar.has-context { grid-template-columns: auto minmax(0, 1fr) auto; }
+  /* Equal side columns keep a centre item on the page centre; it only shifts when a side would collide. */
+  .top-bar.has-context { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+  .top-bar.has-context .lead { justify-self: start; }
+  .top-bar.has-context nav { justify-self: end; }
   .lead { display: flex; align-items: center; gap: 18px; min-width: 0; }
   .meta { display: flex; min-width: 0; }
   .brand { display: flex; align-items: center; gap: 12px; width: fit-content; color: var(--px-gold); text-decoration: none; }

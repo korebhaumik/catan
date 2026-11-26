@@ -546,7 +546,7 @@
   .roll-display { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 8px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); }
   .roll-display > span { color: var(--px-gold); font: 850 17px var(--font-label); min-width: 26px; text-align: center; }
   .turn-toast-region { display: flex; justify-content: center; max-width: 720px; margin: 0 auto 14px; }
-  .turn-toast-region.in-header { width: 100%; max-width: 560px; margin: 0 auto; }
+  .turn-toast-region.in-header { min-width: 0; max-width: 560px; margin: 0; }
   .turn-strip {
     display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 16px 7px 12px;
     color: var(--px-ink); background: var(--px-paper); border: 2px solid var(--px-ink);
