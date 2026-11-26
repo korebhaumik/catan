@@ -83,8 +83,8 @@
   .sign { color: var(--px-ivory); }
   .ratio-gain { color: var(--px-ink); animation: float .65s steps(5, end) both; }
   .harbor :global(.pixel-word) { width: 100%; height: 100%; }
-  .harbor[data-connected='1'] .ship { animation: bob 1.9s steps(3, end) infinite alternate; }
-  .pennant { animation: flutter 1.1s steps(2, end) infinite alternate; }
+  .harbor[data-connected='1'] .ship { animation: bob 2.4s steps(3, end) infinite alternate; }
+  .pennant { animation: flutter .8s steps(2, end) infinite alternate; }
   .dust { animation: float .45s steps(4, end) both; }
   @keyframes bob { to { translate: 0 -3px; } }
   @keyframes flutter { to { translate: 0 1px; } }

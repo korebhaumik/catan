@@ -29,8 +29,8 @@
 <style>
   .placing { animation: pop 340ms steps(5, end) both; }
   .placing.city { animation-name: upgrade; }
-  .smoke { animation: chimney 1.55s steps(4, end) infinite; }
-  .window, .flag-tip { animation: flicker 2.8s steps(2, end) infinite; }
+  .smoke { animation: chimney 1.6s steps(4, end) infinite; }
+  .window, .flag-tip { animation: flicker 2.4s steps(2, end) infinite; }
   .sparkles { animation: chimney .6s steps(4, end) both; }
   @keyframes pop { from { translate: 0 6px; opacity: .5; } }
   @keyframes upgrade { from { clip-path: inset(100% 0 0) fill-box; } to { clip-path: inset(0) fill-box; } }

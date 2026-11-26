@@ -70,7 +70,7 @@
   .settler { background: var(--panel); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft), inset 3px 0 0 var(--px-piece), var(--shadow-1); min-width: 0; position: relative; transition: background-color var(--dur-2) var(--step-2); }
   .settler.active { box-shadow: inset 0 0 0 2px var(--px-gold), inset 5px 0 0 var(--px-piece), var(--shadow-2); background: var(--panel-2); }
   .settler.highlighted { border-color: var(--px-foam); }
-  .settler.active::after { content: ''; position: absolute; top: 0; right: 0; width: 7px; height: 7px; background: var(--px-ivory); animation: pixel-pulse 1s steps(2, end) infinite; }
+  .settler.active::after { content: ''; position: absolute; top: 0; right: 0; width: 7px; height: 7px; background: var(--px-ivory); animation: pixel-pulse 1.2s steps(2, end) infinite; }
   .player-main { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px; }
   .portrait { display: grid; place-items: center; height: 46px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 -3px var(--px-piece); }
   .identity { min-width: 0; }

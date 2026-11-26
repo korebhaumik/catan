@@ -11,6 +11,7 @@
   import { mapPortVertices } from './portVertices';
   import { BOARD_RADIUS, boardDimensions, boardViewBox, constrainPan, zoomAt } from './viewport';
   import HexTile from './HexTile.svelte';
+  import { stepLoops } from './stepLoops';
 
   let { view, mode, onVertex, onEdge, onHex, production, built, highlightedPlayerId }: {
     view: GameView;
@@ -178,7 +179,7 @@
     tabindex="0" onkeydown={onMapKey} bind:this={frame} bind:contentRect={viewportSize} use:attachWheel onpointerdown={start}
     onpointermove={move} onpointerup={finish} onpointercancel={finish}
     onpointerleave={(event) => { if (!frame.hasPointerCapture(event.pointerId)) finish(event); }}>
-    <svg class="board-svg" {viewBox} role="group" aria-label="Catan board">
+    <svg class="board-svg" {viewBox} role="group" aria-label="Catan board" use:stepLoops>
       <defs>
         <polygon id="hex-shape" points={hexShape} />
         <clipPath id="terrain-cut"><use href="#hex-shape" /></clipPath>
@@ -309,7 +310,7 @@
       {#if settings.particles}
         <g class="ambient" aria-hidden="true">
           {#each leaves as leaf, i (i)}
-            <rect x={leaf.x} y={leaf.y} width="2" height="2" fill="var(--px-gold)" style:animation-delay={`${-i * .77}s`} />
+            <rect x={leaf.x} y={leaf.y} width="2" height="2" fill="var(--px-gold)" style:animation-delay={`${-i * .8}s`} />
           {/each}
         </g>
       {/if}
@@ -388,7 +389,7 @@
   .robber-spot use { fill: #f5ce7015; stroke: var(--px-gold); stroke-width: 3; stroke-dasharray: 5 5; }
   .robber-spot:is(:hover, :focus-visible) use { fill: #f5ce7044; stroke-width: 6; stroke-dasharray: none; }
   .robber, .harvest-icon, .harvest-light, .build-smoke, .ambient { pointer-events: none; }
-  :global(.robber-idle) { animation: pixel-bob 1s steps(2, end) infinite; }
+  :global(.robber-idle) { animation: pixel-bob .8s steps(2, end) infinite; }
   .hop { animation: robber-hop 400ms steps(6, end) both; }
   @keyframes robber-hop {
     from { transform: translate(var(--dx), var(--dy)); }
@@ -401,7 +402,7 @@
   @keyframes harvest-fly { 0%, 20% { opacity: 0; } 35% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
   .build-smoke { animation: smoke-out .6s steps(5, end) both; }
   @keyframes smoke-out { to { translate: 0 -18px; opacity: 0; } }
-  .ambient rect { animation: leaves 4s steps(6, end) infinite; }
+  .ambient rect { animation: leaves 4.8s steps(6, end) infinite; }
   @keyframes leaves { 0%, 100% { opacity: 0; } 25%, 70% { opacity: .8; } to { transform: translate(24px, -28px); } }
   .compass { position: absolute; top: 16px; right: 16px; display: grid; justify-items: center; gap: 3px; color: var(--px-gold); font: 700 10px var(--font-label); pointer-events: none; }
   .map-caption { position: absolute; bottom: 16px; left: 16px; color: var(--px-ivory); font: 700 9px var(--font-label); letter-spacing: .16em; pointer-events: none; }

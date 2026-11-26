@@ -12,6 +12,9 @@ import type { GameSession } from './session';
 
 const TOKEN_KEY = 'catan.guestToken';
 const NAME_KEY = 'catan.playerName';
+// A phone can suspend a PWA without closing its socket. After a resume, wait this long for any
+// server message before treating the socket as dead and reconnecting.
+const RESUME_PROBE_MS = 3_000;
 
 type ConnectionState = 'connecting' | 'online' | 'offline';
 
@@ -51,7 +54,8 @@ export interface RemoteSessionOptions {
 }
 
 export class RemoteSession implements GameSession {
-  view = $state<GameView | null>(null);
+  // Each update replaces the whole view, so skip deep proxies over the board and log.
+  view = $state.raw<GameView | null>(null);
   turnDeadline = $state<number | null>(null);
   pause = $state<PauseView | null>(null);
   room = $state<RoomView | null>(null);
@@ -59,7 +63,7 @@ export class RemoteSession implements GameSession {
   lastMessage = $state('');
   connection = $state<ConnectionState>('connecting');
   humanId = $state<string | null>(null);
-  replay = $state<ReplayData | null>(null);
+  replay = $state.raw<ReplayData | null>(null);
 
   private socket: WebSocket | null = null;
   private token: string | null = null;
@@ -71,6 +75,7 @@ export class RemoteSession implements GameSession {
   private awaitingInitialWelcome = false;
   private awaitingAuthWelcome = false;
   private autoDownloadReplay = false;
+  private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly url: string;
 
   constructor(options: RemoteSessionOptions = {}) {
@@ -104,12 +109,14 @@ export class RemoteSession implements GameSession {
 
     socket.addEventListener('message', (event) => {
       if (this.socket !== socket) return;
+      this.clearProbe();
       const message = parseServerMessage(String(event.data));
       if (message) this.handleMessage(message);
     });
 
     socket.addEventListener('close', () => {
       if (this.socket !== socket) return;
+      this.clearProbe();
       this.socket = null;
       this.connection = 'offline';
       this.scheduleReconnect();
@@ -130,7 +137,41 @@ export class RemoteSession implements GameSession {
     }
   }
 
+  /**
+   * Check the connection after the app returns to the foreground. A socket the OS dropped while
+   * the PWA was suspended can still report OPEN, so moves would vanish until the next timeout.
+   */
+  resume(): void {
+    if (this.closed || !this.networkAvailable) return;
+    const socket = this.socket;
+    if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
+      if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+      this.reconnectAttempts = 0;
+      this.socket = null;
+      this.connect();
+      return;
+    }
+    if (socket.readyState !== WebSocket.OPEN || this.probeTimer) return;
+    socket.send(serializeMessage({ type: 'ping', at: Date.now() }));
+    this.probeTimer = setTimeout(() => {
+      this.probeTimer = null;
+      if (this.socket !== socket) return;
+      this.socket = null;
+      socket.close();
+      this.connection = 'offline';
+      this.reconnectAttempts = 0;
+      this.connect();
+    }, RESUME_PROBE_MS);
+  }
+
+  private clearProbe(): void {
+    if (this.probeTimer) clearTimeout(this.probeTimer);
+    this.probeTimer = null;
+  }
+
   private closeConnection(): void {
+    this.clearProbe();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     const socket = this.socket;

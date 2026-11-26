@@ -25,7 +25,8 @@ from the repository root.
 ## Server configuration
 
 Server environment variables: `PORT` (default `8787`), `HOST` (default `0.0.0.0`),
-`BOT_DELAY_MS` (default `450`). The web client can point at a different server with
+`BOT_DELAY_MS` (default `450`), `WS_COMPRESSION` (default on; set `off` to
+turn off WebSocket permessage-deflate if a proxy misbehaves). The web client can point at a different server with
 `VITE_WS_URL`, otherwise it derives `ws://<current host>:8787/ws`.
 
 [Back to README](../README.md)

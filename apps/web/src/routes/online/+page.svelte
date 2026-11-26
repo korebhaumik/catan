@@ -60,12 +60,19 @@
       networkAvailable = navigator.onLine;
       remote.setNetworkAvailable(networkAvailable);
     }
+    function resume() {
+      if (document.visibilityState === 'visible') remote.resume();
+    }
     updateNetwork();
     window.addEventListener('online', updateNetwork);
     window.addEventListener('offline', updateNetwork);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
     return () => {
       window.removeEventListener('online', updateNetwork);
       window.removeEventListener('offline', updateNetwork);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
       remote.disconnect();
     };
   });

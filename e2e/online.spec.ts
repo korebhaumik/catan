@@ -266,3 +266,30 @@ test('two players complete an online game turn and the host reconnects', async (
     await guestContext.close();
   }
 });
+
+test('returning to the app reconnects a socket that went silent while suspended', async ({ page }) => {
+  let connections = 0;
+  let silent = false;
+  const pings: number[] = [];
+  await page.routeWebSocket('**/ws', (route) => {
+    connections += 1;
+    route.onMessage((raw) => {
+      const message = JSON.parse(String(raw));
+      if (message.type !== 'ping') return;
+      pings.push(connections);
+      if (!silent) route.send(JSON.stringify({ type: 'pong', at: message.at }));
+    });
+    route.send(JSON.stringify({ type: 'welcome', protocolVersion: 1, token: 't', playerId: 'p', name: 'P', roomCode: null }));
+  });
+  await page.goto('/online');
+  await expect.poll(() => connections).toBe(1);
+  const resume = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await resume();
+  await page.waitForTimeout(3500);
+  // A socket that answers the probe stays open.
+  expect(connections).toBe(1);
+  silent = true;
+  await resume();
+  await expect.poll(() => connections, { timeout: 6000 }).toBe(2);
+  expect(pings).toEqual([1, 1]);
+});

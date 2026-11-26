@@ -102,18 +102,19 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 | Hover/focus/pressed     | Button rise −2px and brightness 1.16; press +2px; card rise −4px; legal-target ghost opacity `.9`                               | `app.css`, `ResourceCard.svelte`, `Board.svelte`  |
 | Settlement/city build   | 340ms `steps(5,end)` pop/upgrade; city reveal clip; sparkle 600ms `steps(4,end)`                                                | `BuildingSprite.svelte`                           |
 | Road/pier construction  | 380ms `steps(8,end)` directional clip reveal                                                                                    | `PixelSpan.svelte`                                |
-| Building idle           | Chimney 1.55s/4 steps; window/flag 2.8s/2 steps                                                                                 | `BuildingSprite.svelte`                           |
+| Building idle           | Chimney 1.6s/4 steps; window/flag 2.4s/2 steps                                                                                   | `BuildingSprite.svelte`                           |
 | Dice roll               | 8 tumble pairs, 45ms each (~22.2 frame changes/s); settle after 370ms; settled shake 180ms/4 steps                              | `Dice.svelte`, `GameTable.svelte`                 |
 | Resource production     | After dice settle: 950ms flash/5 steps + fly/8 steps; clear production at 1200ms; hand gain 850ms/7 steps                       | `Board.svelte`, `GameTable.svelte`, `Hand.svelte` |
 | Build dust              | 600ms/5 steps; clear built event at 680ms                                                                                       | `Board.svelte`, `GameTable.svelte`                |
-| Robber move/idle        | 400ms/6-step hop from previous hex; idle 1s/2-step bob                                                                          | `Board.svelte`                                    |
-| Harbor claimed/idle     | Ship 1.9s/3-step alternate bob; pennant 1.1s/2 steps; ratio gain 650ms/5 steps; dust 450ms/4 steps                              | `HarborSprite.svelte`                             |
-| Legal/active indicator  | Target pulse 1.2s/2 steps; active player corner pulse 1s/2 steps                                                                | `Board.svelte`, `PlayerRail.svelte`               |
+| Robber move/idle        | 400ms/6-step hop from previous hex; idle 800ms/2-step bob                                                                       | `Board.svelte`                                    |
+| Harbor claimed/idle     | Ship 2.4s/3-step alternate bob; pennant 800ms/2 steps; ratio gain 650ms/5 steps; dust 450ms/4 steps                             | `HarborSprite.svelte`                             |
+| Legal/active indicator  | Target pulse 1.2s/2 steps; active player corner pulse 1.2s/2 steps                                                              | `Board.svelte`, `PlayerRail.svelte`               |
 | Entry/error/card notice | Panel entry 300ms/5 steps; error shake 240ms/4 steps; dev notice reveal 220ms/4 steps, lasts 2800ms                             | `app.css`, `GameTable.svelte`                     |
-| Ocean/particles         | Board tide 7.2s/18 steps; leaves 4s/6 steps; honor particle setting on board                                                    | `Board.svelte`                                    |
+| Ocean/particles         | Board tide 7.2s/18 steps; leaves 4.8s/6 steps; honor particle setting on board                                                  | `Board.svelte`                                    |
 | Lobby scenery           | Rotate six scenes every 12s while visible and motion enabled; sea 7.2s/88 steps; wheat sway 3s/3 steps and ripple 5.8s/65 steps | `LobbyShell.svelte`, `IslandScene.svelte`         |
 
 - Preserve OS `prefers-reduced-motion` and `[data-motion='reduced']`: disable transitions/animations; skip dice tumble delay; hide board particles/harvest travel/dust; show production lighting statically at opacity `.3`.
+- Keep every infinite board loop on a shared 400ms step grid (step length and delays are multiples of 400ms). `board/stepLoops.ts` pauses every infinite board loop and advances it once per grid boundary, so the board restyles and repaints a few times a second. Running SVG loops otherwise restyle the whole board every frame and kept a throttled phone CPU ~80% busy while idle.
 - Do not conflate the particle checkbox with all motion: `settings.particles` gates board leaves; lobby particles currently follow motion suppression, not that checkbox.
 - Keep animation cosmetic: never postpone rule resolution or online authority until a visual finishes.
 

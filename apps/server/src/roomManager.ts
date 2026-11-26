@@ -38,6 +38,9 @@ import {
 const BOT_COLORS = [...PORTRAIT_COLORS].reverse();
 const BOT_NAMES = ['Ada', 'Boris', 'Cleo', 'Dara', 'Eli'];
 const BOT_TRADE_WINDOW_MS = 15_000;
+// Clients render the newest 40 journal entries and diff new events by `seq`. Sending the whole
+// log made every late-game update ~85 KB; a fixed tail keeps updates ~25-35 KB before compression.
+export const VIEW_LOG_LIMIT = 80;
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export interface Session {
@@ -81,6 +84,7 @@ interface Room {
   botTradeTurn: number;
   botTradeUntil: number;
   turnTimer: ReturnType<typeof setTimeout> | null;
+  lastRoomMessage: string | null;
 }
 
 export interface RoomManagerOptions {
@@ -294,6 +298,7 @@ export class RoomManager {
       botTradeTurn: 0,
       botTradeUntil: 0,
       turnTimer: null,
+      lastRoomMessage: null,
     };
     this.rooms.set(code, room);
     session.name = name;
@@ -625,7 +630,8 @@ export class RoomManager {
       this.onLog(`Room ${room.code} finished. Winner: ${room.game.winnerId}`);
     }
     this.scheduleTurn(room);
-    this.broadcastRoom(room);
+    // Most moves leave the lobby view untouched; only the game view needs to go out.
+    this.broadcastRoom(room, { skipUnchanged: true });
     this.broadcastView(room);
     if (room.status === 'playing') this.scheduleBots(room);
   }
@@ -784,12 +790,15 @@ export class RoomManager {
     };
   }
 
-  private broadcastRoom(room: Room): void {
+  private broadcastRoom(room: Room, { skipUnchanged = false }: { skipUnchanged?: boolean } = {}): void {
     if (!this.rooms.has(room.code)) return;
-    const message: ServerMessage = { type: 'room', room: this.toRoomView(room) };
+    const message = serializeMessage({ type: 'room', room: this.toRoomView(room) });
+    if (skipUnchanged && message === room.lastRoomMessage) return;
+    room.lastRoomMessage = message;
     for (const player of room.players) {
       if (player.isBot) continue;
-      this.sendToPlayer(player.id, message);
+      const session = this.sessionsByPlayer.get(player.id);
+      if (session) this.sendRaw(session, message);
     }
   }
 
@@ -804,7 +813,7 @@ export class RoomManager {
 
   private sendViewTo(session: Session, room: Room): void {
     if (!room.game) return;
-    const view = toView(room.game, session.playerId);
+    const view = toView(room.game, session.playerId, { logLimit: VIEW_LOG_LIMIT });
     if (room.matchDurationMs !== null) view.matchDurationMs = room.matchDurationMs;
     view.players = view.players.map((player) => {
       const roomPlayer = room.players.find((candidate) => candidate.id === player.id);
@@ -831,14 +840,13 @@ export class RoomManager {
     });
   }
 
-  private sendToPlayer(playerId: PlayerId, message: ServerMessage): void {
-    const session = this.sessionsByPlayer.get(playerId);
-    if (session) this.send(session, message);
+  private send(session: Session, message: ServerMessage): void {
+    this.sendRaw(session, serializeMessage(message));
   }
 
-  private send(session: Session, message: ServerMessage): void {
+  private sendRaw(session: Session, raw: string): void {
     if (session.socket.readyState !== WebSocket.OPEN) return;
-    session.socket.send(serializeMessage(message));
+    session.socket.send(raw);
   }
 
   private fail(session: Session, code: ServerErrorCode, message: string): void {

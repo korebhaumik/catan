@@ -299,6 +299,24 @@ describe('catan websocket server', () => {
     expect(rolled.view.turn.playerId).toBe(hostWelcome.playerId);
   }, 20_000);
 
+  it('compresses frames when the client offers permessage-deflate', async () => {
+    const client = await connect();
+    await client.waitFor('welcome');
+    expect(client.socket.extensions).toContain('permessage-deflate');
+
+    const plain = createCatanServer({ heartbeatMs: 60_000, compression: false });
+    const address = await plain.listen(0, '127.0.0.1');
+    const uncompressed = new TestClient(`ws://127.0.0.1:${address.port}/ws`);
+    try {
+      await uncompressed.open();
+      await uncompressed.waitFor('welcome');
+      expect(uncompressed.socket.extensions).toBe('');
+    } finally {
+      uncompressed.close();
+      await plain.close();
+    }
+  });
+
   it('rejects unknown rooms and full rooms', async () => {
     const first = await connect();
     await first.waitFor('welcome');
