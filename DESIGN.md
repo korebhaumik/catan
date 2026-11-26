@@ -34,9 +34,9 @@ Use `apps/web/src/lib/ui/tokens.css` as the shared palette source; resolve lette
 | Slate / stone / snow       | `#4d6570` / `#82959b` / `#d8e4d9`                      | UI lines, ore, white player                                                |
 | Deep / ocean / surf / foam | `#14383f` / `#20565a` / `#367b78` / `#77aba0`          | Board sea, coast strokes, waves, smoke/highlight details                   |
 | Violet / skin              | `#665572` / `#e4ad7f`                                  | Card/portrait art                                                          |
-| Panel / secondary panel    | `#23343a` / `#2a4044`                                  | HUD panels and default button faces                                        |
-| Text / muted / danger      | `#fff0cc` / `#b9c5ba` / `#ffab99`                      | Body text, secondary text, rejection alerts                                |
-| Modal backdrop             | `#101d25cb`                                            | `ui/PixelModal.svelte` (includes alpha)                                    |
+| Page / panel / raised      | `#111c22` / `#1c2c32` / `#24383d` / `#2c4449`          | `--bg`, `--panel`, `--panel-2`, `--panel-3` (button faces); `--surface-sunk` `#0d171c` for wells |
+| Text / muted / faint / danger | `#fff0cc` / `#b9c5ba` / `#8fa19d` / `#ffab99`       | Body text, secondary text, tertiary labels, rejection alerts               |
+| Modal backdrop             | `#0a1419d9`                                            | `ui/PixelModal.svelte` (includes alpha)                                    |
 | Valid placement            | Ivory dots/dashes; gold on hover/focus                 | `board/Board.svelte`; no dedicated green “valid” token                     |
 | Invalid placement          | No target overlay; danger alert on rejection           | `Board.svelte`, `components/GameTable.svelte`; no red invalid-cell overlay |
 | Selected player            | Foam border, ivory outline, other pieces opacity `.42` | `PlayerRail.svelte`, `Board.svelte`                                        |
@@ -94,7 +94,7 @@ Read paths below relative to `apps/web/src/lib/`. Treat dimensions as logical gr
 
 ## Animation and feedback mapping
 
-Use CSS animations with stepped timing; do not introduce a global sprite FPS/state-machine contract. Read the event sequence in `components/GameTable.svelte`; its transient events drive the board, while persistent state drives resting art.
+Use CSS animations with stepped timing; do not introduce a global sprite FPS/state-machine contract. Use the motion tokens `--dur-1/2/3` and `--step-2/4`. Route changes use a stepped View Transitions cross-fade (`routes/+layout.svelte`), skipped under reduced motion. Read the event sequence in `components/GameTable.svelte`; its transient events drive the board, while persistent state drives resting art.
 
 | Trigger/state           | Existing mapping and timing                                                                                                     | Source                                            |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -137,7 +137,10 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 - Keep five resource cards in `Hand.svelte`, tilted `(index−2)*3°`, with resource totals, VP, remaining pieces, and development-card tray. Keep private values sourced from `view.me`.
 - Use `ActionBar.svelte` for legal roll/end-turn actions and build-mode toggles; use disabled build/buy controls and cost tooltips rather than unactionable placement targets.
 - Use `TradePanel.svelte`'s Settlers and Bank & ports tabs, offer/request stacks, and bank ratio selection; show active trades over the map via `ActiveTrade.svelte`. Close optional panels during forced discard/robber/steal/game-over flows.
-- Reuse `PixelButton`, `PixelPanel`, `PixelModal`, and `PixelTooltip`. Keep square corners, 2px ink borders, timber/inset highlights, and hard pixel shadows; avoid replacing the theme with rounded floating cards.
+- Reuse `PixelButton`, `PixelPanel`, `PixelModal`, `PixelTooltip`, and `TopBar`. Keep square corners, 2px ink borders, inset highlights, and hard pixel shadows; avoid replacing the theme with rounded floating cards.
+- Follow the "Harbor Ledger" chrome rules (`app.css`, `tokens.css`): `.panel` is the quiet default; `.panel-timber` (bark/wood ring) is reserved for the lobby hero/setup, the map chart, and dialogs. Gold is for the primary action, the active player, and the winner only.
+- Use the shared control classes instead of one-off styles: `.btn` with `.btn-primary`, `.btn-ghost`, `.btn-sm`, `.btn-lg`; `.segmented` for exclusive choices (player count, trade tabs, results tabs); `.chip`/`.chip-accent` for status; `input.switch` for on/off settings. Checkboxes, radios, and selects are restyled globally and keep native semantics.
+- Use `TopBar` on every screen: CATAN wordmark left, context chips centre, actions right. Exits read "Home" (to `/`) or "Leave room".
 - Preserve button default/primary/hover/pressed/disabled/`aria-pressed` states in `app.css`: disabled opacity `.56`, primary gold with ink text, keyboard focus 2px gold outline. Preserve explicit selected outlines for cards/portraits.
 - Show parchment tooltips on hover or focus-within, with 5px/8px padding, 168px/48vw maximum width and no pointer interception; retain the coarse-pointer hover restriction.
 - Use native modal dialogs with focus restoration; keep mandatory dialogs non-dismissible when no `onClose` is supplied (`PixelModal.svelte`).
@@ -148,6 +151,7 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 - Use system vector fonts for body/UI: `'Avenir Next', 'Segoe UI', system-ui, sans-serif`; use `ui-monospace, 'SFMono-Regular', Consolas, monospace` for labels. Do not assume a bundled font or `@font-face`: none exists.
 - Use `sprites/PixelWord.svelte` for code-drawn 5×7 uppercase/digit/colon glyphs with a 6-unit advance; keep headings' accessible HTML equivalents because the SVG is `aria-hidden`.
 - Use body `.875rem` and small `.75rem` at standard settings; use 1rem/.875rem for large and 1.125rem/1rem for extra-large. Preserve compact `.9` CSS zoom as the current default (`ui/settings.svelte.ts`, `app.css`).
+- Use the heading classes `.title-1`/`.title-2`/`.title-3` (`--fs-h1`/`--fs-h2`/`--fs-h3`) and `.eyebrow`/`.pixel-label` (`--fs-label`, 11px at standard scale) instead of ad hoc sizes. Avoid new chrome labels below `--fs-label`.
 - Preserve contextual pixel-word sizes: general 9px, map title 11px, table logo 18px, player VP 12px, token number viewport 26×14, lobby logo `clamp(42px,6.5vw,92px)`.
 - Keep resource labels at 9px (8px mobile), count badges 12px, and modal headings 1.55em. Acknowledge exceptions such as 7px trade-card labels; do not claim a universal readable-text minimum is enforced.
 - Use hero hard drop shadows (bark/ink) and small label text shadows from `LobbyShell.svelte`; use currentColor glyph fills elsewhere. Do not add a universal text outline absent from current CSS.
