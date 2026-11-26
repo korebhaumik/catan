@@ -125,7 +125,9 @@ button, a, input, select, summary { touch-action: manipulation; }
 .btn-sm { min-height: 32px; padding: 4px 10px 6px; font-size: var(--small); }
 .btn-lg { min-height: 48px; padding-inline: 18px; font-size: calc(var(--small) * 1.12); }
 .btn-block { width: 100%; }
-.btn-icon { padding-inline: 0; aspect-ratio: 1; }
+.btn-icon { flex: none; width: 40px; height: 40px; min-height: 0; padding: 0; aspect-ratio: 1; }
+.btn-icon > svg { margin-top: -1px; }
+@media (pointer: coarse) { .btn-icon { width: 44px; height: 44px; } }
 
 /* ---------- Segmented control ---------- */
 .segmented {

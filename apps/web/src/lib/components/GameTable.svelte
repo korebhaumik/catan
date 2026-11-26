@@ -10,6 +10,7 @@
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import SettingsButton from '$lib/ui/SettingsButton.svelte';
   import TopBar from '$lib/ui/TopBar.svelte';
+  import PixelIcon from '$lib/ui/PixelIcon.svelte';
   import { devCards, developmentFromEvent, tableAvatar, type AwardNotice } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
   import { playCue, stopEffects } from '$lib/audio/mixer';
@@ -300,15 +301,17 @@
         </div>
       {/snippet}
       {#snippet actions()}
-        {#if phase?.kind !== 'gameOver' && (pauseVote || !roomCode)}
-          <PauseButton compact {paused} vote={pauseVote} disabled={!!connectionLabel} onVote={(vote) => session.setPauseVote(true, vote)} />
-        {/if}
-        {#if onLeave}
-          <PixelButton class="btn-ghost" onclick={onLeave}>Leave room</PixelButton>
-        {:else}
-          <a class="btn btn-ghost" href="/"><span aria-hidden="true">←</span> Home</a>
-        {/if}
-        <SettingsButton />
+        <div class="header-icons">
+          {#if phase?.kind !== 'gameOver' && (pauseVote || !roomCode)}
+            <PauseButton iconOnly {paused} vote={pauseVote} disabled={!!connectionLabel} onVote={(vote) => session.setPauseVote(true, vote)} />
+          {/if}
+          {#if onLeave}
+            <PixelButton class="btn-icon" aria-label="Leave room" title="Leave room" onclick={onLeave}><PixelIcon name="leave" /></PixelButton>
+          {:else}
+            <a class="btn btn-icon" href="/" aria-label="Home" title="Home"><PixelIcon name="home" /></a>
+          {/if}
+          <SettingsButton iconOnly />
+        </div>
       {/snippet}
     </TopBar>
 
@@ -485,6 +488,7 @@
 
 <style>
   .table-shell { max-width: 1760px; padding: 0 24px; margin: 0 auto; }
+  .header-icons { display: flex; align-items: center; gap: 6px; }
   .table-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .table-tags .paused { color: var(--px-coral); border-color: var(--px-clay); }
   .dialog-pause { display: flex; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }

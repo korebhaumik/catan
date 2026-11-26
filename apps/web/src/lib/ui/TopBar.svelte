@@ -53,6 +53,7 @@
   .context { grid-column: 2; }
   nav { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
   nav :global(.btn) { min-height: 36px; padding: 4px 12px 6px; }
+  nav :global(.btn.btn-icon) { min-height: 0; padding: 0; }
   @media (max-width: 670px) {
     .top-bar { grid-template-columns: minmax(0, 1fr) auto; min-height: 60px; gap: 8px 10px; margin-bottom: 12px; padding-block: 8px; }
     .context { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
@@ -63,6 +64,7 @@
     .wordmark span { font-size: 8px; }
     nav { gap: 6px; }
     nav :global(.btn) { padding-inline: 9px; }
+    nav :global(.btn.btn-icon) { padding: 0; }
     .brand { min-width: 0; }
     .lead { display: contents; }
     .meta { grid-column: 1 / -1; grid-row: 2; }
