@@ -348,7 +348,7 @@
               <span>{view.lastDice && !rolling ? view.lastDice[0] + view.lastDice[1] : '—'}</span>
             </div>{/if}
           </header>
-          <div class="map-stage">
+          <div class="map-stage" class:review-stage={finished}>
             {#key view.gameId}
               <Board {view} mode={finished ? 'idle' : mode} {onVertex} {onEdge} {onHex}
                 production={finished ? null : production} built={finished ? null : built} {highlightedPlayerId} />
@@ -532,6 +532,10 @@
   .robber-step { background: var(--px-coral); box-shadow: inset 0 2px 0 #f3b48f; }
   .robber-step .turn-tag { background: var(--px-red); }
   .map-stage { position: relative; }
+  /* With the action bar and hand gone after the game, let the map take the freed height. */
+  @media (min-width: 601px) {
+    .review-stage :global(.board-svg) { height: clamp(358px, calc(100svh / var(--interface-zoom) - 272px), 1200px); }
+  }
   .dev-notices { position: absolute; bottom: 42px; left: 12px; z-index: var(--z-controls); pointer-events: none; }
   .dev-notice { display: flex; align-items: center; gap: 8px; padding: 4px 10px; animation: dev-reveal .22s steps(4, end) both; }
   @keyframes dev-reveal { from { opacity: 0; translate: 0 7px; } }
