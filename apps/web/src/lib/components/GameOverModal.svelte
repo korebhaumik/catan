@@ -211,7 +211,8 @@
   .results-nav button { flex: auto; min-height: 38px; text-align: center; }
   .results-nav button:focus-visible, .results-content:focus-visible { outline-offset: -2px; }
   .short-label { display: none; }
-  .results-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 18px 20px; }
+  /* Inset by the timber frame's 2px inner edge so scrolled rows pass beneath it. */
+  .results-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; margin: 0 2px 2px; padding: 18px 18px 16px; }
   .overview { display: grid; gap: 18px; }
   .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
   h3 { color: var(--px-gold); font-size: var(--fs-h3); }
@@ -268,7 +269,7 @@
     .results-nav button { padding: 2px; }
     .long-label { display: none; }
     .short-label { display: inline; }
-    .results-content { padding: 12px; }
+    .results-content { padding: 12px 10px 10px; }
     .overview { gap: 12px; }
     .final-scores li { grid-template-columns: 1.7em auto minmax(0, 1fr) auto; gap: 8px; min-height: 46px; padding: 6px 10px 8px 8px; }
     .meter { position: absolute; right: 0; bottom: 0; left: 4px; height: 3px; border: 0; background: transparent; }
