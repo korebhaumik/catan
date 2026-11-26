@@ -337,7 +337,7 @@
     <TopBar label="Table navigation" context={toastInHeader ? turnToast : undefined} bind:element={topBar}>
       {#snippet meta()}
         <div class="table-tags">
-          <span class="chip">{roomCode ? `Room ${roomCode}` : 'Local table'}</span>
+          {#if roomCode}<span class="chip">Room {roomCode}</span>{/if}
           <span class="chip chip-accent" class:paused><i class="chip-dot"></i>{paused ? 'Paused' : phaseLabel}</span>
         </div>
       {/snippet}
