@@ -30,7 +30,7 @@
       </div>
       <div class="fan">
         {#each RESOURCES as resource, i (resource)}
-          <div class="card-holder" style:--tilt={`${(i - 2) * 3}deg`} style:--drop={`${Math.abs(i - 2) * 3}px`}>
+          <div class="card-holder" class:empty={view.me.resources[resource] === 0} style:--tilt={`${(i - 2) * 3}deg`} style:--drop={`${Math.abs(i - 2) * 3}px`}>
             <ResourceCard {resource} count={view.me.resources[resource]} />
             {#if gains[resource]}<span class="gain">+{gains[resource]}</span>{/if}
           </div>
@@ -44,7 +44,7 @@
         <span title="Settlements remaining"><PixelSprite name="settlement" scale={1.2} label="Settlements remaining" />{player.settlementsLeft}</span>
         <span title="Cities remaining"><PixelSprite name="city" scale={1.2} label="Cities remaining" />{player.citiesLeft}</span>
       </div>
-      <PixelButton icon="devBack" onclick={() => devOpen = true}>Dev cards <span class="dev-count">{view.me.devCards.length}</span></PixelButton>
+      <PixelButton class="dev-button" icon="devBack" onclick={() => devOpen = true}>Dev cards <span class="dev-count">{view.me.devCards.length}</span></PixelButton>
     </div>
   </section>
 
@@ -96,13 +96,29 @@
   .dev-card p { font-size: var(--small); margin: 4px 0 8px; flex: 1; }
   :global([data-motion='reduced']) .gain { display: none; }
   @media (prefers-reduced-motion: reduce) { .gain { display: none; } }
-  @media (max-width: 560px) {
-    .hand { flex-direction: column; align-items: stretch; gap: 9px; padding: 12px; }
-    .fan { justify-content: center; }
-    .inventory { display: flex; flex-wrap: wrap; justify-content: space-between; }
+  /* Phones: an even row of upright cards with corner counts, and a one-line stats strip. */
+  @media (max-width: 670px) {
+    .hand { container: hand / inline-size; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 10px 12px; }
+    .hand-stack { min-width: 0; }
+    .hand-title { margin-bottom: 8px; }
+    .fan { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; gap: 6px; padding: 7px 4px 4px 0; }
+    .card-holder { width: 100%; max-width: 66px; transform: none; }
+    .card-holder:hover { transform: none; }
+    .card-holder.empty { opacity: .6; }
+    .fan :global(.resource-card) { width: 100%; }
+    .fan :global(.card-label) { overflow: hidden; text-align: center; white-space: nowrap; letter-spacing: .02em; }
+    .fan :global(.card-count) { top: -7px; right: -5px; bottom: auto; min-width: 18px; padding: 1px 2px; font-size: 10px; }
+    .gain { top: -26px; right: auto; left: 50%; translate: -50% 0; font-size: 12px; }
+    .inventory { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; padding: 6px 6px 6px 10px; }
+    .score { gap: 5px; white-space: nowrap; }
+    .score strong { font-size: 1.05em; }
+    .pieces { gap: 10px; }
+    .pieces span { gap: 3px; }
+    .inventory :global(.dev-button) { margin-left: auto; min-height: 32px; padding: 3px 9px 5px; font-size: 12px; }
   }
-  @media (max-width: 359px) {
-    .fan { gap: 3px; }
-    .fan :global(.resource-card) { width: 46px; }
+  /* Too narrow for one line: score and pieces share the first row, the dev button spans the second. */
+  @container hand (max-width: 340px) {
+    .inventory { justify-content: space-between; }
+    .inventory :global(.dev-button) { flex: 1 0 100%; margin-left: 0; }
   }
 </style>
