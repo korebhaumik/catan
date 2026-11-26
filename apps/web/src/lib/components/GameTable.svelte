@@ -315,7 +315,7 @@
       {/snippet}
     </TopBar>
 
-    <!-- Turn guidance floats as a toast on wide screens and sits in flow under the header on phones, so it never covers the map or hand. -->
+    <!-- Turn guidance floats in the top bar on wide screens and sits in flow under the header below that, so it never covers the map or hand. -->
     <div class="turn-toast-region" aria-live="polite">
       {#key guidance}
         <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
@@ -513,14 +513,23 @@
   .chart-title span { color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .14em; }
   .roll-display { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 8px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); }
   .roll-display > span { color: var(--px-gold); font: 850 17px var(--font-label); min-width: 26px; text-align: center; }
-  /* Leave room for the bottom-floating toast (up to three lines) so the hand can scroll clear of it. */
-  @media (max-width: 1360px) { .table-shell { padding-bottom: 112px; } }
   .turn-toast-region {
     position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: calc(var(--z-controls) + 2);
     width: max-content; max-width: min(560px, calc(100% - 24px)); pointer-events: none;
   }
+  /* Below the width where the top bar has room for it beside the brand, chips and icons,
+     the toast sits in flow under the header. Larger text scales need a wider screen first. */
   @media (max-width: 1360px) {
-    .turn-toast-region { top: auto; bottom: 16px; }
+    .turn-toast-region { position: static; translate: none; width: auto; max-width: 720px; margin: 0 auto 14px; display: flex; justify-content: center; }
+  }
+  @media (min-width: 1361px) and (max-width: 1440px) {
+    :global([data-scale='standard']) .turn-toast-region, :global([data-scale='large']) .turn-toast-region, :global([data-scale='extra-large']) .turn-toast-region { position: static; translate: none; width: auto; max-width: 720px; margin: 0 auto 14px; display: flex; justify-content: center; }
+  }
+  @media (min-width: 1441px) and (max-width: 1600px) {
+    :global([data-scale='large']) .turn-toast-region, :global([data-scale='extra-large']) .turn-toast-region { position: static; translate: none; width: auto; max-width: 720px; margin: 0 auto 14px; display: flex; justify-content: center; }
+  }
+  @media (min-width: 1601px) and (max-width: 1680px) {
+    :global([data-scale='extra-large']) .turn-toast-region { position: static; translate: none; width: auto; max-width: 720px; margin: 0 auto 14px; display: flex; justify-content: center; }
   }
   .turn-strip {
     display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 16px 7px 12px;
@@ -531,8 +540,6 @@
   }
   .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 6px 0 2px #070e12; }
   @keyframes toast-in { from { opacity: 0; translate: 0 -12px; } }
-  @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
-  @media (max-width: 1360px) { .turn-strip { animation-name: toast-up; } }
   .turn-tag { flex: none; padding: 2px 6px; color: var(--px-ivory); background: var(--px-bark); font: 800 .8em/1.3 var(--font-label); letter-spacing: .08em; text-transform: uppercase; }
   .robber-step { background: var(--px-coral); box-shadow: inset 0 2px 0 #f3b48f; }
   .robber-step .turn-tag { background: var(--px-red); }
@@ -579,10 +586,9 @@
     .drawers :global(.btn) { flex: 1; }
   }
   @media (max-width: 670px) {
-    .table-shell { padding-bottom: 0; }
     .table-shell :global(.top-bar nav .btn .pixel-sprite) { display: none; }
-    .turn-toast-region { position: static; translate: none; width: auto; max-width: none; margin-bottom: 14px; }
-    .turn-strip { min-height: 36px; gap: 8px; padding: 5px 10px 5px 8px; font-size: 13px; line-height: 1.3; box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 4px 0 2px #070e12; animation-name: toast-in; }
+    .turn-toast-region { display: block; max-width: none; }
+    .turn-strip { min-height: 36px; gap: 8px; padding: 5px 10px 5px 8px; font-size: 13px; line-height: 1.3; box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 4px 0 2px #070e12; }
     .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 4px 0 2px #070e12; }
     .turn-strip.robber-step { box-shadow: inset 0 2px 0 #f3b48f; }
     .turn-strip :global(.pixel-sprite) { flex: none; }
