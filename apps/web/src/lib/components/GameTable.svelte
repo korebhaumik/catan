@@ -312,6 +312,17 @@
       {/snippet}
     </TopBar>
 
+    <!-- Turn guidance floats as a toast on wide screens and sits in flow under the header on phones, so it never covers the map or hand. -->
+    <div class="turn-toast-region" aria-live="polite">
+      {#key guidance}
+        <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
+          <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={1.3} />
+          {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
+          <span>{guidance}</span>
+        </div>
+      {/key}
+    </div>
+
     {#if connectionLabel && !paused}
       <p class="notice" role="status">{connectionLabel}</p>
     {/if}
@@ -402,17 +413,6 @@
         </div>
       </aside>
     </main>
-
-    <!-- Turn guidance floats as a toast so it never covers the map. -->
-    <div class="turn-toast-region" aria-live="polite">
-      {#key guidance}
-        <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
-          <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={1.3} />
-          {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
-          <span>{guidance}</span>
-        </div>
-      {/key}
-    </div>
 
     <footer><span class="mouse-hint">SCROLL TO ZOOM · DRAG TO PAN · ARROWS TO MOVE</span><span class="touch-hint">PINCH TO ZOOM · DRAG TO PAN</span>
       {#if session.canRestart !== false && phase?.kind !== 'gameOver'}
@@ -509,7 +509,8 @@
   .chart-title span { color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .14em; }
   .roll-display { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 8px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); }
   .roll-display > span { color: var(--px-gold); font: 850 17px var(--font-label); min-width: 26px; text-align: center; }
-  @media (max-width: 1360px) { .table-shell { padding-bottom: 72px; } }
+  /* Leave room for the bottom-floating toast (up to three lines) so the hand can scroll clear of it. */
+  @media (max-width: 1360px) { .table-shell { padding-bottom: 112px; } }
   .turn-toast-region {
     position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: calc(var(--z-controls) + 2);
     width: max-content; max-width: min(560px, calc(100% - 24px)); pointer-events: none;
@@ -574,14 +575,19 @@
     .drawers :global(.btn) { flex: 1; }
   }
   @media (max-width: 670px) {
+    .table-shell { padding-bottom: 0; }
     .table-shell :global(.top-bar nav .btn .pixel-sprite) { display: none; }
+    .turn-toast-region { position: static; translate: none; width: auto; max-width: none; margin-bottom: 14px; }
+    .turn-strip { min-height: 36px; gap: 8px; padding: 5px 10px 5px 8px; font-size: 13px; line-height: 1.3; box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 4px 0 2px #070e12; animation-name: toast-in; }
+    .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 4px 0 2px #070e12; }
+    .turn-strip.robber-step { box-shadow: inset 0 2px 0 #f3b48f; }
+    .turn-strip :global(.pixel-sprite) { flex: none; }
+    .turn-tag { white-space: nowrap; }
   }
   @media (max-width: 560px) {
     .table-shell { padding: 0 10px; }
     .review-bar { padding-inline: 7px; }
     .review-bar :global(.btn) { padding-inline: 7px; }
-    .turn-strip { padding-inline: 8px; }
-    .turn-toast-region { bottom: 10px; }
     .turn-tag { white-space: nowrap; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
   }
 </style>
