@@ -4,8 +4,9 @@
   import PixelWord from '$lib/sprites/PixelWord.svelte';
 
   // The shared header for the lobby, online harbor, and game table.
-  let { context, actions, label = 'Main navigation', href = '/' }: {
+  let { context, meta, actions, label = 'Main navigation', href = '/' }: {
     context?: Snippet;
+    meta?: Snippet;
     actions?: Snippet;
     label?: string;
     href?: string;
@@ -13,6 +14,7 @@
 </script>
 
 <header class="top-bar">
+  <div class="lead">
   <a {href} class="brand" aria-label="Catan home">
     <span class="crest"><PixelSprite name="ship" scale={1.6} /></span>
     <span class="wordmark">
@@ -20,6 +22,8 @@
       <span>The Island Table</span>
     </span>
   </a>
+  {#if meta}<div class="meta">{@render meta()}</div>{/if}
+  </div>
   {#if context}<div class="context">{@render context()}</div>{/if}
   <nav aria-label={label}>
     {#if actions}{@render actions()}{/if}
@@ -32,6 +36,8 @@
     min-height: 72px; margin-bottom: 20px; border-bottom: 2px solid var(--line-soft);
     box-shadow: 0 1px 0 #00000059;
   }
+  .lead { display: flex; align-items: center; gap: 18px; min-width: 0; }
+  .meta { display: flex; min-width: 0; }
   .brand { display: flex; align-items: center; gap: 12px; width: fit-content; color: var(--px-gold); text-decoration: none; }
   .crest {
     display: grid; place-items: center; width: 42px; height: 40px;
@@ -58,6 +64,8 @@
     nav { gap: 6px; }
     nav :global(.btn) { padding-inline: 9px; }
     .brand { min-width: 0; }
+    .lead { display: contents; }
+    .meta { grid-column: 1 / -1; grid-row: 2; }
   }
   @media (max-width: 440px) {
     .wordmark span { display: none; }

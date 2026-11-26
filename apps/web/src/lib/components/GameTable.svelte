@@ -293,7 +293,7 @@
   <AwardAnnouncement notice={awardNotice} />
   <div class="table-shell">
     <TopBar label="Table navigation">
-      {#snippet context()}
+      {#snippet meta()}
         <div class="table-tags">
           <span class="chip">{roomCode ? `Room ${roomCode}` : 'Local table'}</span>
           <span class="chip chip-accent" class:paused><i class="chip-dot"></i>{paused ? 'Paused' : phaseLabel}</span>
@@ -348,12 +348,6 @@
               <span>{view.lastDice && !rolling ? view.lastDice[0] + view.lastDice[1] : '—'}</span>
             </div>{/if}
           </header>
-          <div class="turn-strip" class:robber-step={moveRobber} aria-live="polite">
-            <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={1.3} />
-            {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
-            <span>{guidance}</span>
-          </div>
-
           <div class="map-stage">
             {#key view.gameId}
               <Board {view} mode={finished ? 'idle' : mode} {onVertex} {onEdge} {onHex}
@@ -408,6 +402,17 @@
         </div>
       </aside>
     </main>
+
+    <!-- Turn guidance floats as a toast so it never covers the map. -->
+    <div class="turn-toast-region" aria-live="polite">
+      {#key guidance}
+        <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
+          <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={1.3} />
+          {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
+          <span>{guidance}</span>
+        </div>
+      {/key}
+    </div>
 
     <footer><span class="mouse-hint">SCROLL TO ZOOM · DRAG TO PAN · ARROWS TO MOVE</span><span class="touch-hint">PINCH TO ZOOM · DRAG TO PAN</span>
       {#if session.canRestart !== false && phase?.kind !== 'gameOver'}
@@ -504,7 +509,25 @@
   .chart-title span { color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .14em; }
   .roll-display { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 8px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); }
   .roll-display > span { color: var(--px-gold); font: 850 17px var(--font-label); min-width: 26px; text-align: center; }
-  .turn-strip { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 14px; color: var(--px-ink); background: var(--px-paper); border-block: 2px solid var(--px-bark); box-shadow: inset 0 2px 0 var(--px-ivory); font-size: var(--small); font-weight: 700; }
+  @media (max-width: 1360px) { .table-shell { padding-bottom: 72px; } }
+  .turn-toast-region {
+    position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: calc(var(--z-controls) + 2);
+    width: max-content; max-width: min(560px, calc(100% - 24px)); pointer-events: none;
+  }
+  @media (max-width: 1360px) {
+    .turn-toast-region { top: auto; bottom: 16px; }
+  }
+  .turn-strip {
+    display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 16px 7px 12px;
+    color: var(--px-ink); background: var(--px-paper); border: 2px solid var(--px-ink);
+    box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 6px 0 2px #070e12;
+    font-size: var(--small); font-weight: 700; line-height: 1.35;
+    animation: toast-in var(--dur-3) var(--step-4) both;
+  }
+  .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 6px 0 2px #070e12; }
+  @keyframes toast-in { from { opacity: 0; translate: 0 -12px; } }
+  @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
+  @media (max-width: 1360px) { .turn-strip { animation-name: toast-up; } }
   .turn-tag { flex: none; padding: 2px 6px; color: var(--px-ivory); background: var(--px-bark); font: 800 .8em/1.3 var(--font-label); letter-spacing: .08em; text-transform: uppercase; }
   .robber-step { background: var(--px-coral); box-shadow: inset 0 2px 0 #f3b48f; }
   .robber-step .turn-tag { background: var(--px-red); }
@@ -553,7 +576,8 @@
     .table-shell { padding: 0 10px; }
     .review-bar { padding-inline: 7px; }
     .review-bar :global(.btn) { padding-inline: 7px; }
-    .turn-strip { padding-inline: 6px; }
+    .turn-strip { padding-inline: 8px; }
+    .turn-toast-region { bottom: 10px; }
     .turn-tag { white-space: nowrap; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
   }
 </style>
