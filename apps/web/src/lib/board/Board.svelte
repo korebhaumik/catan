@@ -159,14 +159,16 @@
   const currents = [0, 1, 2].map((phase) => waves.filter((_, index) => index % 3 === phase));
   const leaves = Array.from({ length: 12 }, (_, i) => ({ x: (i * 89 % 710) - 355, y: (i * 67 % 510) - 255 }));
 
-  let robber = $state<{ x: number; y: number; dx: number; dy: number; moved: boolean }>();
+  // Stand the robber above the number token so the blocked number stays readable.
+  const ROBBER_LIFT = 34;
+  let robber = $state<{ x: number; y: number; dx: number; dy: number; moved: boolean; lift: number }>();
   $effect(() => {
     const hex = map.hexes.find((tile) => tile.id === board.robberHex);
     if (!hex) return;
     const x = hex.x * radius, y = hex.y * radius;
     const last = untrack(() => robber);
     if (last?.x === x && last.y === y) return;
-    robber = { x, y, dx: (last?.x ?? x) - x, dy: (last?.y ?? y) - y, moved: !!last };
+    robber = { x, y, dx: (last?.x ?? x) - x, dy: (last?.y ?? y) - y, moved: !!last, lift: hex.token === null ? 0 : ROBBER_LIFT };
   });
 </script>
 
@@ -206,7 +208,7 @@
             fill="var(--px-bark)" stroke="var(--px-foam)" stroke-width="7" stroke-linejoin="round" />
         {/each}
       </g>
-      {#each map.hexes as hex (hex.id)}<HexTile {hex} {radius} />{/each}
+      {#each map.hexes as hex (hex.id)}<HexTile {hex} {radius} blocked={hex.id === board.robberHex} />{/each}
 
       {#if production}
         {#key production.seq}
@@ -291,8 +293,10 @@
         {#key `${robber.x},${robber.y}`}
           <g class="robber" transform={`translate(${robber.x} ${robber.y})`}>
             <g class:hop={robber.moved} style={`--dx:${robber.dx}px;--dy:${robber.dy}px`}>
-              <ellipse cy="9" rx="16" ry="4" fill="var(--px-ink)" opacity=".46" />
-              <PixelSprite name="robber" scale={2.2} x={-17} y={-25} label="Robber" class="robber-idle" />
+              <g transform={`translate(0 ${-robber.lift})`}>
+                <ellipse cy="9" rx="16" ry="4" fill="var(--px-ink)" opacity=".46" />
+                <PixelSprite name="robber" scale={2.2} x={-17} y={-25} label="Robber" class="robber-idle" />
+              </g>
             </g>
           </g>
         {/key}
@@ -311,7 +315,7 @@
           role="button" tabindex="0" aria-label={`Move robber to ${hex.terrain}${hex.token ? ` ${hex.token}` : ''}`}
           onclick={(event) => clicked(event, () => onHex(hex.id))} onkeydown={(event) => activate(event, () => onHex(hex.id))}>
           <use href="#hex-shape" />
-          <PixelSprite name="robber" scale={2} x={-16} y={-22} class="ghost" />
+          <PixelSprite name="robber" scale={2} x={-16} y={-22 - (hex.token === null ? 0 : ROBBER_LIFT)} class="ghost" />
         </g>
       {/each}
 
