@@ -2,9 +2,7 @@
   import type { Snippet } from 'svelte';
   import type { SpriteName } from '$lib/sprites/art';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
-  import { onMount } from 'svelte';
-
-  let { title, eyebrow, icon, onClose, children, heading, wide = false }: {
+  let { title, eyebrow, icon, onClose, children, heading, class: className = '', wide = false, open = true }: {
     title: string;
     eyebrow?: string;
     icon?: SpriteName;
@@ -12,22 +10,26 @@
     children: Snippet;
     heading?: Snippet<[titleId: string, title: string]>;
     wide?: boolean;
+    open?: boolean;
+    class?: string;
   } = $props();
 
-  let dialog: HTMLDialogElement;
+  let dialog = $state<HTMLDialogElement>();
   const titleId = $props.id();
-  onMount(() => {
+  $effect(() => {
+    if (!open || !dialog) return;
+    const modal = dialog;
     const previous = document.activeElement;
-    dialog.showModal();
+    modal.showModal();
     return () => {
-      dialog.close();
+      modal.close();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
   });
 </script>
 
 <dialog bind:this={dialog} aria-labelledby={titleId}
-  class:wide class="fixed pixel-modal panel frame-corners pixel-enter"
+  class:wide class={`fixed pixel-modal panel frame-corners pixel-enter ${className}`}
   oncancel={(event) => { event.preventDefault(); onClose?.(); }}>
   {#if heading}
     {@render heading(titleId, title)}

@@ -20,7 +20,8 @@
   <h2 class="pixel-section-title"><PixelSprite name="crown" scale={1} /><PixelWord text="SETTLERS" /><span class="sr-only">Settlers</span></h2>
   {#each view.players as player (player.id)}
     {@const mine = player.id === view.viewerId}
-    {@const vp = mine ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints}
+    {@const vp = view.results?.players[player.id]?.vp.total
+      ?? (mine ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints)}
     <article class="settler" class:active={player.id === activeId} class:highlighted={player.id === highlightedPlayerId} style={pieceStyle(player.color)}>
       <div class="player-main">
         <div class="portrait"><PixelSprite name={tableAvatar(player.color)} scale={2.5} /></div>

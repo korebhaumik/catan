@@ -28,10 +28,10 @@ for (const hidden of [true, false]) {
     game.update(finished);
     const standings = page.getByRole('dialog', { name: 'Boris wins' }).locator('.final-scores li');
     await expect(standings).toHaveCount(3);
-    await expect(standings.nth(0)).toContainText(hidden ? '5 VP' : '6 VP');
+    await expect(standings.nth(0)).toContainText('6 VP');
     await expect(standings.nth(1)).toContainText('Player');
     await expect(standings.nth(1)).toContainText('4 VP');
-    await expect(standings.nth(2)).toContainText(hidden ? '2 VP' : '3 VP');
+    await expect(standings.nth(2)).toContainText('3 VP');
     await page.screenshot({ path: testInfo.outputPath('vp-standings.png') });
   });
 }

@@ -65,6 +65,7 @@ interface Room {
   status: RoomStatus;
   createdAt: number;
   startedAt: number | null;
+  matchDurationMs: number | null;
   config: Partial<GameConfig>;
   boardSeed: string;
   turnSeconds: number;
@@ -277,6 +278,7 @@ export class RoomManager {
       status: 'lobby',
       createdAt: Date.now(),
       startedAt: null,
+      matchDurationMs: null,
       config: this.normalizeConfig(config),
       boardSeed: '',
       turnSeconds: 0,
@@ -474,6 +476,7 @@ export class RoomManager {
     room.botTradeTurn = 0;
     room.botTradeUntil = 0;
     room.startedAt = Date.now();
+    room.matchDurationMs = null;
     room.commands = [];
     room.seenCommandIds.clear();
     this.onLog(`Room ${room.code} started with ${gamePlayers.length} players`);
@@ -617,6 +620,7 @@ export class RoomManager {
   private afterGameChange(room: Room): void {
     if (room.game?.phase.kind === 'gameOver' && room.status !== 'finished') {
       room.status = 'finished';
+      if (room.startedAt !== null) room.matchDurationMs = Math.max(0, Date.now() - room.startedAt);
       this.clearGameTimers(room);
       this.onLog(`Room ${room.code} finished. Winner: ${room.game.winnerId}`);
     }
@@ -801,6 +805,7 @@ export class RoomManager {
   private sendViewTo(session: Session, room: Room): void {
     if (!room.game) return;
     const view = toView(room.game, session.playerId);
+    if (room.matchDurationMs !== null) view.matchDurationMs = room.matchDurationMs;
     view.players = view.players.map((player) => {
       const roomPlayer = room.players.find((candidate) => candidate.id === player.id);
       return { ...player, connected: roomPlayer?.connected ?? player.connected };

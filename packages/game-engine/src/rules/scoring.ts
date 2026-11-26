@@ -18,7 +18,7 @@ export function calculateVictoryPoints(state: GameState, playerId: PlayerId): nu
   return calculatePublicVictoryPoints(state, playerId) + hiddenVictoryPoints;
 }
 
-export function longestRoadLength(state: GameState, playerId: PlayerId): number {
+export function longestRoadLength(state: Pick<GameState, 'board'>, playerId: PlayerId): number {
   const board = state.board;
   const playerEdges = Object.entries(board.roads)
     .filter(([, owner]) => owner === playerId)

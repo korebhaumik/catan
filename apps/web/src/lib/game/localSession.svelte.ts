@@ -54,6 +54,7 @@ export class LocalGameSession implements GameSession {
 
   readonly humanId = 'human';
   private state: GameState;
+  private startedAt = Date.now();
   private botTimer: ReturnType<typeof setTimeout> | undefined;
   private turnTimer: ReturnType<typeof setTimeout> | undefined;
   private deadline = $state<number | null>(null);
@@ -130,6 +131,7 @@ export class LocalGameSession implements GameSession {
     this.pausedAt = null;
     this.botTradeUntil = 0;
     this.humanName = humanName;
+    this.startedAt = Date.now();
     this.state = this.createState(humanName);
     this.error = null;
     this.lastMessage = '';
@@ -163,7 +165,9 @@ export class LocalGameSession implements GameSession {
   }
 
   private refresh(): void {
-    this.view = toView(this.state, this.humanId);
+    const view = toView(this.state, this.humanId);
+    if (view.phase.kind === 'gameOver') view.matchDurationMs = Math.max(0, Date.now() - this.startedAt);
+    this.view = view;
     const latest = this.view.log.at(-1);
     if (latest) this.lastMessage = latest.message;
   }

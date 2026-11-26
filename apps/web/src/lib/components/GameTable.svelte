@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { BOARD_MAPS, canOfferToActiveBot, defaultBoardMap } from '@catan/game-engine';
   import type { DevCardInstance, DevCardType, EdgeId, GameEvent, HexId, PlayerId, Resource, ResourceMap, VertexId } from '@catan/game-engine';
   import type { GameSession } from '$lib/game/session';
@@ -45,12 +45,17 @@
   let tradePopup: HTMLElement | undefined = $state();
   let drawer = $state<'settlers' | 'journal' | null>(null);
   let highlightedPlayerId = $state<PlayerId | null>(null);
+  let reviewedGame = $state<string | null>(null);
+  let resultsControl = $state<HTMLElement>();
 
   const view = $derived(session.view);
   const pause = $derived(session.pause);
   const paused = $derived(pause?.paused ?? false);
   const pauseVote = $derived(pause?.vote);
   const phase = $derived(view?.phase);
+  const finished = $derived(phase?.kind === 'gameOver');
+  const reviewing = $derived(finished && reviewedGame === view?.gameId);
+  const reviewWinner = $derived(view?.players.find((player) => player.id === view?.winnerId));
   const active = $derived(phase?.kind === 'setup' ? view?.players[phase.seatIndex]
     : view?.players.find((player) => player.id === view?.turn.playerId));
   const myTurn = $derived(active?.id === view?.viewerId);
@@ -75,7 +80,7 @@
     if (phase.kind === 'discard') return discardAmount ? `Choose ${discardAmount} resources to discard.` : 'Waiting for settlers to discard.';
     if (phase.kind === 'robber') return moveRobber ? 'Move the robber to a highlighted tile.' : 'Waiting for the robber to move.';
     if (phase.kind === 'steal') return stealTargets.length ? 'Choose a player to rob.' : 'The robber is choosing a target.';
-    if (phase.kind === 'gameOver') return 'The final standings are in.';
+    if (phase.kind === 'gameOver') return 'Pan or zoom to inspect the map.';
     if (!myTurn) {
       if (view && canOfferToActiveBot(view, view.viewerId)) return `You can offer a trade to ${active?.name ?? 'the active settler'}.`;
       return `${active?.name ?? 'A settler'} is taking their turn.`;
@@ -267,6 +272,12 @@
     highlightedPlayerId = highlightedPlayerId === playerId ? null : playerId;
     if (drawer === 'settlers') drawer = null;
   }
+
+  async function reviewBoard() {
+    reviewedGame = view?.gameId ?? null;
+    await tick();
+    resultsControl?.querySelector('button')?.focus();
+  }
 </script>
 
 {#snippet pauseControl()}
@@ -310,9 +321,19 @@
       {#key session.error}<p class="notice error" role="alert">{session.error}</p>{/key}
     {/if}
 
+    {#if reviewing}
+      <div class="review-bar" bind:this={resultsControl}>
+        <div class="review-summary">
+          <PixelSprite name="compass" scale={1.4} />
+          <div><strong>Board review</strong>{#if reviewWinner}<span>{reviewWinner.name} won</span>{/if}</div>
+        </div>
+        <PixelButton primary icon="crown" onclick={() => { reviewedGame = null; }}>Show Results</PixelButton>
+      </div>
+    {/if}
+
     <main class="table-grid" inert={paused}>
       <aside class="settlers desktop-rail" aria-label="Settlers">
-        <PlayerRail {view} activeId={active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
+        <PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
         <div class="table-stamp"><PixelSprite name="compass" scale={1} /><span>FIRST TO {view.config.victoryPoints} VP</span></div>
       </aside>
 
@@ -323,21 +344,22 @@
               <PixelWord text="ISLAND MAP" /><h1 class="sr-only">Island map</h1>
               <span>{BOARD_MAPS[view.config.mapId ?? defaultBoardMap(view.config.playerCount)].name.toUpperCase()} · {view.config.playerCount} SETTLERS</span>
             </div>
-            <div class="roll-display">
+            {#if !finished}<div class="roll-display">
               {#if session.turnDeadline != null}<TurnClock deadline={session.turnDeadline} />{/if}
               <Dice dice={view.lastDice} {rolling} {rollKey} />
               <span>{view.lastDice && !rolling ? view.lastDice[0] + view.lastDice[1] : '—'}</span>
-            </div>
+            </div>{/if}
           </header>
           <div class="turn-strip" class:robber-step={moveRobber} aria-live="polite">
-            <PixelSprite name={moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={1.3} />
-            <span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>
+            <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={1.3} />
+            {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
             <span>{guidance}</span>
           </div>
 
           <div class="map-stage">
             {#key view.gameId}
-              <Board {view} {mode} {onVertex} {onEdge} {onHex} {production} {built} {highlightedPlayerId} />
+              <Board {view} mode={finished ? 'idle' : mode} {onVertex} {onEdge} {onHex}
+                production={finished ? null : production} built={finished ? null : built} {highlightedPlayerId} />
             {/key}
             {#if view.trade && !forced}
               <aside class="trade-popup panel frame-corners" aria-label="Active trade" tabindex="-1" bind:this={tradePopup}>
@@ -347,7 +369,7 @@
               </aside>
             {/if}
             <div class="dev-notices" role="status">
-              {#if devNotice}
+              {#if devNotice && !finished}
                 {#key devNotice.seq}
                   <div class="dev-notice panel">
                     <PixelSprite name={devCards[devNotice.type].art} scale={2} />
@@ -357,7 +379,8 @@
               {/if}
             </div>
           </div>
-          <ActionBar {view} {mode}
+          {#if !finished}
+            <ActionBar {view} {mode}
             onRoll={() => session.send({ type: 'rollDice' })}
             onEndTurn={() => session.send({ type: 'endTurn' })}
             onBuild={(kind) => mode = mode === kind ? 'idle' : kind}
@@ -366,9 +389,10 @@
               if (view.trade) tradePopup?.focus();
               else tradeOpen = true;
             }} />
+          {/if}
         </div>
 
-        <Hand {view} onPlay={onPlayDevCard} {gains} {forced} />
+        {#if !finished}<Hand {view} onPlay={onPlayDevCard} {gains} {forced} />{/if}
         <nav class="drawers" aria-label="Table panels">
           <PixelButton icon="crown" onclick={() => drawer = 'settlers'}>Settlers</PixelButton>
           <PixelButton icon="book" onclick={() => drawer = 'journal'}>Log &amp; build costs</PixelButton>
@@ -394,9 +418,9 @@
     </footer>
   </div>
 
-  {#if drawer && !forced}
+  {#if drawer && (!forced || finished)}
     <PixelModal title={drawer === 'settlers' ? 'Settlers' : 'Captain’s desk'} icon={drawer === 'settlers' ? 'crown' : 'book'} onClose={() => drawer = null}>
-      {#if drawer === 'settlers'}<PlayerRail {view} activeId={active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
+      {#if drawer === 'settlers'}<PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
       {:else}
         <div class="ledger">
           <EventLog {view} />
@@ -404,7 +428,7 @@
           <BuildCosts />
         </div>
       {/if}
-      {@render pauseControl()}
+      {#if !finished}{@render pauseControl()}{/if}
     </PixelModal>
   {/if}
 
@@ -448,9 +472,11 @@
       onResume={(vote) => session.setPauseVote(false, vote)} />
   {/if}
 
-  {#if phase?.kind === 'gameOver'}
-    <GameOverModal {view} {onRestart} restartLabel={roomCode ? session.restartLabel : 'Play again'}
-      canRestart={session.canRestart !== false} {onDownloadReplay} {onLeave} />
+  {#if finished}
+    {#key view.gameId}
+      <GameOverModal {view} open={!reviewing} onViewBoard={reviewBoard} {onRestart} restartLabel={roomCode ? session.restartLabel : 'Play again'}
+        canRestart={session.canRestart !== false} {onDownloadReplay} {onLeave} />
+    {/key}
   {/if}
 {/if}
 
@@ -459,6 +485,16 @@
   .masthead { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 76px; border-bottom: 2px solid var(--line); margin-bottom: 16px; }
   .brand, .brand-crest, nav, .table-tags { display: flex; align-items: center; gap: 10px; }
   .dialog-pause { display: flex; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .review-bar {
+    position: sticky; top: 6px; z-index: calc(var(--z-controls) + 1); margin-bottom: 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px;
+    border: 1px solid var(--px-wood); background: var(--px-deep); box-shadow: 0 3px var(--px-ink);
+  }
+  .review-summary { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .review-summary > div { min-width: 0; }
+  .review-summary strong, .review-summary span { display: block; line-height: 1.3; overflow-wrap: anywhere; }
+  .review-summary span { color: var(--muted); font-size: var(--small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .review-bar :global(.btn) { flex: none; }
   .brand-crest { justify-content: center; width: 46px; height: 42px; background: var(--px-deep); border: 2px solid var(--px-wood); box-shadow: inset 0 0 0 2px var(--px-ink); }
   .brand > div:last-child { display: grid; gap: 4px; }
   .brand :global(.pixel-word) { height: 18px; color: var(--px-gold); }
@@ -528,6 +564,8 @@
   }
   @media (max-width: 560px) {
     .table-shell { padding: 0 10px; }
+    .review-bar { padding-inline: 7px; }
+    .review-bar :global(.btn) { padding-inline: 7px; }
     .turn-strip { padding-inline: 6px; }
     .turn-tag { white-space: nowrap; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
   }

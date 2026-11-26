@@ -236,6 +236,14 @@ describe('engine simulation', () => {
       if (result.ok) replay = result.state;
     }
     expect(stateHash(replay)).toBe(stateHash(first.state));
+    const results = toView(first.state, null).results!;
+    expect(results).toEqual(toView(replay, null).results);
+    expect(results.dice.reduce((sum, count) => sum + count, 0)).toBe(
+      first.state.log.filter((event) => event.type === 'diceRolled').length,
+    );
+    expect(results.progression.map((point) => point.turn)).toEqual(
+      Array.from({ length: first.state.turnNumber + 1 }, (_, turn) => turn),
+    );
   });
 
   it('completes a batch of bot games without stalling', () => {

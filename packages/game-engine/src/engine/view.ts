@@ -13,6 +13,7 @@ import {
 } from '../rules/scoring';
 import { countPlayerSettlements, countPlayerCities, countPlayerRoads, PIECE_LIMITS } from '../rules/placement';
 import { getLegalHints } from './legal';
+import { summarizeMatch } from './matchStats';
 
 function publicPlayer(state: GameState, playerId: PlayerId): PublicPlayer {
   const player = state.players.find((candidate) => candidate.id === playerId);
@@ -37,9 +38,11 @@ function publicPlayer(state: GameState, playerId: PlayerId): PublicPlayer {
 }
 
 function redactEvent(event: GameEvent, viewerId: PlayerId | null): GameEvent {
-  if (!event.privateTo) return event;
-  if (viewerId && event.privateTo.includes(viewerId)) return event;
-  const { data: _data, privateTo: _privateTo, ...publicEvent } = event;
+  const { resultsOnly: _resultsOnly, ...visible } = event;
+  if (!visible.privateTo || (viewerId && visible.privateTo.includes(viewerId))) {
+    return event.resultsOnly ? visible : event;
+  }
+  const { data: _data, privateTo: _privateTo, ...publicEvent } = visible;
   return publicEvent;
 }
 
@@ -83,5 +86,6 @@ export function toView(state: GameState, viewerId: PlayerId | null): GameView {
     log: state.log.map((event) => redactEvent(event, viewerId)),
     legal: getLegalHints(state, viewerId),
     winnerId: state.winnerId,
+    ...(state.phase.kind === 'gameOver' ? { results: summarizeMatch(state) } : {}),
   };
 }
