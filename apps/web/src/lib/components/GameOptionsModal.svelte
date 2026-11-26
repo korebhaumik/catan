@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { BOARD_MAP_IDS, BOARD_MAPS, defaultBoardMap, MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, supportsBoardMap, type TableSize } from '@catan/game-engine';
   import { MAX_BOARD_SEED_LENGTH, MAX_TURN_SECONDS } from '@catan/protocol';
   import type { VoyageOptions } from '$lib/game/voyageOptions';
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import PixelModal from '$lib/ui/PixelModal.svelte';
+  import MapPreview from '$lib/board/MapPreview.svelte';
 
   let { options, playerCount, bots, onSave, onClose }: {
     options: VoyageOptions;
@@ -14,6 +16,13 @@
   } = $props();
 
   const id = $props.id();
+  const randomSeed = () => `isle-${Math.random().toString(36).slice(2, 8)}`;
+  // Live preview state. The form still saves through FormData, as before.
+  let mapChoice = $state(untrack(() => options.mapId ?? defaultBoardMap(playerCount)));
+  let seedText = $state(untrack(() => options.seed));
+  let sample = $state(randomSeed());
+  const previewSeed = $derived(seedText.trim() || sample);
+  const fixedSeed = $derived(seedText.trim().length > 0);
 
   function save(event: SubmitEvent) {
     event.preventDefault();
@@ -34,7 +43,7 @@
   }
 </script>
 
-<PixelModal title="Board & bot options" eyebrow="Game settings" icon="compass" wide {onClose}>
+<PixelModal title="Board & bot options" eyebrow="Game settings" icon="compass" wide class="options-modal" {onClose}>
   <form onsubmit={save}>
     <fieldset>
       <legend class="pixel-label">Game rules</legend>
@@ -59,10 +68,10 @@
     </fieldset>
 
     <fieldset>
-      <legend class="pixel-label">Island &amp; crew</legend>
+      <legend class="pixel-label">Island</legend>
       <label class="field">
         <span>Board map</span>
-        <select name="map" value={options.mapId ?? defaultBoardMap(playerCount)}>
+        <select name="map" bind:value={mapChoice}>
           {#each BOARD_MAP_IDS as mapId (mapId)}
             {@const map = BOARD_MAPS[mapId]}
             <option value={mapId} disabled={!supportsBoardMap(mapId, playerCount)}>
@@ -73,9 +82,30 @@
       </label>
       <label class="field">
         <span>World seed (optional)</span>
-        <input name="seed" value={options.seed} maxlength={MAX_BOARD_SEED_LENGTH} placeholder="Random each voyage" />
+        <input name="seed" bind:value={seedText} maxlength={MAX_BOARD_SEED_LENGTH} placeholder="Random each voyage" />
       </label>
       <p class="muted">Reuse the same map, board size, and seed to get the same tiles, numbers, and ports.</p>
+    </fieldset>
+
+    <aside class="preview" aria-labelledby={`${id}-preview`}>
+      <h3 class="eyebrow" id={`${id}-preview`}>Island preview</h3>
+      <MapPreview mapId={mapChoice} seed={previewSeed} {playerCount}
+        label={`${BOARD_MAPS[mapChoice].name} map preview for ${playerCount} players${fixedSeed ? `, seed ${seedText.trim()}` : ''}`} />
+      <div class="preview-meta">
+        <span class="chip">{BOARD_MAPS[mapChoice].name} · {playerCount} settlers</span>
+        <span class="chip" class:chip-accent={fixedSeed}>{fixedSeed ? `Seed ${seedText.trim()}` : 'Sample island'}</span>
+      </div>
+      <p class="muted preview-note" aria-live="polite">{fixedSeed
+        ? 'Your game will use exactly this island.'
+        : 'Each voyage is random. Keep this island to play on it.'}</p>
+      <div class="preview-actions">
+        <PixelButton class="btn-sm" icon="compass" onclick={() => { seedText = ''; sample = randomSeed(); }}>{fixedSeed ? 'Random island' : 'Shuffle'}</PixelButton>
+        {#if !fixedSeed}<PixelButton class="btn-sm" icon="ship" onclick={() => seedText = sample}>Keep this island</PixelButton>{/if}
+      </div>
+    </aside>
+
+    <fieldset>
+      <legend class="pixel-label">Crew</legend>
       {#if bots.length}
         <div class="fields">
           {#each bots as bot, i (bot.id)}
@@ -97,10 +127,21 @@
 <style>
   form, .field, .toggles { display: grid; gap: 6px; }
   form { gap: 16px; }
+  :global(.pixel-modal.wide.options-modal) { width: min(calc(100% - 32px), 980px); }
+  @media (min-width: 860px) {
+    form { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); column-gap: 24px; align-items: start; }
+    fieldset { grid-column: 1; }
+    .preview { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 0; }
+    .actions { grid-column: 1 / -1; }
+  }
+  .preview { display: grid; gap: 10px; min-width: 0; }
+  .preview-meta, .preview-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .preview-actions :global(.btn) { flex: 1; }
+  .preview-note { margin: 0; }
   fieldset { min-width: 0; display: grid; gap: 10px; }
   fieldset .muted { margin: -2px 0 2px; }
   legend { margin-bottom: 10px; color: var(--px-gold); }
-  fieldset + fieldset { padding-top: 16px; border-top: 2px solid var(--line-soft); }
+  fieldset:not(:first-child) { padding-top: 16px; border-top: 2px solid var(--line-soft); }
   .field > span { color: var(--muted); font-size: var(--small); font-weight: 650; }
   .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
   .field input { width: 100%; }
