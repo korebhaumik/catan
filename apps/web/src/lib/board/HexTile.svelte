@@ -3,12 +3,14 @@
   import { terrains } from '$lib/sprites/terrain';
   import PixelWord from '$lib/sprites/PixelWord.svelte';
 
-  let { hex, radius, blocked = false }: { hex: Hex; radius: number; blocked?: boolean } = $props();
+  // part="token" redraws only the number token, used to keep it in front of the robber.
+  let { hex, radius, blocked = false, part = 'all' }: { hex: Hex; radius: number; blocked?: boolean; part?: 'all' | 'token' } = $props();
   const art = $derived(terrains[hex.terrain][Math.abs(hex.q * 2 + hex.r) % 3]);
   const pips = $derived(hex.token === null ? 0 : 6 - Math.abs(7 - hex.token));
 </script>
 
-<g class="hex-tile" transform={`translate(${hex.x * radius} ${hex.y * radius})`}>
+<g class={part === 'all' ? 'hex-tile' : 'token-overlay'} transform={`translate(${hex.x * radius} ${hex.y * radius})`} pointer-events={part === 'token' ? 'none' : undefined}>
+  {#if part === 'all'}
   <title>{hex.terrain}{hex.token !== null ? ` · ${hex.token}` : ''}{blocked ? ' · blocked by the robber' : ''}</title>
   <g clip-path="url(#terrain-cut)">
     <svg x={-Math.sqrt(3) * radius / 2} y={-radius} width={Math.sqrt(3) * radius} height={radius * 2}
@@ -19,6 +21,7 @@
     <use href="#hex-shape" fill="none" stroke="var(--px-ink)" stroke-width="6" opacity=".25" transform="translate(0 -3)" />
   </g>
   <use href="#hex-shape" fill="none" stroke="var(--px-ink)" stroke-width="2" opacity=".72" />
+  {/if}
   {#if hex.token !== null}
     <g class:hot={hex.token === 6 || hex.token === 8} class:blocked class="number-token" transform="translate(0 3)" shape-rendering="crispEdges">
       <path d="M-10 -17H10v4h5v6h4v16h-4v6h-5v4h-20v-4h-5v-6h-4v-16h4v-6h5Z" fill="var(--px-bark)" opacity=".54" transform="translate(0 3)" />

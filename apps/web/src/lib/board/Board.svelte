@@ -159,8 +159,8 @@
   const currents = [0, 1, 2].map((phase) => waves.filter((_, index) => index % 3 === phase));
   const leaves = Array.from({ length: 12 }, (_, i) => ({ x: (i * 89 % 710) - 355, y: (i * 67 % 510) - 255 }));
 
-  // Stand the robber above the number token so the blocked number stays readable.
-  const ROBBER_LIFT = 34;
+  // Stand the robber just behind the number token so the blocked number stays readable.
+  const ROBBER_LIFT = 20;
   let robber = $state<{ x: number; y: number; dx: number; dy: number; moved: boolean; lift: number }>();
   $effect(() => {
     const hex = map.hexes.find((tile) => tile.id === board.robberHex);
@@ -300,6 +300,10 @@
             </g>
           </g>
         {/key}
+        {@const blockedHex = map.hexById[board.robberHex]}
+        {#if blockedHex && blockedHex.token !== null}
+          <HexTile hex={blockedHex} {radius} blocked part="token" />
+        {/if}
       {/if}
 
       {#if settings.particles}
