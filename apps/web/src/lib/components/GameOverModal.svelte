@@ -69,7 +69,7 @@
           <PixelSprite name="crown" scale={1.4} class="winner-crown" />
         </div>
         <div class="winner-title">
-          <span class="pixel-label">Voyage complete</span>
+          <span class="eyebrow">Voyage complete</span>
           <h2 id={titleId}>{title}</h2>
         </div>
         {#if winner}<span class="winner-points"><strong>{winnerScore}</strong> VP</span>{/if}
@@ -83,7 +83,7 @@
     </header>
   {/snippet}
   {#if view.results}
-    <nav class="results-nav" aria-label="Results sections">
+    <nav class="results-nav segmented" aria-label="Results sections">
       {#each sections as item (item.id)}
         <button type="button" aria-label={item.label} aria-pressed={section === item.id} onclick={() => selectSection(item.id)}>
           <span class:long-label={!!item.shortLabel}>{item.label}</span>
@@ -100,7 +100,7 @@
           <h3 id={`${overviewId}-standings`}>Final standings</h3>
           <ol class="final-scores">
             {#each ranking as player, index (player.id)}
-              <li class:winner={player.id === view.winnerId} style:--tint={`var(--player-${player.color})`}>
+              <li class:winner={player.id === view.winnerId} style:--tint={`var(--player-${player.color})`} style:--delay={`${index * 70}ms`}>
                 <span class="rank">{index + 1}</span>
                 <PixelSprite name={tableAvatar(player.color)} scale={1.5} />
                 <strong>{player.name}</strong>
@@ -121,7 +121,7 @@
     <footer class="controls">
       {#if canRestart}<PixelButton primary icon="ship" onclick={onRestart}>{restartLabel}</PixelButton>{/if}
       {#if onDownloadReplay}<PixelButton icon="book" onclick={onDownloadReplay}>Download replay</PixelButton>{/if}
-      {#if onLeave}<PixelButton onclick={onLeave}>Leave room</PixelButton>{:else}<a class="btn" href="/">Lobby</a>{/if}
+      {#if onLeave}<PixelButton onclick={onLeave}>Leave room</PixelButton>{:else}<a class="btn btn-ghost" href="/">Home</a>{/if}
     </footer>
   </div>
 </PixelModal>
@@ -134,71 +134,67 @@
   .results-heading {
     display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px;
     padding: 18px 20px; position: relative; isolation: isolate;
-    background: radial-gradient(ellipse at 20% 150%, var(--px-surf), transparent 72%),
-      linear-gradient(90deg, var(--px-deep), var(--px-ink));
-    border-bottom: 1px solid var(--px-surf);
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath fill='%2377aba0' opacity='.08' d='M0 0h2v2H0zM4 4h2v2H4z'/%3E%3C/svg%3E"),
+      var(--px-deep);
+    border-bottom: 2px solid var(--px-ink); box-shadow: inset 0 -2px 0 var(--px-wood);
   }
   .victor { display: flex; align-items: center; gap: 15px; min-width: 0; }
   .winner-portrait {
     position: relative; display: grid; place-items: center; flex: none; width: 64px; height: 62px;
-    border: 2px solid var(--px-amber); background: var(--px-ink);
-    box-shadow: inset 0 -4px var(--victor-color), 0 3px var(--px-ink);
+    border: 2px solid var(--px-ink); background: var(--surface-sunk);
+    box-shadow: inset 0 0 0 2px var(--px-gold), inset 0 -6px var(--victor-color), var(--shadow-2);
   }
   .winner-portrait :global(.winner-crown) { position: absolute; top: -8px; right: -9px; }
   .winner-title { min-width: 0; }
-  .winner-title .pixel-label { font-size: .78em; letter-spacing: .08em; }
-  h2 { color: var(--px-ivory); font-size: 1.72em; font-weight: 850; line-height: 1.1; overflow-wrap: anywhere; }
+  .winner-title .eyebrow { margin-bottom: 2px; }
+  h2 { color: var(--px-ivory); font-size: 1.85em; font-weight: 850; line-height: 1.1; letter-spacing: -.01em; overflow-wrap: anywhere; text-shadow: 0 2px var(--px-ink); }
   .winner-points {
     flex: none; padding: 4px 7px;
-    font: 750 .85em var(--font-label); border: 1px solid var(--px-amber);
-    color: var(--px-gold); background: var(--px-ink);
+    font: 750 .85em var(--font-label); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--px-amber), var(--shadow-1);
+    color: var(--px-gold); background: var(--surface-sunk);
   }
   .winner-points strong { font-size: 1.1em; }
   .results-heading :global(.board-button) { flex: none; z-index: 1; }
-  .results-nav {
-    display: flex; gap: 4px; flex: none; padding: 6px 12px 0;
-    border-bottom: 1px solid var(--px-surf); background: var(--px-ink);
-  }
-  .results-nav button {
-    flex: auto; min-height: 42px; min-width: 0; padding: 4px 7px;
-    color: var(--muted); font-weight: 750; font-size: var(--small);
-    border-bottom: 3px solid transparent; text-align: center;
-  }
-  .results-nav button:is(:hover, [aria-pressed='true']) { color: var(--px-ivory); background: var(--px-deep); }
-  .results-nav button[aria-pressed='true'] { border-color: var(--px-gold); color: var(--px-gold); }
+  .results-nav { flex: none; margin: 14px 20px 0; }
+  .results-nav button { flex: auto; min-height: 38px; text-align: center; }
   .results-nav button:focus-visible, .results-content:focus-visible { outline-offset: -2px; }
   .short-label { display: none; }
   .results-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 18px 20px; }
   .overview { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); align-items: start; gap: 16px; }
   h3 { margin-bottom: 6px; color: var(--px-gold); font-size: 1.05em; }
   .final-scores { display: grid; gap: 4px; }
+  .final-scores { background: var(--px-ink); border: 2px solid var(--px-ink); gap: 2px; }
   .final-scores li {
-    display: grid; grid-template-columns: 1.6em auto minmax(0, 1fr) auto; align-items: center;
-    gap: 8px; padding: 6px 9px; background: var(--panel-2); border: 1px solid var(--line);
-    box-shadow: inset 3px 0 var(--tint);
+    display: grid; grid-template-columns: 1.9em auto minmax(0, 1fr) auto; align-items: center;
+    gap: 10px; padding: 8px 12px 8px 8px; background: var(--panel-2);
+    box-shadow: inset 4px 0 var(--tint);
+    animation: rise-in var(--dur-3) var(--step-4) var(--delay, 0ms) both;
   }
-  .final-scores li.winner { border-color: var(--px-amber); background: var(--px-deep); }
+  .final-scores li.winner { background: var(--panel-3); box-shadow: inset 4px 0 var(--tint), inset 0 0 0 2px var(--px-amber); }
+  .final-scores li.winner .rank { background: var(--px-gold); color: var(--px-ink); }
   .final-scores strong { overflow-wrap: anywhere; }
-  .rank { text-align: center; color: var(--muted); font: 750 .88em var(--font-label); }
-  .final-scores b { color: var(--px-gold); white-space: nowrap; }
-  .match-summary { display: grid; gap: 5px; }
-  .match-summary div { padding: 7px 10px; border: 1px solid var(--line); background: var(--px-deep); }
-  .match-summary dt { color: var(--muted); font-size: var(--small); }
-  .match-summary dd { color: var(--px-gold); font: 800 1.1em var(--font-label); }
-  .controls { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .rank { display: grid; place-items: center; height: 1.8em; background: var(--surface-sunk); color: var(--muted); font: 800 .88em var(--font-label); }
+  .final-scores b { color: var(--px-gold); white-space: nowrap; font-family: var(--font-label); font-variant-numeric: tabular-nums; }
+  .match-summary { display: grid; gap: 6px; }
+  .match-summary div { padding: 8px 12px; border: 2px solid var(--px-ink); background: var(--surface-sunk); box-shadow: inset 0 0 0 1px var(--line-soft); }
+  .match-summary dt { color: var(--faint); font: 700 var(--fs-label) var(--font-label); letter-spacing: .1em; text-transform: uppercase; }
+  .match-summary dd { color: var(--px-gold); font: 800 1.25em var(--font-label); font-variant-numeric: tabular-nums; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--line-soft); }
+  .controls > :global(.btn-primary) { min-width: 160px; }
   .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
-  .confetti i { position: absolute; top: -5px; width: 4px; height: 4px; animation: fall 2.4s steps(18, end) both; }
+  .confetti i { position: absolute; top: -5px; width: 4px; height: 4px; box-shadow: 0 1px 0 var(--px-ink); animation: fall 2.4s steps(18, end) both; }
   @keyframes fall { to { transform: translate(12px, 115px) rotate(180deg); opacity: 0; } }
   @media (max-width: 600px) {
     .results-heading { padding: 10px 12px; gap: 8px; }
     .victor { flex: 1; gap: 8px; }
     .winner-portrait { width: 51px; height: 50px; }
-    .winner-title .pixel-label { display: block; font-size: .65em; }
-    .winner-title :is(.pixel-label, h2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .winner-title .eyebrow { display: block; font-size: .65em; }
+    .winner-title :is(.eyebrow, h2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     h2 { font-size: 1.25em; }
     .winner-points { margin-left: auto; padding-inline: 4px; }
     .results-heading :global(.board-button) { padding-inline: 7px; font-size: clamp(.75rem, 3.3vw, var(--small)); }
-    .results-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 2px 8px 0; gap: 2px 4px; }
+    .results-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 10px 0; }
     .results-nav button { padding: 2px; }
     .long-label { display: none; }
     .short-label { display: inline; }

@@ -75,7 +75,7 @@
   :global(.journal) { padding: 10px 12px 12px; }
   .journal-heading, h2 { display: flex; align-items: center; gap: 8px; }
   .journal-heading { justify-content: space-between; color: var(--px-bark); padding-bottom: 6px; border-bottom: 2px solid #51342755; }
-  .journal-heading span { font: 750 10px var(--font-label); }
+  .journal-heading span { padding: 1px 5px; background: #5134271a; font: 750 10px var(--font-label); font-variant-numeric: tabular-nums; }
   .entries { min-height: 124px; max-height: 244px; overflow: auto; scrollbar-color: var(--px-wood) var(--px-paper); }
   .entry { display: flex; align-items: center; gap: 7px; padding: 6px 0; border-bottom: 1px dashed #51342744; font-size: var(--small); line-height: 1.4; }
   .entry-icon { display: grid; place-items: center; flex: 0 0 18px; }

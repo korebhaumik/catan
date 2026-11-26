@@ -9,6 +9,7 @@
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import SettingsButton from '$lib/ui/SettingsButton.svelte';
+  import TopBar from '$lib/ui/TopBar.svelte';
   import { devCards, developmentFromEvent, tableAvatar, type AwardNotice } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
   import { playCue, stopEffects } from '$lib/audio/mixer';
@@ -291,28 +292,25 @@
 {#if view}
   <AwardAnnouncement notice={awardNotice} />
   <div class="table-shell">
-    <header class="masthead">
-      <div class="brand">
-        <div class="brand-crest"><PixelSprite name="ship" scale={2} /></div>
-        <div><PixelWord text="CATAN" /><span>THE ISLAND TABLE</span></div>
-      </div>
-      <div class="table-tags">
-        <span>{roomCode ? `Room ${roomCode}` : 'Local table'}</span>
-        <i></i>
-        <span>{paused ? 'Paused' : phaseLabel}</span>
-      </div>
-      <nav aria-label="Table navigation">
+    <TopBar label="Table navigation">
+      {#snippet context()}
+        <div class="table-tags">
+          <span class="chip">{roomCode ? `Room ${roomCode}` : 'Local table'}</span>
+          <span class="chip chip-accent" class:paused><i class="chip-dot"></i>{paused ? 'Paused' : phaseLabel}</span>
+        </div>
+      {/snippet}
+      {#snippet actions()}
         {#if phase?.kind !== 'gameOver' && (pauseVote || !roomCode)}
           <PauseButton compact {paused} vote={pauseVote} disabled={!!connectionLabel} onVote={(vote) => session.setPauseVote(true, vote)} />
         {/if}
         {#if onLeave}
-          <PixelButton onclick={onLeave}>Leave room</PixelButton>
+          <PixelButton class="btn-ghost" onclick={onLeave}>Leave room</PixelButton>
         {:else}
-          <a class="btn" href="/">← Lobby</a>
+          <a class="btn btn-ghost" href="/"><span aria-hidden="true">←</span> Home</a>
         {/if}
         <SettingsButton />
-      </nav>
-    </header>
+      {/snippet}
+    </TopBar>
 
     {#if connectionLabel && !paused}
       <p class="notice" role="status">{connectionLabel}</p>
@@ -338,7 +336,7 @@
       </aside>
 
       <section class="center" aria-label="Island table">
-        <div class="chart panel frame-corners pixel-enter">
+        <div class="chart panel panel-timber frame-corners pixel-enter">
           <header class="chart-heading">
             <div class="chart-title">
               <PixelWord text="ISLAND MAP" /><h1 class="sr-only">Island map</h1>
@@ -411,9 +409,9 @@
       </aside>
     </main>
 
-    <footer><span>THE ISLAND TABLE</span><span class="mouse-hint">SCROLL TO ZOOM · DRAG TO PAN</span><span class="touch-hint">PINCH TO ZOOM · DRAG TO PAN</span>
+    <footer><span class="mouse-hint">SCROLL TO ZOOM · DRAG TO PAN · ARROWS TO MOVE</span><span class="touch-hint">PINCH TO ZOOM · DRAG TO PAN</span>
       {#if session.canRestart !== false && phase?.kind !== 'gameOver'}
-        <button type="button" onclick={onRestart}>New game</button>
+        <button type="button" class="btn btn-sm btn-ghost" onclick={onRestart}>New game</button>
       {/if}
     </footer>
   </div>
@@ -482,39 +480,34 @@
 
 <style>
   .table-shell { max-width: 1760px; padding: 0 24px; margin: 0 auto; }
-  .masthead { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 76px; border-bottom: 2px solid var(--line); margin-bottom: 16px; }
-  .brand, .brand-crest, nav, .table-tags { display: flex; align-items: center; gap: 10px; }
+  .table-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .table-tags .paused { color: var(--px-coral); border-color: var(--px-clay); }
   .dialog-pause { display: flex; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
   .review-bar {
     position: sticky; top: 6px; z-index: calc(var(--z-controls) + 1); margin-bottom: 12px;
     display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px;
-    border: 1px solid var(--px-wood); background: var(--px-deep); box-shadow: 0 3px var(--px-ink);
+    border: 2px solid var(--px-ink); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--px-wood), var(--shadow-2);
   }
   .review-summary { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .review-summary > div { min-width: 0; }
   .review-summary strong, .review-summary span { display: block; line-height: 1.3; overflow-wrap: anywhere; }
   .review-summary span { color: var(--muted); font-size: var(--small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .review-bar :global(.btn) { flex: none; }
-  .brand-crest { justify-content: center; width: 46px; height: 42px; background: var(--px-deep); border: 2px solid var(--px-wood); box-shadow: inset 0 0 0 2px var(--px-ink); }
-  .brand > div:last-child { display: grid; gap: 4px; }
-  .brand :global(.pixel-word) { height: 18px; color: var(--px-gold); }
-  .brand span, .table-tags { font: 750 10px var(--font-label); letter-spacing: .1em; color: var(--muted); }
-  .table-tags { border: 1px solid var(--line); padding: 8px 12px; text-transform: uppercase; }
-  .table-tags i { width: 4px; height: 4px; background: var(--px-gold); }
-  .notice { border: 2px solid var(--line); padding: 6px 12px; margin-bottom: 12px; }
-  .error { color: var(--danger); border-color: var(--px-red); animation: pixel-shake .24s steps(4, end); }
-  .table-grid { display: grid; grid-template-columns: minmax(184px, 228px) minmax(0, 1fr) minmax(180px, 244px); gap: 16px; align-items: start; }
-  .center, .ledger { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+  .notice { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 3px 0 0 var(--px-gold); color: var(--px-gold); font-weight: 650; }
+  .error { color: var(--danger); box-shadow: inset 3px 0 0 var(--px-red); animation: pixel-shake .24s steps(4, end); }
+  .table-grid { display: grid; grid-template-columns: minmax(184px, 232px) minmax(0, 1fr) minmax(180px, 252px); gap: 18px; align-items: start; }
+  .center, .ledger { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
   .ledger h2 { min-height: 24px; padding: 0 0 4px 4px; }
-  .chart-heading { min-height: 53px; display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; gap: 8px; }
+  .chart-heading { min-height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; gap: 8px; }
   .chart-title { display: grid; gap: 6px; color: var(--px-gold); }
   .chart-title :global(.pixel-word) { height: 11px; }
-  .chart-title span { color: var(--muted); font: 700 9px var(--font-label); letter-spacing: .14em; }
-  .roll-display { display: flex; align-items: center; gap: 8px; }
-  .roll-display > span { color: var(--px-gold); font: 850 16px var(--font-label); width: 26px; text-align: center; }
-  .turn-strip { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 12px; color: var(--px-ink); background: var(--px-paper); border-block: 2px solid var(--px-bark); font-size: var(--small); font-weight: 700; }
-  .turn-tag { flex: none; color: var(--px-bark); font: 850 .82em var(--font-label); text-transform: uppercase; padding-right: 8px; border-right: 1px solid var(--px-wood); }
-  .robber-step { background: var(--px-coral); }
+  .chart-title span { color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .14em; }
+  .roll-display { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 8px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); }
+  .roll-display > span { color: var(--px-gold); font: 850 17px var(--font-label); min-width: 26px; text-align: center; }
+  .turn-strip { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 14px; color: var(--px-ink); background: var(--px-paper); border-block: 2px solid var(--px-bark); box-shadow: inset 0 2px 0 var(--px-ivory); font-size: var(--small); font-weight: 700; }
+  .turn-tag { flex: none; padding: 2px 6px; color: var(--px-ivory); background: var(--px-bark); font: 800 .8em/1.3 var(--font-label); letter-spacing: .08em; text-transform: uppercase; }
+  .robber-step { background: var(--px-coral); box-shadow: inset 0 2px 0 #f3b48f; }
+  .robber-step .turn-tag { background: var(--px-red); }
   .map-stage { position: relative; }
   .dev-notices { position: absolute; bottom: 42px; left: 12px; z-index: var(--z-controls); pointer-events: none; }
   .dev-notice { display: flex; align-items: center; gap: 8px; padding: 4px 10px; animation: dev-reveal .22s steps(4, end) both; }
@@ -531,20 +524,21 @@
     overflow: auto;
     padding: 10px;
   }
-  .table-stamp { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px dashed var(--line); margin-top: 14px; padding: 9px 6px; color: var(--muted); font: 700 10px var(--font-label); letter-spacing: .08em; }
-  .port-note { display: flex; align-items: center; gap: 10px; padding: 12px 8px; color: var(--muted); font-size: var(--small); }
+  .table-stamp { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding: 10px 6px; color: var(--px-gold); background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); font: 700 var(--fs-label) var(--font-label); letter-spacing: .12em; }
+  .port-note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--muted); font-size: var(--small); border: 2px dashed var(--line-soft); }
   .port-note b { color: var(--px-gold); }
+  .port-note p { line-height: 1.4; }
   .targets { display: grid; gap: 6px; margin-top: 12px; }
   .targets :global(.btn) { justify-content: flex-start; }
   .targets span { margin-left: auto; }
   .drawers { display: none; }
-  footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 18px 0 12px; color: var(--muted); font: 700 9px var(--font-label); letter-spacing: .11em; }
+  footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 12px 0 16px; border-top: 2px solid var(--line-soft); color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .12em; }
+  footer .btn { margin-left: auto; font-family: var(--font-body); letter-spacing: .01em; color: var(--muted); }
   .touch-hint { display: none; }
   @media (pointer: coarse), (max-width: 560px) {
     .mouse-hint { display: none; }
     .touch-hint { display: inline; }
   }
-  footer button { text-decoration: underline; }
   @media (max-width: 1040px) {
     .table-shell { max-width: 860px; }
     .table-grid { display: block; }
@@ -553,14 +547,7 @@
     .drawers :global(.btn) { flex: 1; }
   }
   @media (max-width: 670px) {
-    .masthead { min-height: 66px; flex-wrap: wrap; gap: 8px; padding: 8px 0; margin-bottom: 10px; }
-    .brand-crest { width: 36px; height: 36px; }
-    .brand :global(.pixel-word) { height: 13px; }
-    .brand span { font-size: 8px; }
-    .table-tags { flex: 1; padding: 0; border: 0; justify-content: flex-end; gap: 6px; text-align: right; }
-    .table-tags i { flex: none; }
-    .masthead nav { width: 100%; gap: 4px; flex-wrap: wrap; }
-    .masthead nav :global(.btn) { padding-inline: 7px; }
+    .table-shell :global(.top-bar nav .btn .pixel-sprite) { display: none; }
   }
   @media (max-width: 560px) {
     .table-shell { padding: 0 10px; }

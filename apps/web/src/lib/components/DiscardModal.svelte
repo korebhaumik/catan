@@ -49,11 +49,14 @@
 </PixelModal>
 
 <style>
-  .choices { display: grid; gap: 4px; margin: 12px 0; }
+  .choices { display: grid; gap: 2px; margin: 14px 0; background: var(--px-ink); border: 2px solid var(--px-ink); }
   .choice, .adjust, .confirm { display: flex; align-items: center; gap: 7px; }
-  .choice { padding: 4px 6px; background: var(--panel-2); }
+  .choice { min-height: 46px; padding: 4px 8px; background: var(--panel-2); }
+  .adjust b { min-width: 2ch; text-align: center; color: var(--px-gold); font: 800 1.05em var(--font-label); }
   .choice strong { font-weight: 800; }
   .adjust { margin-left: auto; }
   .adjust :global(.btn) { min-height: 32px; padding-inline: 8px; }
-  .confirm { justify-content: space-between; }
+  .confirm { justify-content: space-between; padding-top: 12px; border-top: 2px solid var(--line-soft); }
+  .confirm span { font: 700 var(--small) var(--font-label); color: var(--muted); }
+  .confirm :global(.btn) { min-width: 140px; min-height: 44px; }
 </style>

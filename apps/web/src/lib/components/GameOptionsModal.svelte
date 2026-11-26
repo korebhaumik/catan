@@ -88,7 +88,7 @@
     </fieldset>
 
     <div class="actions">
-      <PixelButton onclick={onClose}>Cancel</PixelButton>
+      <PixelButton class="btn-ghost" onclick={onClose}>Cancel</PixelButton>
       <PixelButton type="submit" primary>Save options</PixelButton>
     </div>
   </form>
@@ -97,13 +97,18 @@
 <style>
   form, .field, .toggles { display: grid; gap: 6px; }
   form { gap: 16px; }
-  fieldset { min-width: 0; }
-  legend { margin-bottom: 8px; color: var(--px-gold); }
-  fieldset + fieldset { padding-top: 4px; }
+  fieldset { min-width: 0; display: grid; gap: 10px; }
+  fieldset .muted { margin: -2px 0 2px; }
+  legend { margin-bottom: 10px; color: var(--px-gold); }
+  fieldset + fieldset { padding-top: 16px; border-top: 2px solid var(--line-soft); }
+  .field > span { color: var(--muted); font-size: var(--small); font-weight: 650; }
   .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
   .field input { width: 100%; }
   .muted { margin: 6px 0 10px; font-size: var(--small); }
-  .toggles label { display: flex; align-items: baseline; gap: 8px; }
+  .toggles { gap: 2px; background: var(--px-ink); border: 2px solid var(--px-ink); }
+  .toggles label { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 10px; background: var(--panel-2); cursor: pointer; }
+  .toggles label:hover { background: var(--panel-3); }
   .toggles input { flex: none; }
-  .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; border-top: 2px solid var(--line); padding-top: 12px; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; border-top: 2px solid var(--line-soft); padding-top: 14px; }
+  .actions :global(.btn) { min-width: 120px; }
 </style>

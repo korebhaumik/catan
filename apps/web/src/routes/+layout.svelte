@@ -2,6 +2,7 @@
   import '../app.css';
   import { dev } from '$app/environment';
   import { base } from '$app/paths';
+  import { onNavigate } from '$app/navigation';
   import { PORTRAIT_COLORS } from '@catan/game-engine';
   import { onMount } from 'svelte';
   import { createSettings } from '$lib/ui/settings.svelte';
@@ -44,6 +45,18 @@
 
   $effect(() => {
     if (ready) configureAudio(settings);
+  });
+
+  // Stepped cross-fade between screens where the browser supports view transitions.
+  onNavigate((navigation) => {
+    if (!document.startViewTransition || settings.reduced || navigation.from?.url.pathname === navigation.to?.url.pathname) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    return new Promise((resolve) => {
+      document.startViewTransition(async () => {
+        resolve();
+        await navigation.complete;
+      });
+    });
   });
 
   $effect(() => {

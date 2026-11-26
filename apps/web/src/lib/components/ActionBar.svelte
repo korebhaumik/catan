@@ -53,7 +53,8 @@
 </div>
 
 <style>
-  .actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 10px 11px; background: var(--px-deep); border-top: 2px solid var(--px-ink); }
-  .actions :global(.btn) { flex: 1 0 auto; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 10px 12px; background: var(--surface-sunk); border-top: 2px solid var(--px-ink); box-shadow: inset 0 2px 0 #00000040; }
+  .actions :global(.btn) { flex: 1 0 auto; min-height: 42px; }
+  .actions :global(.btn-primary) { flex-grow: 1.6; }
   @media (max-width: 560px) { .actions :global(.btn) { min-height: 40px; padding-inline: 7px; } }
 </style>
