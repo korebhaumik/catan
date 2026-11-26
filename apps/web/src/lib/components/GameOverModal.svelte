@@ -181,9 +181,10 @@
 <style>
   :global(.pixel-modal.match-results-modal[open]) {
     display: flex; flex-direction: column; width: min(calc(100% - 28px), 860px);
-    max-height: calc(100dvh / var(--interface-zoom, 1) - 24px); padding: 0; overflow: hidden;
+    --results-top: clamp(12px, 7dvh, 72px);
+    max-height: calc(100dvh / var(--interface-zoom, 1) - var(--results-top) - 12px); padding: 0; overflow: hidden;
     /* Anchor to the top so the header stays put while tabs change the height. */
-    margin-top: clamp(12px, 7dvh, 72px);
+    margin-top: var(--results-top);
   }
   .results-heading {
     display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px;
@@ -210,7 +211,8 @@
   .results-nav button { flex: auto; min-height: 38px; text-align: center; }
   .results-nav button:focus-visible, .results-content:focus-visible { outline-offset: -2px; }
   .short-label { display: none; }
-  .results-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 18px 20px; }
+  /* Inset by the timber frame's 2px inner edge so scrolled rows pass beneath it. */
+  .results-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; margin: 0 2px 2px; padding: 18px 18px 16px; }
   .overview { display: grid; gap: 18px; }
   .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
   h3 { color: var(--px-gold); font-size: var(--fs-h3); }
@@ -254,7 +256,7 @@
   .confetti i { position: absolute; top: -5px; width: 4px; height: 4px; box-shadow: 0 1px 0 var(--px-ink); animation: fall 2.4s steps(18, end) both; }
   @keyframes fall { to { transform: translate(12px, 115px) rotate(180deg); opacity: 0; } }
   @media (max-width: 600px) {
-    :global(.pixel-modal.match-results-modal[open]) { margin-top: auto; }
+    :global(.pixel-modal.match-results-modal[open]) { --results-top: 12px; margin-top: auto; }
     .results-heading { padding: 10px 12px; gap: 8px; }
     .victor { flex: 1; gap: 10px; }
     .winner-portrait { width: 51px; height: 50px; }
@@ -267,7 +269,7 @@
     .results-nav button { padding: 2px; }
     .long-label { display: none; }
     .short-label { display: inline; }
-    .results-content { padding: 12px; }
+    .results-content { padding: 12px 10px 10px; }
     .overview { gap: 12px; }
     .final-scores li { grid-template-columns: 1.7em auto minmax(0, 1fr) auto; gap: 8px; min-height: 46px; padding: 6px 10px 8px 8px; }
     .meter { position: absolute; right: 0; bottom: 0; left: 4px; height: 3px; border: 0; background: transparent; }
@@ -287,7 +289,7 @@
     .you, .target { display: none; }
   }
   @media (max-height: 480px) {
-    :global(.pixel-modal.match-results-modal[open]) { margin-top: auto; }
+    :global(.pixel-modal.match-results-modal[open]) { --results-top: 12px; margin-top: auto; }
     .results-heading { padding-block: 6px; }
     .results-nav button { min-height: 34px; }
   }

@@ -4,6 +4,10 @@
   import { configureAudio, playCue, unlockAudio } from '$lib/audio/mixer';
   import PixelButton from './PixelButton.svelte';
   import PixelModal from './PixelModal.svelte';
+  import PixelIcon from './PixelIcon.svelte';
+
+  /** Square gear button for the game header; other screens keep the labelled button. */
+  let { iconOnly = false }: { iconOnly?: boolean } = $props();
 
   const settings = getSettings();
   const volumeId = $props.id();
@@ -18,7 +22,11 @@
   }
 </script>
 
-<PixelButton icon="menu" disabled={!ready} aria-label="Settings" title="Settings" onclick={() => open = true}>Settings</PixelButton>
+{#if iconOnly}
+  <PixelButton class="btn-icon" disabled={!ready} aria-label="Settings" title="Settings" onclick={() => open = true}><PixelIcon name="gear" /></PixelButton>
+{:else}
+  <PixelButton icon="menu" disabled={!ready} aria-label="Settings" title="Settings" onclick={() => open = true}>Settings</PixelButton>
+{/if}
 
 {#if open}
   <PixelModal title="Settings" eyebrow="Table options" icon="menu" onClose={() => open = false}>

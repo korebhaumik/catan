@@ -10,6 +10,7 @@
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import SettingsButton from '$lib/ui/SettingsButton.svelte';
   import TopBar from '$lib/ui/TopBar.svelte';
+  import PixelIcon from '$lib/ui/PixelIcon.svelte';
   import { devCards, developmentFromEvent, tableAvatar, type AwardNotice } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
   import { playCue, stopEffects } from '$lib/audio/mixer';
@@ -300,17 +301,30 @@
         </div>
       {/snippet}
       {#snippet actions()}
-        {#if phase?.kind !== 'gameOver' && (pauseVote || !roomCode)}
-          <PauseButton compact {paused} vote={pauseVote} disabled={!!connectionLabel} onVote={(vote) => session.setPauseVote(true, vote)} />
-        {/if}
-        {#if onLeave}
-          <PixelButton class="btn-ghost" onclick={onLeave}>Leave room</PixelButton>
-        {:else}
-          <a class="btn btn-ghost" href="/"><span aria-hidden="true">←</span> Home</a>
-        {/if}
-        <SettingsButton />
+        <div class="header-icons">
+          {#if phase?.kind !== 'gameOver' && (pauseVote || !roomCode)}
+            <PauseButton iconOnly {paused} vote={pauseVote} disabled={!!connectionLabel} onVote={(vote) => session.setPauseVote(true, vote)} />
+          {/if}
+          {#if onLeave}
+            <PixelButton class="btn-icon" aria-label="Leave room" title="Leave room" onclick={onLeave}><PixelIcon name="leave" /></PixelButton>
+          {:else}
+            <a class="btn btn-icon" href="/" aria-label="Home" title="Home"><PixelIcon name="home" /></a>
+          {/if}
+          <SettingsButton iconOnly />
+        </div>
       {/snippet}
     </TopBar>
+
+    <!-- Turn guidance floats as a toast on wide screens and sits in flow under the header on phones, so it never covers the map or hand. -->
+    <div class="turn-toast-region" aria-live="polite">
+      {#key guidance}
+        <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
+          <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={1.3} />
+          {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
+          <span>{guidance}</span>
+        </div>
+      {/key}
+    </div>
 
     {#if connectionLabel && !paused}
       <p class="notice" role="status">{connectionLabel}</p>
@@ -348,7 +362,7 @@
               <span>{view.lastDice && !rolling ? view.lastDice[0] + view.lastDice[1] : '—'}</span>
             </div>{/if}
           </header>
-          <div class="map-stage">
+          <div class="map-stage" class:review-stage={finished}>
             {#key view.gameId}
               <Board {view} mode={finished ? 'idle' : mode} {onVertex} {onEdge} {onHex}
                 production={finished ? null : production} built={finished ? null : built} {highlightedPlayerId} />
@@ -402,17 +416,6 @@
         </div>
       </aside>
     </main>
-
-    <!-- Turn guidance floats as a toast so it never covers the map. -->
-    <div class="turn-toast-region" aria-live="polite">
-      {#key guidance}
-        <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
-          <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={1.3} />
-          {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
-          <span>{guidance}</span>
-        </div>
-      {/key}
-    </div>
 
     <footer><span class="mouse-hint">SCROLL TO ZOOM · DRAG TO PAN · ARROWS TO MOVE</span><span class="touch-hint">PINCH TO ZOOM · DRAG TO PAN</span>
       {#if session.canRestart !== false && phase?.kind !== 'gameOver'}
@@ -485,6 +488,7 @@
 
 <style>
   .table-shell { max-width: 1760px; padding: 0 24px; margin: 0 auto; }
+  .header-icons { display: flex; align-items: center; gap: 6px; }
   .table-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .table-tags .paused { color: var(--px-coral); border-color: var(--px-clay); }
   .dialog-pause { display: flex; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -509,7 +513,8 @@
   .chart-title span { color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .14em; }
   .roll-display { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 8px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); }
   .roll-display > span { color: var(--px-gold); font: 850 17px var(--font-label); min-width: 26px; text-align: center; }
-  @media (max-width: 1360px) { .table-shell { padding-bottom: 72px; } }
+  /* Leave room for the bottom-floating toast (up to three lines) so the hand can scroll clear of it. */
+  @media (max-width: 1360px) { .table-shell { padding-bottom: 112px; } }
   .turn-toast-region {
     position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: calc(var(--z-controls) + 2);
     width: max-content; max-width: min(560px, calc(100% - 24px)); pointer-events: none;
@@ -532,6 +537,10 @@
   .robber-step { background: var(--px-coral); box-shadow: inset 0 2px 0 #f3b48f; }
   .robber-step .turn-tag { background: var(--px-red); }
   .map-stage { position: relative; }
+  /* With the action bar and hand gone after the game, let the map take the freed height. */
+  @media (min-width: 601px) {
+    .review-stage :global(.board-svg) { height: clamp(358px, calc(100svh / var(--interface-zoom) - 272px), 1200px); }
+  }
   .dev-notices { position: absolute; bottom: 42px; left: 12px; z-index: var(--z-controls); pointer-events: none; }
   .dev-notice { display: flex; align-items: center; gap: 8px; padding: 4px 10px; animation: dev-reveal .22s steps(4, end) both; }
   @keyframes dev-reveal { from { opacity: 0; translate: 0 7px; } }
@@ -570,14 +579,19 @@
     .drawers :global(.btn) { flex: 1; }
   }
   @media (max-width: 670px) {
+    .table-shell { padding-bottom: 0; }
     .table-shell :global(.top-bar nav .btn .pixel-sprite) { display: none; }
+    .turn-toast-region { position: static; translate: none; width: auto; max-width: none; margin-bottom: 14px; }
+    .turn-strip { min-height: 36px; gap: 8px; padding: 5px 10px 5px 8px; font-size: 13px; line-height: 1.3; box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 4px 0 2px #070e12; animation-name: toast-in; }
+    .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 4px 0 2px #070e12; }
+    .turn-strip.robber-step { box-shadow: inset 0 2px 0 #f3b48f; }
+    .turn-strip :global(.pixel-sprite) { flex: none; }
+    .turn-tag { white-space: nowrap; }
   }
   @media (max-width: 560px) {
     .table-shell { padding: 0 10px; }
     .review-bar { padding-inline: 7px; }
     .review-bar :global(.btn) { padding-inline: 7px; }
-    .turn-strip { padding-inline: 8px; }
-    .turn-toast-region { bottom: 10px; }
     .turn-tag { white-space: nowrap; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
   }
 </style>
