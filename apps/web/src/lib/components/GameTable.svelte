@@ -434,8 +434,14 @@
         </div>
 
         {#if !finished && !spectating}<Hand {view} onPlay={onPlayDevCard} {gains} {forced} />{/if}
+        {#if spectating}
+          <!-- Spectators have no hand, so narrow screens show the settlers in its place instead of behind a drawer. -->
+          <section class="spectator-settlers" aria-label="Settlers">
+            <PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
+          </section>
+        {/if}
         <nav class="drawers" aria-label="Table panels">
-          <PixelButton icon="crown" onclick={() => drawer = 'settlers'}>Settlers</PixelButton>
+          {#if !spectating}<PixelButton icon="crown" onclick={() => drawer = 'settlers'}>Settlers</PixelButton>{/if}
           <PixelButton icon="book" onclick={() => drawer = 'journal'}>Log &amp; build costs</PixelButton>
         </nav>
       </section>
@@ -600,6 +606,7 @@
   .targets :global(.btn) { justify-content: flex-start; }
   .targets span { margin-left: auto; }
   .drawers { display: none; }
+  .spectator-settlers { display: none; }
   footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 12px 0 16px; border-top: 2px solid var(--line-soft); color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .12em; }
   footer .btn { margin-left: auto; font-family: var(--font-body); letter-spacing: .01em; color: var(--muted); }
   .touch-hint { display: none; }
@@ -613,6 +620,7 @@
     .desktop-rail { display: none; }
     .drawers { display: flex; }
     .drawers :global(.btn) { flex: 1; }
+    .spectator-settlers { display: block; margin-top: 12px; }
   }
   @media (max-width: 670px) {
     .table-shell :global(.top-bar nav .btn .pixel-sprite) { display: none; }
