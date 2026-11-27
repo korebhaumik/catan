@@ -5,6 +5,7 @@ import { RoomManager, type RoomManagerOptions, type Session } from './roomManage
 
 export interface CatanServerOptions extends RoomManagerOptions {
   heartbeatMs?: number;
+  compression?: boolean;
 }
 
 export interface CatanServer {
@@ -45,6 +46,15 @@ export function createCatanServer(options: CatanServerOptions = {}): CatanServer
     server: httpServer,
     path: '/ws',
     maxPayload: 64 * 1024,
+    // Game views repeat the same board and players on every move. With the default context
+    // takeover, permessage-deflate shrinks a typical update from ~25 KB to a few hundred bytes,
+    // which matters most on phone networks. Clients that do not offer the extension get plain frames.
+    perMessageDeflate: options.compression === false ? false : {
+      threshold: 1024,
+      zlibDeflateOptions: { level: 6 },
+      // Client messages are small commands; skip keeping an inflate window per connection.
+      clientNoContextTakeover: true,
+    },
   });
   const alive = new WeakMap<WebSocket, boolean>();
 

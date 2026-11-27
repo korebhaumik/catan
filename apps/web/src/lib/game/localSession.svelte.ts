@@ -46,7 +46,8 @@ export function localSetup(params: URLSearchParams): LocalSetup | null {
 }
 
 export class LocalGameSession implements GameSession {
-  view = $state<GameView | null>(null);
+  // Each update replaces the whole view, so skip deep proxies over the board and log.
+  view = $state.raw<GameView | null>(null);
   error = $state<string | null>(null);
   lastMessage = $state<string>('');
   readonly canRestart = true;

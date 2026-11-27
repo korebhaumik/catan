@@ -46,7 +46,12 @@ function redactEvent(event: GameEvent, viewerId: PlayerId | null): GameEvent {
   return publicEvent;
 }
 
-export function toView(state: GameState, viewerId: PlayerId | null): GameView {
+export interface ViewOptions {
+  /** Send only the newest log events. Online clients render a short journal and diff by `seq`. */
+  logLimit?: number;
+}
+
+export function toView(state: GameState, viewerId: PlayerId | null, options: ViewOptions = {}): GameView {
   const viewer = viewerId ? state.players.find((player) => player.id === viewerId) : null;
   const me = viewer
     ? {
@@ -83,7 +88,8 @@ export function toView(state: GameState, viewerId: PlayerId | null): GameView {
     trade: state.trade,
     awards: state.awards,
     lastDice: state.lastDice,
-    log: state.log.map((event) => redactEvent(event, viewerId)),
+    log: (options.logLimit === undefined ? state.log : state.log.slice(-options.logLimit))
+      .map((event) => redactEvent(event, viewerId)),
     legal: getLegalHints(state, viewerId),
     winnerId: state.winnerId,
     ...(state.phase.kind === 'gameOver' ? { results: summarizeMatch(state) } : {}),

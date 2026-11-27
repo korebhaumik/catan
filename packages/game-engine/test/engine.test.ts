@@ -285,3 +285,25 @@ describe('engine simulation', () => {
     expect(opponent.me?.devCards).toEqual([]);
   });
 });
+
+describe('view log limit', () => {
+  it('keeps only the newest redacted events', () => {
+    let state = createGame({ gameId: 'log-limit', seed: 'log-limit', players: [
+      { id: 'a', name: 'A', color: 'red', isBot: true },
+      { id: 'b', name: 'B', color: 'blue', isBot: true },
+    ] });
+    for (let step = 0; step < 60 && state.log.length < 30; step += 1) {
+      const actor = state.phase.kind === 'setup' ? state.players[state.phase.seatIndex]!.id : state.turn.playerId;
+      const command = chooseBotCommand(state, actor);
+      if (!command) break;
+      const result = applyCommand(state, actor, command);
+      if (!result.ok) break;
+      state = result.state;
+    }
+    expect(state.log.length).toBeGreaterThan(10);
+    const full = toView(state, 'a');
+    const tail = toView(state, 'a', { logLimit: 10 });
+    expect(tail.log).toEqual(full.log.slice(-10));
+    expect({ ...tail, log: full.log }).toEqual(full);
+  });
+});

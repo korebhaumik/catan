@@ -6,6 +6,7 @@ const botDelayMs = Number(process.env.BOT_DELAY_MS ?? 450);
 
 const server = createCatanServer({
   botDelayMs: Number.isFinite(botDelayMs) ? botDelayMs : 450,
+  compression: process.env.WS_COMPRESSION !== 'off',
   onLog: (message) => console.log(`[rooms] ${message}`),
 });
 

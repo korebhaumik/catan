@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import * as engine from '@catan/game-engine';
 import type { ClientMessage, ServerMessage } from '@catan/protocol';
-import { RoomManager, type Session } from '../src/roomManager';
+import { RoomManager, VIEW_LOG_LIMIT, type Session } from '../src/roomManager';
 
 describe('multiplayer bot trade window', () => {
   let manager: RoomManager;
@@ -234,5 +234,45 @@ describe('multiplayer pause votes', () => {
     expect(third.snapshot().pause).toMatchObject({ paused: false, vote: { count: 0, required: 2 } });
     host.send(road);
     expect(host.snapshot().view.seq).toBeGreaterThan(seq);
+  });
+});
+
+describe('multiplayer update size', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('sends a bounded log tail and skips unchanged room broadcasts', async () => {
+    vi.useFakeTimers();
+    const manager = new RoomManager({ botDelayMs: 1 });
+    const messages: ServerMessage[] = [];
+    const session = manager.connect({
+      readyState: WebSocket.OPEN,
+      send: (data: string) => { messages.push(JSON.parse(data) as ServerMessage); },
+    } as unknown as WebSocket);
+    const send = (message: ClientMessage) => manager.handleRaw(session, JSON.stringify(message));
+    send({ type: 'createRoom', name: 'Host' });
+    send({ type: 'addBot' });
+    send({ type: 'addBot' });
+    send({ type: 'startGame' });
+    const views = () => messages.filter((message) => message.type === 'view');
+    let latest = views().at(-1)?.view;
+    for (let step = 0; step < 2000 && latest && (latest.log.at(-1)?.seq ?? 0) < VIEW_LOG_LIMIT * 2; step += 1) {
+      // Let the shared bot policy play the human seat too.
+      const state = (manager as unknown as { rooms: Map<string, { game: engine.GameState }> }).rooms.values().next().value!.game;
+      const next = engine.chooseBotCommand(state, session.playerId);
+      if (next && engine.applyCommand(state, session.playerId, next).ok) send({ type: 'command', commandId: `human-${step}`, command: next });
+      else await vi.advanceTimersByTimeAsync(20_000);
+      latest = views().at(-1)?.view;
+    }
+    expect(latest!.log.at(-1)!.seq).toBeGreaterThanOrEqual(VIEW_LOG_LIMIT * 2);
+    for (const { view } of views()) {
+      expect(view.log.length).toBeLessThanOrEqual(VIEW_LOG_LIMIT);
+      if (view.log.length) expect(view.log.at(-1)?.seq).toBe(view.seq);
+    }
+    const rooms = messages.filter((message) => message.type === 'room');
+    expect(rooms.length).toBeLessThan(10);
+    expect(views().length).toBeGreaterThan(rooms.length * 10);
+    manager.dispose();
   });
 });
