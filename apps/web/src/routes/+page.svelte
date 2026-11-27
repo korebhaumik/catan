@@ -79,7 +79,7 @@
   form { display: flex; flex-direction: column; gap: 14px; flex: 1; }
   .group { display: grid; gap: 12px; padding-bottom: 14px; border-bottom: 2px solid var(--line-soft); }
   .table-row { grid-template-columns: auto minmax(0, 1fr); align-items: end; }
-  .table-row :global(.options-button) { min-height: 40px; }
+  .table-row :global(.options-button) { height: var(--control-h); min-height: 0; }
   .field { display: grid; gap: 6px; }
   input { width: 100%; }
   .launch { display: grid; gap: 8px; margin-top: auto; }

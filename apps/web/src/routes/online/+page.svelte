@@ -236,7 +236,7 @@
   .marker { color: var(--seat-color); }
   .room-setup { display: grid; gap: 14px; }
   .host-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 12px; }
-  .host-row :global(.btn) { min-height: 44px; }
+  .host-row :global(.btn) { height: var(--control-h); min-height: 0; }
   .field { display: grid; gap: 6px; flex: 1; min-width: 0; }
   .field input { width: 100%; }
   .join { align-items: end; position: relative; padding-top: 14px; border-top: 2px solid var(--line-soft); }
