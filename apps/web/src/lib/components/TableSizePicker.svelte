@@ -24,7 +24,7 @@
 <style>
   fieldset { min-width: 0; }
   legend { margin-bottom: 6px; }
-  .count-options { width: fit-content; }
-  .count { flex: none; width: 38px; color: var(--px-gold); }
+  .count-options { width: fit-content; height: var(--control-h); }
+  .count { flex: none; width: 38px; min-height: 0; color: var(--px-gold); }
   .count :global(.pixel-word) { height: 11px; }
 </style>

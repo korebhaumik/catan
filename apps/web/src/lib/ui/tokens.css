@@ -112,6 +112,8 @@
   --gap-4: 16px;
   --gap-6: 24px;
   --gap-8: 32px;
+  /* Shared height for lobby controls that sit side by side. */
+  --control-h: 44px;
   --small: .75rem;
   --body: .875rem;
   --font-body: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;

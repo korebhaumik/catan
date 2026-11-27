@@ -132,8 +132,12 @@
   .stack :global(.btn) { min-height: 30px; width: 100%; }
   .trade-actions { margin-top: 14px; padding-top: 14px; border-top: 2px solid var(--line-soft); }
   .trade-actions :global(.btn) { flex: 1; min-height: 44px; }
+  @media (max-width: 560px) {
+    .terms { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .terms :global(.resource-card.resource-card) { width: 100%; }
+  }
   @media (max-width: 430px) {
-    .terms { grid-template-columns: repeat(5, minmax(0, 43px)); gap: 5px; }
+    .terms { gap: 5px; }
     .terms :global(.card-label) { letter-spacing: 0; font-size: 7px; }
   }
 </style>

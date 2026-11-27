@@ -90,10 +90,15 @@ function awardForTie(
   return null;
 }
 
+/** Shortest road chain that can claim Longest Road. */
+export const LONGEST_ROAD_MINIMUM = 5;
+/** Fewest knights played that can claim Largest Army. */
+export const LARGEST_ARMY_MINIMUM = 3;
+
 export function updateLongestRoad(state: GameState): boolean {
   const lengths = new Map<PlayerId, number>();
   for (const player of state.players) lengths.set(player.id, longestRoadLength(state, player.id));
-  const next = awardForTie(state.awards.longestRoad, lengths, 5);
+  const next = awardForTie(state.awards.longestRoad, lengths, LONGEST_ROAD_MINIMUM);
   if (next === state.awards.longestRoad) return false;
   state.awards.longestRoad = next;
   return true;
@@ -102,7 +107,7 @@ export function updateLongestRoad(state: GameState): boolean {
 export function updateLargestArmy(state: GameState): boolean {
   const armies = new Map<PlayerId, number>();
   for (const player of state.players) armies.set(player.id, player.knightsPlayed);
-  const next = awardForTie(state.awards.largestArmy, armies, 3);
+  const next = awardForTie(state.awards.largestArmy, armies, LARGEST_ARMY_MINIMUM);
   if (next === state.awards.largestArmy) return false;
   state.awards.largestArmy = next;
   return true;
