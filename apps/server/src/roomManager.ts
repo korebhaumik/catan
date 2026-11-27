@@ -20,6 +20,7 @@ import {
   type TableSize,
 } from '@catan/game-engine';
 import {
+  MAX_ROOM_SPECTATORS,
   minimumRoomPlayers,
   PROTOCOL_VERSION,
   ROOM_CODE_LENGTH,
@@ -29,6 +30,7 @@ import {
   type GameConfigPatch,
   type ReplayData,
   type RoomPlayerView,
+  type RoomSpectatorView,
   type RoomStatus,
   type RoomView,
   type ServerErrorCode,
@@ -60,11 +62,19 @@ interface RoomPlayer {
   connected: boolean;
 }
 
+interface RoomSpectator {
+  id: PlayerId;
+  name: string;
+  connected: boolean;
+}
+
 interface Room {
   code: string;
   hostId: PlayerId;
   capacity: TableSize;
   players: RoomPlayer[];
+  /** Watchers without a seat. A seat belongs to its session token, so a returning player never lands here. */
+  spectators: RoomSpectator[];
   status: RoomStatus;
   createdAt: number;
   startedAt: number | null;
@@ -136,6 +146,12 @@ export class RoomManager {
       session.roomCode = null;
       return;
     }
+    const spectator = room.spectators.find((candidate) => candidate.id === session.playerId);
+    if (spectator) {
+      spectator.connected = false;
+      this.broadcastRoom(room);
+      return;
+    }
     const player = room.players.find((candidate) => candidate.id === session.playerId);
     if (!player) {
       session.roomCode = null;
@@ -171,7 +187,7 @@ export class RoomManager {
         this.handleCreateRoom(session, message);
         return;
       case 'joinRoom':
-        this.handleJoinRoom(session, message.roomCode, message.name, message.color);
+        this.handleJoinRoom(session, message.roomCode, message.name, message.color, message.spectate);
         return;
       case 'leaveRoom':
         this.handleLeaveRoom(session);
@@ -218,18 +234,18 @@ export class RoomManager {
       }
     }
     if (name) session.name = name;
-    if (session.roomCode && !this.rooms.has(session.roomCode)) {
-      session.roomCode = null;
-    }
+    const room = session.roomCode ? this.rooms.get(session.roomCode) : undefined;
+    // Restore whichever role this token held: a seated player stays seated, a spectator keeps watching.
+    const member = room
+      ? room.players.find((candidate) => candidate.id === session.playerId) ??
+        room.spectators.find((candidate) => candidate.id === session.playerId)
+      : undefined;
+    if (!room || !member) session.roomCode = null;
     this.send(session, this.welcomeMessage(session));
-    if (session.roomCode) {
-      const room = this.rooms.get(session.roomCode);
-      if (room) {
-        const player = room.players.find((candidate) => candidate.id === session.playerId);
-        if (player) player.connected = true;
-        this.broadcastRoom(room);
-        this.sendViewTo(session, room);
-      }
+    if (room && member) {
+      member.connected = true;
+      this.broadcastRoom(room);
+      this.sendViewTo(session, room);
     }
   }
 
@@ -279,6 +295,7 @@ export class RoomManager {
           connected: true,
         },
       ],
+      spectators: [],
       status: 'lobby',
       createdAt: Date.now(),
       startedAt: null,
@@ -307,37 +324,88 @@ export class RoomManager {
     this.broadcastRoom(room);
   }
 
-  private handleJoinRoom(session: Session, roomCode: string, name: string, requestedColor?: PortraitColor): void {
+  private handleJoinRoom(
+    session: Session,
+    roomCode: string,
+    name: string,
+    requestedColor?: PortraitColor,
+    spectate?: boolean,
+  ): void {
     const room = this.rooms.get(roomCode);
     if (!room) {
       this.fail(session, 'ROOM_NOT_FOUND', `Room ${roomCode} does not exist.`);
       return;
     }
     if (session.roomCode === room.code) {
-      session.name = name;
-      const player = room.players.find((candidate) => candidate.id === session.playerId);
-      if (player) player.name = name;
-      this.broadcastRoom(room);
-      this.sendViewTo(session, room);
+      this.handleRejoin(session, room, name, requestedColor, spectate);
       return;
     }
     if (session.roomCode) {
       this.fail(session, 'INVALID_STATE', 'You are already in a room.');
       return;
     }
-    if (room.status !== 'lobby') {
-      this.fail(session, 'GAME_IN_PROGRESS', 'That game has already started.');
+    // Seats are fixed once the game starts, so anyone arriving later watches.
+    if (spectate || room.status !== 'lobby') {
+      if (!this.addSpectator(session, room, name)) return;
+      session.name = name;
+      session.roomCode = room.code;
+      this.onLog(`${name} is spectating room ${room.code}`);
+      this.broadcastRoom(room);
+      this.sendViewTo(session, room);
       return;
     }
+    if (!this.seatPlayer(session, room, name, requestedColor)) return;
+    session.name = name;
+    session.roomCode = room.code;
+    this.onLog(`${name} joined room ${room.code}`);
+    this.broadcastRoom(room);
+  }
+
+  /** A member sends joinRoom again: rename, and in the lobby switch between a seat and spectating. */
+  private handleRejoin(
+    session: Session,
+    room: Room,
+    name: string,
+    requestedColor: PortraitColor | undefined,
+    spectate: boolean | undefined,
+  ): void {
+    const player = room.players.find((candidate) => candidate.id === session.playerId);
+    const spectator = room.spectators.find((candidate) => candidate.id === session.playerId);
+    if (spectate !== undefined && spectate === Boolean(player)) {
+      if (room.status !== 'lobby') {
+        this.fail(session, 'GAME_IN_PROGRESS', 'You can only change between playing and spectating in the lobby.');
+        return;
+      }
+      if (player) {
+        if (room.hostId === session.playerId) {
+          this.fail(session, 'INVALID_STATE', 'The host keeps a seat. Leave the room to stop playing.');
+          return;
+        }
+        if (!this.addSpectator(session, room, name)) return;
+        room.players = room.players.filter((candidate) => candidate.id !== session.playerId);
+      } else {
+        if (!this.seatPlayer(session, room, name, requestedColor)) return;
+        room.spectators = room.spectators.filter((candidate) => candidate.id !== session.playerId);
+      }
+    } else {
+      if (player) player.name = name;
+      if (spectator) spectator.name = name;
+    }
+    session.name = name;
+    this.broadcastRoom(room);
+    this.sendViewTo(session, room);
+  }
+
+  private seatPlayer(session: Session, room: Room, name: string, requestedColor?: PortraitColor): boolean {
     if (room.players.length >= room.capacity) {
-      this.fail(session, 'ROOM_FULL', 'That room is full.');
-      return;
+      this.fail(session, 'ROOM_FULL', 'That room is full. You can still join as a spectator.');
+      return false;
     }
     const available = PORTRAIT_COLORS.filter((color) => !room.players.some((player) => player.color === color));
     const color = requestedColor ?? available[0];
     if (!color || !available.includes(color)) {
       this.fail(session, 'PORTRAIT_TAKEN', 'That portrait is already in use. Choose another portrait and join again.');
-      return;
+      return false;
     }
     room.players.push({
       id: session.playerId,
@@ -347,10 +415,20 @@ export class RoomManager {
       isHost: false,
       connected: true,
     });
-    session.name = name;
-    session.roomCode = room.code;
-    this.onLog(`${name} joined room ${room.code}`);
-    this.broadcastRoom(room);
+    return true;
+  }
+
+  private addSpectator(session: Session, room: Room, name: string): boolean {
+    if (room.spectators.length >= MAX_ROOM_SPECTATORS) {
+      // Make room by forgetting spectators who dropped; they can join again from the link.
+      room.spectators = room.spectators.filter((spectator) => spectator.connected);
+    }
+    if (room.spectators.length >= MAX_ROOM_SPECTATORS) {
+      this.fail(session, 'ROOM_FULL', 'That room has no space for more spectators.');
+      return false;
+    }
+    room.spectators.push({ id: session.playerId, name, connected: true });
+    return true;
   }
 
   private handleLeaveRoom(session: Session): void {
@@ -358,6 +436,13 @@ export class RoomManager {
     if (!room) {
       session.roomCode = null;
       this.send(session, { type: 'leftRoom' });
+      return;
+    }
+    if (room.spectators.some((spectator) => spectator.id === session.playerId)) {
+      session.roomCode = null;
+      room.spectators = room.spectators.filter((spectator) => spectator.id !== session.playerId);
+      this.send(session, { type: 'leftRoom' });
+      this.broadcastRoom(room);
       return;
     }
     if (room.status === 'playing') {
@@ -570,7 +655,8 @@ export class RoomManager {
       (candidate) => candidate.id === session.playerId && !candidate.isBot,
     );
     if (!player) {
-      this.fail(session, 'INVALID_STATE', 'You are not a player in this game.');
+      const watching = room.spectators.some((spectator) => spectator.id === session.playerId);
+      this.fail(session, 'INVALID_STATE', watching ? 'Spectators cannot make moves.' : 'You are not a player in this game.');
       return;
     }
     if (room.seenCommandIds.has(commandId)) {
@@ -761,12 +847,14 @@ export class RoomManager {
       isHost: player.isHost,
       connected: player.connected,
     }));
+    const spectators: RoomSpectatorView[] = room.spectators.map(({ id, name, connected }) => ({ id, name, connected }));
     return {
       code: room.code,
       status: room.status,
       hostId: room.hostId,
       capacity: room.capacity,
       players,
+      spectators,
       config: room.config,
       boardSeed: room.boardSeed,
       turnSeconds: room.turnSeconds,
@@ -795,25 +883,27 @@ export class RoomManager {
     const message = serializeMessage({ type: 'room', room: this.toRoomView(room) });
     if (skipUnchanged && message === room.lastRoomMessage) return;
     room.lastRoomMessage = message;
-    for (const player of room.players) {
-      if (player.isBot) continue;
-      const session = this.sessionsByPlayer.get(player.id);
-      if (session) this.sendRaw(session, message);
-    }
+    for (const session of this.memberSessions(room)) this.sendRaw(session, message);
   }
 
   private broadcastView(room: Room): void {
     if (!room.game) return;
-    for (const player of room.players) {
-      if (player.isBot) continue;
-      const session = this.sessionsByPlayer.get(player.id);
-      if (session) this.sendViewTo(session, room);
+    for (const session of this.memberSessions(room)) this.sendViewTo(session, room);
+  }
+
+  /** Connected sessions of the room's human players and spectators. */
+  private *memberSessions(room: Room): Generator<Session> {
+    for (const member of [...room.players.filter((player) => !player.isBot), ...room.spectators]) {
+      const session = this.sessionsByPlayer.get(member.id);
+      if (session) yield session;
     }
   }
 
   private sendViewTo(session: Session, room: Room): void {
     if (!room.game) return;
-    const view = toView(room.game, session.playerId, { logLimit: VIEW_LOG_LIMIT });
+    const seated = room.players.some((player) => player.id === session.playerId && !player.isBot);
+    // Spectators get the public view: no hand, no dev cards, no legal moves, private events redacted.
+    const view = toView(room.game, seated ? session.playerId : null, { logLimit: VIEW_LOG_LIMIT });
     if (room.matchDurationMs !== null) view.matchDurationMs = room.matchDurationMs;
     view.players = view.players.map((player) => {
       const roomPlayer = room.players.find((candidate) => candidate.id === player.id);
@@ -830,11 +920,14 @@ export class RoomManager {
           remainingTurnMs: room.pausedAt === null || room.turnDeadline === null
             ? null
             : Math.max(0, room.turnDeadline - room.pausedAt),
-          vote: {
-            count: room.pauseVotes.size,
-            required: this.pauseVotesRequired(room),
-            voted: room.pauseVotes.has(session.playerId),
-          },
+          // Only seated players vote; without `vote` the client shows no pause control.
+          ...(seated ? {
+            vote: {
+              count: room.pauseVotes.size,
+              required: this.pauseVotesRequired(room),
+              voted: room.pauseVotes.has(session.playerId),
+            },
+          } : {}),
         },
       } : {}),
     });
@@ -892,6 +985,14 @@ export class RoomManager {
 
   private destroyRoom(room: Room): void {
     this.clearGameTimers(room);
+    for (const spectator of room.spectators) {
+      const session = this.sessionsByPlayer.get(spectator.id);
+      if (session?.roomCode === room.code) {
+        session.roomCode = null;
+        this.send(session, { type: 'leftRoom' });
+      }
+    }
+    room.spectators = [];
     this.rooms.delete(room.code);
     this.onLog(`Room ${room.code} closed`);
   }

@@ -10,6 +10,8 @@ export interface GameSession {
   readonly error: string | null;
   readonly lastMessage: string;
   readonly humanId: string | null;
+  /** Watching without a seat: the view carries no hand or legal moves, so hide move controls. */
+  readonly spectating?: boolean;
   readonly canRestart?: boolean;
   readonly restartLabel?: string;
   readonly turnDeadline?: number | null;

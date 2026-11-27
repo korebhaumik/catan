@@ -51,6 +51,7 @@
   let resultsControl = $state<HTMLElement>();
 
   const view = $derived(session.view);
+  const spectating = $derived(session.spectating === true);
   const pause = $derived(session.pause);
   const paused = $derived(pause?.paused ?? false);
   const pauseVote = $derived(pause?.vote);
@@ -83,6 +84,7 @@
     if (phase.kind === 'robber') return moveRobber ? 'Move the robber to a highlighted tile.' : 'Waiting for the robber to move.';
     if (phase.kind === 'steal') return stealTargets.length ? 'Choose a player to rob.' : 'The robber is choosing a target.';
     if (phase.kind === 'gameOver') return 'Pan or zoom to inspect the map.';
+    if (spectating) return `${active?.name ?? 'A settler'} is taking their turn.`;
     if (!myTurn) {
       if (view && canOfferToActiveBot(view, view.viewerId)) return `You can offer a trade to ${active?.name ?? 'the active settler'}.`;
       return `${active?.name ?? 'A settler'} is taking their turn.`;
@@ -338,6 +340,7 @@
       {#snippet meta()}
         <div class="table-tags">
           {#if roomCode}<span class="chip">Room {roomCode}</span>{/if}
+          {#if spectating}<span class="chip spectator-chip"><PixelIcon name="eye" size={14} /> Spectating</span>{/if}
           <span class="chip chip-accent" class:paused><i class="chip-dot"></i>{paused ? 'Paused' : phaseLabel}</span>
         </div>
       {/snippet}
@@ -417,7 +420,7 @@
               {/if}
             </div>
           </div>
-          {#if !finished}
+          {#if !finished && !spectating}
             <ActionBar {view} {mode}
             onRoll={() => session.send({ type: 'rollDice' })}
             onEndTurn={() => session.send({ type: 'endTurn' })}
@@ -430,9 +433,15 @@
           {/if}
         </div>
 
-        {#if !finished}<Hand {view} onPlay={onPlayDevCard} {gains} {forced} />{/if}
+        {#if !finished && !spectating}<Hand {view} onPlay={onPlayDevCard} {gains} {forced} />{/if}
+        {#if spectating}
+          <!-- Spectators have no hand, so narrow screens show the settlers in its place instead of behind a drawer. -->
+          <section class="spectator-settlers" aria-label="Settlers">
+            <PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
+          </section>
+        {/if}
         <nav class="drawers" aria-label="Table panels">
-          <PixelButton icon="crown" onclick={() => drawer = 'settlers'}>Settlers</PixelButton>
+          {#if !spectating}<PixelButton icon="crown" onclick={() => drawer = 'settlers'}>Settlers</PixelButton>{/if}
           <PixelButton icon="book" onclick={() => drawer = 'journal'}>Log &amp; build costs</PixelButton>
         </nav>
       </section>
@@ -522,6 +531,7 @@
   .table-shell { max-width: 1760px; padding: 0 24px; margin: 0 auto; }
   .header-icons { display: flex; align-items: center; gap: 6px; }
   .table-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .spectator-chip { display: inline-flex; align-items: center; gap: 4px; }
   .table-tags .paused { color: var(--px-coral); border-color: var(--px-clay); }
   .dialog-pause { display: flex; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
   .review-bar {
@@ -596,6 +606,7 @@
   .targets :global(.btn) { justify-content: flex-start; }
   .targets span { margin-left: auto; }
   .drawers { display: none; }
+  .spectator-settlers { display: none; }
   footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 12px 0 16px; border-top: 2px solid var(--line-soft); color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .12em; }
   footer .btn { margin-left: auto; font-family: var(--font-body); letter-spacing: .01em; color: var(--muted); }
   .touch-hint { display: none; }
@@ -609,6 +620,7 @@
     .desktop-rail { display: none; }
     .drawers { display: flex; }
     .drawers :global(.btn) { flex: 1; }
+    .spectator-settlers { display: block; margin-top: 12px; }
   }
   @media (max-width: 670px) {
     .table-shell :global(.top-bar nav .btn .pixel-sprite) { display: none; }

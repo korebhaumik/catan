@@ -31,7 +31,7 @@
             onclick={() => onHighlight(player.id)}>
             <span class="player-mark" aria-hidden="true">{playerMarks[player.color]}</span> {player.name}
           </button>
-          <span class="seat-label">{mine ? 'You' : player.isBot ? 'Bot' : player.connected ? 'Rival' : 'Offline'}</span>
+          <span class="seat-label">{mine ? 'You' : player.isBot ? 'Bot' : player.connected ? (view.viewerId ? 'Rival' : 'Player') : 'Offline'}</span>
         </div>
         <div class="score" role="img" aria-label={`${vp} victory points`}>
           <CountDisplay value={vp} pixel /><span>VP</span>

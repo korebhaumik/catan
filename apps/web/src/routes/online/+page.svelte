@@ -13,6 +13,7 @@
   import LobbyShell from '$lib/components/LobbyShell.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import PixelButton from '$lib/ui/PixelButton.svelte';
+  import PixelIcon from '$lib/ui/PixelIcon.svelte';
   import { tableAvatar, playerMarks, portraitColor } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
 
@@ -41,6 +42,8 @@
         : 'Reconnecting…',
   );
   const isHost = $derived(Boolean(room && session?.humanId === room.hostId));
+  const spectating = $derived(session?.spectating ?? false);
+  const spectators = $derived(room?.spectators ?? []);
   const options = $derived({ rules: voyageRules(room?.config), mapId: room?.config.mapId, seed: room?.boardSeed ?? '', turnSeconds: room?.turnSeconds ?? 0 });
 
   onMount(() => {
@@ -81,8 +84,8 @@
     session?.createRoom(name, portraitColor(settings.portrait), capacity);
   }
 
-  function joinRoom() {
-    session?.joinRoom(roomCodeInput, name, portraitColor(settings.portrait));
+  function joinRoom(spectate = false) {
+    session?.joinRoom(roomCodeInput, name, portraitColor(settings.portrait), spectate);
   }
 
   async function copyInvite() {
@@ -109,7 +112,7 @@
 
 {#if session && room && (room.status === 'playing' || room.status === 'finished') && session.view}
   <GameTable {session} roomCode={room.code} {connectionLabel}
-    onLeave={room.status === 'finished' ? leaveRoom : null}
+    onLeave={room.status === 'finished' || spectating ? leaveRoom : null}
     onDownloadReplay={() => session?.downloadReplay()} />
 {:else}
   <LobbyShell online>
@@ -129,7 +132,7 @@
       </div>
       {#if copyError}<p class="error" role="alert">{copyError}</p>{/if}
 
-      <div class="room-heading"><h3 class="pixel-label">Players · {room.players.length}/{roomCapacity}</h3><span>{isHost ? 'You are the host' : 'Waiting for the host'}</span></div>
+      <div class="room-heading"><h3 class="pixel-label">Players · {room.players.length}/{roomCapacity}</h3><span>{isHost ? 'You are the host' : spectating ? 'You are watching' : 'Waiting for the host'}</span></div>
       <ul class="seats">
         {#each room.players as player (player.id)}
           <li style:--seat-color={`var(--player-${player.color})`}>
@@ -147,6 +150,12 @@
           <li class="open-seat">Seat {seat} · Open</li>
         {/each}
       </ul>
+      {#if spectators.length}
+        <p class="spectators" aria-label="Spectators">
+          <PixelIcon name="eye" size={14} /><span class="pixel-label">Watching · {spectators.filter((spectator) => spectator.connected).length}</span>
+          <span class="spectator-names">{spectators.filter((spectator) => spectator.connected).map((spectator) => spectator.id === session?.humanId ? `${spectator.name} (you)` : spectator.name).join(', ')}</span>
+        </p>
+      {/if}
 
       <p class="rules-summary">
         First to {options.rules.victoryPoints} VP · {options.turnSeconds ? `${options.turnSeconds}s per turn` : 'No turn limit'} ·
@@ -159,6 +168,11 @@
         : room.players.length >= minimum ? 'Waiting for every settler to reconnect.'
         : `A voyage needs at least ${minimum} settlers. Invite a settler or add a bot.`}</p>
       <div class="room-actions">
+        {#if spectating && room.players.length < roomCapacity}
+          <PixelButton primary icon="settlement" disabled={!!connectionLabel} onclick={() => session?.setSpectating(false, portraitColor(settings.portrait))}>Take a seat</PixelButton>
+        {:else if !spectating && !isHost}
+          <PixelButton class="btn-ghost" disabled={!!connectionLabel} onclick={() => session?.setSpectating(true, portraitColor(settings.portrait))}>Just watch</PixelButton>
+        {/if}
         {#if isHost && room.players.length < roomCapacity}
           <PixelButton icon="settlement" disabled={!!connectionLabel} onclick={() => session?.addBot()}>Add bot</PixelButton>
         {/if}
@@ -189,7 +203,9 @@
             <input class="code-input" bind:value={roomCodeInput} maxlength="5" placeholder="ABCDE" autocapitalize="characters" />
           </label>
           <PixelButton type="submit" disabled={session?.connection !== 'online' || roomCodeInput.trim().length < 5}>Join</PixelButton>
+          <PixelButton class="btn-ghost" disabled={session?.connection !== 'online' || roomCodeInput.trim().length < 5} onclick={() => joinRoom(true)}>Watch</PixelButton>
         </form>
+        <p class="hint join-hint">Games already under way seat you as a spectator. Returning players get their seat back.</p>
         <a class="btn btn-ghost local-link" href={`/?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play locally</a>
       </div>
     {/if}
@@ -244,6 +260,9 @@
   .join :global(.btn) { min-height: 40px; }
   .code-input { text-transform: uppercase; font-family: var(--font-label); letter-spacing: .13em; }
   .local-link { min-height: 38px; }
+  .join-hint { margin: -6px 0 0; }
+  .spectators { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: var(--small); }
+  .spectator-names { min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 420px) {
     .host-row { grid-template-columns: minmax(0, 1fr); }
   }

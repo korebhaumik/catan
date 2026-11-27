@@ -16,6 +16,8 @@ export const PROTOCOL_VERSION = 1;
 export const ROOM_CODE_LENGTH = 5;
 export const MAX_TURN_SECONDS = 600;
 export const MAX_BOARD_SEED_LENGTH = 48;
+/** Spectators a room keeps at once, counting ones that dropped and may reconnect. */
+export const MAX_ROOM_SPECTATORS = 24;
 
 export function minimumRoomPlayers(capacity: TableSize): TableSize {
   return capacity === DEFAULT_TABLE_SIZE ? 3 : capacity;
@@ -130,6 +132,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     roomCode: roomCodeSchema,
     name: nameSchema,
     color: z.enum(PORTRAIT_COLORS).optional(),
+    /** Watch instead of taking a seat. Games already under way always seat newcomers as spectators. */
+    spectate: z.boolean().optional(),
   }),
   z.object({ type: z.literal('leaveRoom') }),
   z.object({ type: z.literal('addBot') }),
@@ -167,12 +171,20 @@ export interface RoomPlayerView {
   connected: boolean;
 }
 
+export interface RoomSpectatorView {
+  id: string;
+  name: string;
+  connected: boolean;
+}
+
 export interface RoomView {
   code: string;
   status: RoomStatus;
   hostId: string;
   capacity?: TableSize;
   players: RoomPlayerView[];
+  /** Watchers without a seat. They receive the public game view and cannot send commands. */
+  spectators?: RoomSpectatorView[];
   config: GameConfigPatch;
   boardSeed: string;
   turnSeconds: number;

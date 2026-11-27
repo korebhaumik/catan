@@ -267,6 +267,58 @@ test('two players complete an online game turn and the host reconnects', async (
   }
 });
 
+test('a late visitor spectates without a hand or controls and a player keeps their seat', async ({ browser }) => {
+  const hostContext = await browser.newContext();
+  const guestContext = await browser.newContext();
+  const watcherContext = await browser.newContext();
+  const host = await hostContext.newPage();
+  const guest = await guestContext.newPage();
+  const watcher = await watcherContext.newPage();
+  const errors = [...watchErrors(host), ...watchErrors(guest), ...watchErrors(watcher)];
+
+  try {
+    await host.goto('/online?name=Host');
+    await host.getByRole('button', { name: 'Create room' }).click();
+    await expect(host.getByText('Players · 1/4')).toBeVisible();
+    const roomCode = (await host.locator('.text-4xl').first().innerText()).trim();
+
+    await guest.goto(`/online?name=Guest&room=${roomCode}`);
+    await guest.getByRole('button', { name: /purple pieces/ }).click();
+    await guest.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(host.getByText('Players · 2/4')).toBeVisible();
+    await host.getByRole('button', { name: 'Add bot' }).click();
+    await expect(host.getByText('Players · 3/4')).toBeVisible();
+    await host.getByRole('button', { name: 'Start game' }).click();
+    await expect(guest.locator('svg[aria-label="Catan board"]')).toBeVisible();
+
+    // Opening the invite after the start seats the visitor as a spectator.
+    await watcher.goto(`/online?name=Watcher&room=${roomCode}`);
+    await watcher.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(watcher.locator('svg[aria-label="Catan board"]')).toBeVisible();
+    await expect(watcher.getByText('Spectating')).toBeVisible();
+    await expect(watcher.locator('.hex-tile')).toHaveCount(await host.locator('.hex-tile').count());
+    await expect(watcher.getByRole('button', { name: 'Road' })).toHaveCount(0);
+    await expect(watcher.getByRole('button', { name: /Dev cards/ })).toHaveCount(0);
+    await expect(watcher.getByRole('button', { name: /Vote to pause/ })).toHaveCount(0);
+    await expect(watcher.getByRole('button', { name: 'Leave room' })).toBeVisible();
+    await expect(guest.getByText('Spectating')).toHaveCount(0);
+
+    // A seated player who reloads is restored to the seat, not turned into a spectator.
+    await guest.reload();
+    await expect(guest.locator('svg[aria-label="Catan board"]')).toBeVisible();
+    await expect(guest.getByRole('button', { name: /Dev cards/ })).toBeVisible();
+    await expect(guest.getByText('Spectating')).toHaveCount(0);
+
+    await watcher.getByRole('button', { name: 'Leave room' }).click();
+    await expect(watcher.getByRole('button', { name: 'Create room' })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await hostContext.close();
+    await guestContext.close();
+    await watcherContext.close();
+  }
+});
+
 test('returning to the app reconnects a socket that went silent while suspended', async ({ page }) => {
   let connections = 0;
   let silent = false;
