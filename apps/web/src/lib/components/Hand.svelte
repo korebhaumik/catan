@@ -138,6 +138,8 @@
     .hand-title { margin-bottom: 0; }
     .fan { padding-bottom: 4px; }
     .fan :global(.resource-card) { width: 70px; height: 96px; grid-template-rows: 66px auto; }
+    /* The tall desktop window shows the whole illustration; the card continues its colour bands above and below. */
+    .fan :global(.card-art) { object-fit: contain; }
     .hand-title span { padding: 1px 6px; color: var(--px-gold); background: var(--surface-sunk); border: 2px solid var(--px-ink); }
     .card-holder { transform: translateY(calc(var(--drop) / 2)) rotate(calc(var(--tilt) / 2)); }
     .goals { container: goals / inline-size; display: grid; grid-auto-rows: 1fr; gap: 6px; min-width: 0; padding-left: 18px; border-left: 2px dashed var(--line-soft); }
