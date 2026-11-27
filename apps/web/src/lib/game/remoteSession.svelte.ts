@@ -84,6 +84,11 @@ export class RemoteSession implements GameSession {
     this.storedName = options.name ?? readStorage(NAME_KEY);
   }
 
+  get spectating(): boolean {
+    const id = this.humanId;
+    return Boolean(id && this.room?.spectators?.some((spectator) => spectator.id === id));
+  }
+
   get canRestart(): boolean {
     return this.room?.status === 'finished' && this.room.hostId === this.humanId;
   }
@@ -217,14 +222,23 @@ export class RemoteSession implements GameSession {
     this.sendMessage({ type: 'createRoom', color, capacity, name: this.storedName ?? 'Player' });
   }
 
-  joinRoom(roomCode: string, name: string, color: PortraitColor): void {
+  /** Take a seat, or watch with `spectate`. A game already under way always seats newcomers as spectators. */
+  joinRoom(roomCode: string, name: string, color: PortraitColor, spectate = false): void {
     this.rememberName(name);
     const code = roomCode.trim().toUpperCase();
     if (!code) {
       this.error = 'Enter a room code.';
       return;
     }
-    this.sendMessage({ type: 'joinRoom', color, roomCode: code, name: this.storedName ?? 'Player' });
+    this.sendMessage({
+      type: 'joinRoom', color, roomCode: code, name: this.storedName ?? 'Player', ...(spectate ? { spectate } : {}),
+    });
+  }
+
+  /** Switch between a seat and spectating while the room is in the lobby. */
+  setSpectating(spectate: boolean, color: PortraitColor): void {
+    if (!this.room) return;
+    this.sendMessage({ type: 'joinRoom', roomCode: this.room.code, name: this.storedName ?? 'Player', color, spectate });
   }
 
   leaveRoom(): void {

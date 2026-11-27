@@ -299,6 +299,87 @@ describe('catan websocket server', () => {
     expect(rolled.view.turn.playerId).toBe(hostWelcome.playerId);
   }, 20_000);
 
+  it('seats late arrivals as spectators and restores players to their seats', async () => {
+    const host = await connect();
+    const hostWelcome = await host.waitFor('welcome');
+    host.send({ type: 'createRoom', name: 'Host' });
+    const { room } = await host.waitFor('room');
+
+    // Choosing to watch in the lobby leaves the seat open, and a watcher can take one later.
+    const watcher = await connect();
+    const watcherWelcome = await watcher.waitFor('welcome');
+    watcher.send({ type: 'joinRoom', roomCode: room.code, name: 'Watcher', spectate: true });
+    const watching = await host.waitFor('room', (message) => (message.room.spectators?.length ?? 0) === 1);
+    expect(watching.room.players).toHaveLength(1);
+    expect(watching.room.spectators?.[0]).toMatchObject({ id: watcherWelcome.playerId, name: 'Watcher', connected: true });
+    watcher.send({ type: 'joinRoom', roomCode: room.code, name: 'Watcher', color: 'purple', spectate: false });
+    const seated = await host.waitFor('room', (message) => message.room.players.length === 2);
+    expect(seated.room.spectators).toEqual([]);
+    watcher.send({ type: 'joinRoom', roomCode: room.code, name: 'Watcher', spectate: true });
+    await host.waitFor('room', (message) => message.room.players.length === 1 && message.room.spectators?.length === 1);
+    host.send({ type: 'joinRoom', roomCode: room.code, name: 'Host', spectate: true });
+    expect((await host.waitFor('error')).code).toBe('INVALID_STATE');
+
+    const guest = await connect();
+    const guestWelcome = await guest.waitFor('welcome');
+    guest.send({ type: 'joinRoom', roomCode: room.code, name: 'Guest' });
+    await host.waitFor('room', (message) => message.room.players.length === 2);
+    host.send({ type: 'addBot' });
+    await host.waitFor('room', (message) => message.room.players.length === 3);
+    host.send({ type: 'startGame' });
+    const hostView = (await host.waitFor('view')).view;
+    expect(hostView.me).not.toBeNull();
+
+    const watcherView = await watcher.waitFor('view');
+    expect(watcherView.view.viewerId).toBeNull();
+    expect(watcherView.view.me).toBeNull();
+    expect(watcherView.view.legal.commands).toEqual([]);
+    expect(watcherView.view.players.map((player) => player.id)).not.toContain(watcherWelcome.playerId);
+    expect(watcherView.pause?.vote).toBeUndefined();
+    expect(watcherView.view.board).toEqual(hostView.board);
+
+    // Opening the link after the start makes a newcomer a spectator instead of failing.
+    const late = await connect();
+    const lateWelcome = await late.waitFor('welcome');
+    late.send({ type: 'joinRoom', roomCode: room.code, name: 'Late' });
+    const lateRoom = await late.waitFor('room', (message) => message.room.spectators?.some((spectator) => spectator.id === lateWelcome.playerId) ?? false);
+    expect(lateRoom.room.players.map((player) => player.id)).not.toContain(lateWelcome.playerId);
+    expect((await late.waitFor('view')).view.me).toBeNull();
+    late.send({ type: 'command', commandId: 'spectator-1', command: { type: 'rollDice' } });
+    expect((await late.waitFor('error')).message).toMatch(/Spectators cannot make moves/);
+    late.send({ type: 'pauseVote', paused: true, vote: true });
+    expect((await late.waitFor('error')).code).toBe('INVALID_STATE');
+    late.send({ type: 'joinRoom', roomCode: room.code, name: 'Late', spectate: false });
+    expect((await late.waitFor('error')).code).toBe('GAME_IN_PROGRESS');
+
+    // A seated player who drops and comes back with their token gets the same seat and hand.
+    guest.close();
+    await host.waitFor('room', (message) => message.room.players[1]?.connected === false);
+    const returned = await connect();
+    returned.send({ type: 'auth', token: guestWelcome.token });
+    const restoredRoom = await returned.waitFor('room', (message) => message.room.players[1]?.connected === true);
+    expect(restoredRoom.room.spectators?.map((spectator) => spectator.id)).not.toContain(guestWelcome.playerId);
+    const restored = (await returned.waitFor('view')).view;
+    expect(restored.viewerId).toBe(guestWelcome.playerId);
+    expect(restored.me?.id).toBe(guestWelcome.playerId);
+    expect(restored.players[1]).toMatchObject({ id: guestWelcome.playerId, seat: 1, connected: true });
+
+    // A spectator who reconnects keeps watching.
+    watcher.close();
+    await host.waitFor('room', (message) => message.room.spectators?.find((spectator) => spectator.id === watcherWelcome.playerId)?.connected === false);
+    const watcherBack = await connect();
+    watcherBack.send({ type: 'auth', token: watcherWelcome.token });
+    expect((await watcherBack.waitFor('welcome', (message) => message.playerId === watcherWelcome.playerId)).roomCode).toBe(room.code);
+    expect((await watcherBack.waitFor('view')).view.me).toBeNull();
+
+    // Spectators may leave mid-game; players may not.
+    late.send({ type: 'leaveRoom' });
+    await late.waitFor('leftRoom');
+    const afterLeave = await host.waitFor('room', (message) => !message.room.spectators?.some((spectator) => spectator.id === lateWelcome.playerId));
+    expect(afterLeave.room.spectators).toHaveLength(1);
+    expect(hostWelcome.playerId).toBe(afterLeave.room.hostId);
+  }, 15_000);
+
   it('compresses frames when the client offers permessage-deflate', async () => {
     const client = await connect();
     await client.waitFor('welcome');
