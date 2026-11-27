@@ -26,7 +26,7 @@
     <div class="hand-stack">
       <div class="hand-title">
         <h2 class="pixel-section-title"><PixelWord text="YOUR HAND" /><span class="sr-only">Your hand</span></h2>
-        <span class="muted">{player.resourceCount} resources</span>
+        <span class="muted">{player.resourceCount} {player.resourceCount === 1 ? 'card' : 'cards'}</span>
       </div>
       <div class="fan">
         {#each RESOURCES as resource, i (resource)}
