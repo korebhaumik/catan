@@ -82,6 +82,7 @@ export const gameCommandSchema = z.discriminatedUnion('type', [
     offerId: idSchema,
     accept: z.boolean(),
   }),
+  z.object({ type: z.literal('confirmTrade'), offerId: idSchema, partnerId: idSchema }),
   z.object({ type: z.literal('cancelTrade'), offerId: idSchema }),
   z.object({ type: z.literal('discard'), resources: partialResourceMapSchema }),
   z.object({ type: z.literal('moveRobber'), hexId: idSchema }),

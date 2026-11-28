@@ -107,7 +107,14 @@ describe('multiplayer bot trade window', () => {
       expect(view().log.some((event) =>
         (event.type === 'tradeAccepted' || event.type === 'tradeDeclined') && event.playerId === botId,
       )).toBe(true);
-      if (view().trade) command({ type: 'cancelTrade', offerId });
+      if (view().trade?.responses[botId] === 'accepted') {
+        // Acceptance waits for the proposer to pick a partner before any cards move.
+        command({ type: 'confirmTrade', offerId, partnerId: botId });
+        expect(view().trade).toBeNull();
+        expect(view().log.some((event) => event.type === 'tradeCompleted' && event.playerId === botId)).toBe(true);
+      } else if (view().trade) {
+        command({ type: 'cancelTrade', offerId });
+      }
       await vi.advanceTimersByTimeAsync(started + 14_999 - Date.now());
       expect(view().turnNumber).toBe(turnNumber);
       await vi.advanceTimersByTimeAsync(1);

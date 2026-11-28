@@ -79,9 +79,7 @@ export function getLegalCommands(state: GameState, playerId: PlayerId): GameComm
   }
 
   if (state.phase.kind !== 'turn' || state.phase.playerId !== playerId) {
-    if (state.phase.kind === 'turn' && state.trade?.proposer === playerId) {
-      commands.push({ type: 'cancelTrade', offerId: state.trade.id });
-    }
+    if (state.phase.kind === 'turn') pushProposerTradeCommands(state, playerId, commands);
     return commands;
   }
 
@@ -147,11 +145,21 @@ export function getLegalCommands(state: GameState, playerId: PlayerId): GameComm
     if (findPlayableCard(state, playerId, 'roadBuilding')) commands.push({ type: 'playRoadBuilding' });
   }
 
-  if (state.trade && state.trade.proposer === playerId) {
-    commands.push({ type: 'cancelTrade', offerId: state.trade.id });
-  }
+  pushProposerTradeCommands(state, playerId, commands);
 
   return commands;
+}
+
+function pushProposerTradeCommands(state: GameState, playerId: PlayerId, commands: GameCommand[]): void {
+  const trade = state.trade;
+  if (!trade || trade.proposer !== playerId) return;
+  for (const player of state.players) {
+    if (trade.responses[player.id] === 'accepted' && isTradeResponder(state, player.id) &&
+      canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, player.id)) {
+      commands.push({ type: 'confirmTrade', offerId: trade.id, partnerId: player.id });
+    }
+  }
+  commands.push({ type: 'cancelTrade', offerId: trade.id });
 }
 
 export function getLegalHints(state: GameState, viewerId: PlayerId | null): LegalHints {

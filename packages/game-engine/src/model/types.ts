@@ -235,6 +235,7 @@ export type GameEventType =
   | 'tradeOffered'
   | 'tradeAccepted'
   | 'tradeDeclined'
+  | 'tradeCompleted'
   | 'tradeCancelled'
   | 'longestRoadChanged'
   | 'largestArmyChanged'
@@ -294,6 +295,7 @@ export type GameCommand =
   | { type: 'maritimeTrade'; give: Resource; receive: Resource }
   | { type: 'offerTrade'; offer: ResourceMap; request: ResourceMap }
   | { type: 'respondTrade'; offerId: string; accept: boolean }
+  | { type: 'confirmTrade'; offerId: string; partnerId: PlayerId }
   | { type: 'cancelTrade'; offerId: string }
   | { type: 'discard'; resources: Partial<ResourceMap> }
   | { type: 'moveRobber'; hexId: HexId }
