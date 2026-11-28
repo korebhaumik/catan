@@ -16,7 +16,7 @@
     diceRolled: 'dice5', resourcesProduced: 'wheat', gameWon: 'crown', robberMoved: 'robber',
     roadBuilt: 'road', setupRoadPlaced: 'road', cityBuilt: 'city', settlementBuilt: 'settlement',
     setupSettlementPlaced: 'settlement', longestRoadChanged: 'longestRoad', largestArmyChanged: 'army',
-    tradeOffered: 'monopoly', tradeAccepted: 'monopoly', maritimeTrade: 'ship',
+    tradeOffered: 'monopoly', tradeAccepted: 'monopoly', tradeCompleted: 'monopoly', maritimeTrade: 'ship',
     devCardBought: 'devBack', resourcesDiscarded: 'back', resourceStolen: 'robber', turnStarted: 'hourglass',
   };
 

@@ -406,6 +406,7 @@
               <aside class="trade-popup panel frame-corners" aria-label="Active trade" tabindex="-1" bind:this={tradePopup}>
                 <ActiveTrade {view} trade={view.trade}
                   onRespond={(offerId, accept) => session.send({ type: 'respondTrade', offerId, accept })}
+                  onConfirm={(offerId, partnerId) => session.send({ type: 'confirmTrade', offerId, partnerId })}
                   onCancel={(offerId) => session.send({ type: 'cancelTrade', offerId })} />
               </aside>
             {/if}
