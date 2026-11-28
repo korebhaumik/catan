@@ -494,12 +494,11 @@ function applyRespondTrade(
   }
   const responder = getPlayer(state, actorId);
   if (accept) {
+    // Accepting only marks the responder as willing; the proposer chooses a partner with confirmTrade.
     if (!canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, actorId)) {
       ruleError('TRADE_INVALID', 'One side can no longer afford the trade');
     }
-    executeDomesticTrade(state, trade.offer, trade.request, trade.proposer, actorId);
     trade.responses[actorId] = 'accepted';
-    state.trade = null;
     emit(state, 'tradeAccepted', `${responder.name} accepted the trade`, actorId, {
       tradeId: trade.id,
     });
@@ -514,6 +513,33 @@ function applyRespondTrade(
       state.trade = null;
     }
   }
+}
+
+function applyConfirmTrade(
+  state: GameState,
+  actorId: PlayerId,
+  offerId: string,
+  partnerId: PlayerId,
+): void {
+  if (state.phase.kind !== 'turn') ruleError('WRONG_PHASE', 'Trades can only be completed during a turn');
+  const trade = state.trade;
+  if (!trade || trade.id !== offerId) ruleError('TRADE_INVALID', 'That trade offer is no longer active');
+  if (trade.proposer !== actorId) ruleError('TRADE_INVALID', 'Only the proposer can choose a trade partner');
+  if (!isTradeResponder(state, partnerId) || trade.responses[partnerId] !== 'accepted') {
+    ruleError('TRADE_INVALID', 'That player has not accepted this trade');
+  }
+  if (!canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, partnerId)) {
+    ruleError('TRADE_INVALID', 'One side can no longer afford the trade');
+  }
+  executeDomesticTrade(state, trade.offer, trade.request, trade.proposer, partnerId);
+  state.trade = null;
+  const proposer = getPlayer(state, actorId);
+  const partner = getPlayer(state, partnerId);
+  // The event belongs to the partner so match statistics credit both sides as before.
+  emit(state, 'tradeCompleted', `${proposer.name} traded with ${partner.name}`, partnerId, {
+    tradeId: trade.id,
+    proposerId: actorId,
+  });
 }
 
 function applyCancelTrade(state: GameState, actorId: PlayerId, offerId: string): void {
@@ -672,6 +698,9 @@ function applyCommandInternal(state: GameState, actorId: PlayerId, command: Game
       return;
     case 'respondTrade':
       applyRespondTrade(state, actorId, command.offerId, command.accept);
+      return;
+    case 'confirmTrade':
+      applyConfirmTrade(state, actorId, command.offerId, command.partnerId);
       return;
     case 'cancelTrade':
       applyCancelTrade(state, actorId, command.offerId);

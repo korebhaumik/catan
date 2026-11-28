@@ -120,7 +120,7 @@ export function summarizeMatch(state: GameState): MatchStats {
       case 'tradeOffered':
         offers.set(data?.tradeId as string, { proposer: id, offer: data?.offer as ResourceMap, request: data?.request as ResourceMap });
         break;
-      case 'tradeAccepted': {
+      case 'tradeCompleted': {
         const tradeId = data?.tradeId as string;
         const trade = offers.get(tradeId);
         stats.trades.players += 1;

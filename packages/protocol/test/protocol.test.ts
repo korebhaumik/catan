@@ -49,6 +49,7 @@ describe('protocol validation', () => {
         request: { wood: 0, brick: 0, sheep: 0, wheat: 1, ore: 0 },
       },
       { type: 'respondTrade', offerId: 'trade-1', accept: true },
+      { type: 'confirmTrade', offerId: 'trade-1', partnerId: 'p2' },
       { type: 'cancelTrade', offerId: 'trade-1' },
       { type: 'discard', resources: { wood: 1, ore: 2 } },
       { type: 'moveRobber', hexId: 'h:0,0' },

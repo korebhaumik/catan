@@ -4,18 +4,35 @@
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import { resourceLabels } from '$lib/ui/presentation';
 
-  let { view, trade, onRespond, onCancel }: {
+  let { view, trade, onRespond, onConfirm, onCancel }: {
     view: GameView;
     trade: TradeOffer;
     onRespond: (offerId: string, accept: boolean) => void;
+    onConfirm: (offerId: string, partnerId: string) => void;
     onCancel: (offerId: string) => void;
   } = $props();
 
   const ownOffer = $derived(view.viewerId === trade.proposer);
   const proposer = $derived(view.players.find((player) => player.id === trade.proposer));
   const responders = $derived(view.players.filter((player) => isTradeResponder(view, player.id)));
-  const canAccept = $derived(view.legal.commands.some((command) =>
+  const ownResponse = $derived(view.viewerId ? trade.responses[view.viewerId] : undefined);
+  const canAccept = $derived(ownResponse !== 'accepted' && view.legal.commands.some((command) =>
     command.type === 'respondTrade' && command.offerId === trade.id && command.accept));
+  // The proposer picks one of the settlers who accepted; only that choice moves cards.
+  const partners = $derived(responders.filter((player) => view.legal.commands.some((command) =>
+    command.type === 'confirmTrade' && command.offerId === trade.id && command.partnerId === player.id)));
+  const accepted = $derived(responders.filter((player) => trade.responses[player.id] === 'accepted'));
+
+  function status(playerId: string): { label: string; tone: 'waiting' | 'accepted' | 'declined' | 'unable' } {
+    const response = trade.responses[playerId];
+    if (response === 'declined') return { label: 'Declined', tone: 'declined' };
+    if (response === 'accepted') {
+      return ownOffer && !partners.some((player) => player.id === playerId)
+        ? { label: 'Can’t afford', tone: 'unable' }
+        : { label: 'Accepted', tone: 'accepted' };
+    }
+    return { label: 'Waiting', tone: 'waiting' };
+  }
 </script>
 
 {#snippet terms(label: string, resources: ResourceMap)}
@@ -40,19 +57,32 @@
 {@render terms('Wants', trade.request)}
 <ul class="responses" aria-label="Trade responses" aria-live="polite">
   {#each responders as player (player.id)}
-    {@const declined = trade.responses[player.id] === 'declined'}
+    {@const chip = status(player.id)}
     <li>
       <span>{player.name}</span>
-      <span class:declined class="chip">{declined ? 'Declined' : 'Waiting'}</span>
+      <span class={`chip ${chip.tone}`}>{chip.label}</span>
     </li>
   {/each}
 </ul>
 {#if ownOffer}
+  {#if partners.length}
+    <div class="choose" role="group" aria-label="Choose a trade partner">
+      <p class="muted">{partners.length === 1 ? 'Confirm the trade:' : 'Choose who to trade with:'}</p>
+      {#each partners as player (player.id)}
+        <PixelButton primary onclick={() => onConfirm(trade.id, player.id)}>Trade with {player.name}</PixelButton>
+      {/each}
+    </div>
+  {:else if !accepted.length}
+    <p class="muted hint">Waiting for a settler to accept.</p>
+  {/if}
   <div class="actions"><PixelButton onclick={() => onCancel(trade.id)}>Cancel offer</PixelButton></div>
 {:else if view.legal.canRespondToTrade}
+  {#if ownResponse === 'accepted'}
+    <p class="muted hint">Accepted. Waiting for {proposer?.name ?? 'the proposer'} to confirm.</p>
+  {/if}
   <div class="actions">
     <PixelButton primary disabled={!canAccept} onclick={() => onRespond(trade.id, true)}>Accept</PixelButton>
-    <PixelButton disabled={trade.responses[view.viewerId ?? ''] === 'declined'}
+    <PixelButton disabled={ownResponse === 'declined'}
       onclick={() => onRespond(trade.id, false)}>Decline</PixelButton>
   </div>
 {/if}
@@ -67,7 +97,11 @@
   .responses { display: grid; gap: 4px; margin-top: 6px; }
   .responses li { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: var(--small); }
   .responses li > span:first-child { overflow-wrap: anywhere; }
-  .declined { color: var(--danger); }
+  .declined, .unable { color: var(--danger); }
+  .accepted { color: var(--success); }
+  .hint { margin: 8px 0 0; font-size: var(--small); }
+  .choose { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 2px solid var(--line-soft); }
+  .choose p { margin: 0; font-size: var(--small); }
   .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .actions :global(.btn) { flex: 1 0 auto; }
 </style>

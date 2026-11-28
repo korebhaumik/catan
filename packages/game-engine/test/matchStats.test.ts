@@ -36,6 +36,7 @@ describe('final match statistics', () => {
     emit('resourcesProduced', 'a', { production: { a: { sheep: 1 } } });
     emit('tradeOffered', 'b', { tradeId: 'deal', offer: { wood: 2 }, request: { ore: 1 } });
     emit('tradeAccepted', 'a', { tradeId: 'deal' });
+    emit('tradeCompleted', 'a', { tradeId: 'deal', proposerId: 'b' });
     emit('maritimeTrade', 'a', { ratio: 4, receive: 'wheat' });
     emit('maritimeTrade', 'b', { ratio: 2, receive: 'brick' });
     emit('yearOfPlentyUsed', 'a', { resources: ['wood', 'wood'] });
