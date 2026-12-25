@@ -674,6 +674,11 @@
   .targets span { margin-left: auto; }
   .narrow-bar { display: none; }
 
+  /* Laptop windows: draw the table a little smaller, so the hand and actions share one row and the map gets the height.
+     Larger interface scales are a reading choice and keep their size. */
+  @media (min-width: 1041px) and (max-width: 1360px) { :global([data-scale='compact']) .table { zoom: .9; } }
+  @media (min-width: 1041px) and (max-width: 1500px) { :global([data-scale='standard']) .table { zoom: .9; } }
+
   /* Without the side rails: settlers become a strip, the desk a drawer, and the dock stacks for thumbs. */
   @media (max-width: 1040px) {
     .table {
