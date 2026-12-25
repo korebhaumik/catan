@@ -67,7 +67,7 @@
           <option value="extra-large">Extra large</option>
         </select>
       </label>
-      {@render toggle('evening', 'Evening at sea', 'Dims the map with a warm dusk light')}
+      {@render toggle('evening', 'Evening at sea', 'Rose light on the land and a deep navy sea')}
       {@render toggle('particles', 'Ambient particles', 'Drifting leaves and other small effects')}
     </section>
     <section aria-labelledby={`${id}-access`}>
