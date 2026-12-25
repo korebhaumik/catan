@@ -43,6 +43,7 @@
 │   │   │   ├── game/              # local/remote sessions and voyage options
 │   │   │   ├── board/             # SVG board, HexTile, port endpoint mapping
 │   │   │   ├── components/        # game table, lobby, HUD, hands, trades, dialogs
+│   │   │   ├── effects/           # card flights, dice toss, banners, count changes
 │   │   │   ├── ui/                # controls, tokens, settings, labels/tooltips
 │   │   │   ├── sprites/           # code pixel grids, PNGs, scene/piece renderers
 │   │   │   └── audio/             # synthesized sounds, mixer, event cue mapping

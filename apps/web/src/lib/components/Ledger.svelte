@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LARGEST_ARMY_MINIMUM, LONGEST_ROAD_MINIMUM, longestRoadLength, type GameView, type PlayerId } from '@catan/game-engine';
+  import Delta from '$lib/effects/Delta.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import { pieceStyle } from '$lib/sprites/pieces';
   import { awardRace } from './awardRace';
@@ -36,6 +37,7 @@
     <div class="score">
       <PixelSprite name="crown" scale={1.6} />
       <strong>{view.me.totalVictoryPoints} / {view.config.victoryPoints}</strong> <span>VP</span>
+      <Delta value={view.me.totalVictoryPoints} />
     </div>
     <div class="goals" role="group" aria-label="Award races">
       {#each goals as goal (goal.label)}

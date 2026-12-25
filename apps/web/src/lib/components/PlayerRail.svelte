@@ -1,17 +1,19 @@
 <script lang="ts">
   import type { GameView, PlayerId } from '@catan/game-engine';
+  import Delta from '$lib/effects/Delta.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import { pieceStyle } from '$lib/sprites/pieces';
   import CountDisplay from '$lib/ui/CountDisplay.svelte';
   import PixelTooltip from '$lib/ui/PixelTooltip.svelte';
   import { awardLabels, tableAvatar, playerMarks } from '$lib/ui/presentation';
 
-  let { view, activeId, highlightedPlayerId, onHighlight }: {
+  let { view, activeId, highlightedPlayerId, onHighlight, incoming = () => 0 }: {
     view: GameView;
     activeId: string;
     highlightedPlayerId: PlayerId | null;
     onHighlight: (playerId: PlayerId) => void;
     /** Cards already owned that are still flying to a player. */
+    incoming?: (playerId: PlayerId) => number;
   } = $props();
   const awardTypes = ['longestRoad', 'largestArmy'] as const;
   const discarding = $derived(view.phase.kind === 'discard' ? view.phase.pending : {});
@@ -22,11 +24,12 @@
   {#each view.players as player (player.id)}
     {@const mine = player.id === view.viewerId}
     {@const active = player.id === activeId}
+    {@const cards = Math.max(0, player.resourceCount - incoming(player.id))}
     {@const vp = view.results?.players[player.id]?.vp.total
       ?? (mine ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints)}
     <div class="seat" class:active style={pieceStyle(player.color)}>
       <article class="settler plate" class:highlighted={player.id === highlightedPlayerId}>
-        <div class="portrait">
+        <div class="portrait" data-anchor={`player:${player.id}`}>
           <PixelSprite name={tableAvatar(player.color)} scale={2.7} />
           <span class="seat-label">{mine ? 'You' : player.isBot ? 'Bot' : player.connected ? (view.viewerId ? 'Rival' : 'Player') : 'Offline'}</span>
         </div>
@@ -37,13 +40,14 @@
             <span class="player-mark" aria-hidden="true">{playerMarks[player.color]}</span> {player.name}
           </button>
           <div class="player-counts">
-            <span title="Resource cards" role="img" aria-label={`${player.resourceCount} resource cards`}><PixelSprite name="back" scale={1.12} />{player.resourceCount}</span>
+            <span title="Resource cards" role="img" aria-label={`${player.resourceCount} resource cards`}><PixelSprite name="back" scale={1.12} />{cards}</span>
             <span title="Development cards" role="img" aria-label={`${player.devCardCount} development cards`}><PixelSprite name="devBack" scale={1.1} />{player.devCardCount}</span>
             <span title="Knights played" role="img" aria-label={`${player.knightsPlayed} knights played`}><PixelSprite name="knight" scale={1.12} />{player.knightsPlayed}</span>
           </div>
         </div>
         <div class="score" role="img" aria-label={`${vp} victory points`}>
           <CountDisplay value={vp} pixel /><span>VP</span>
+          <Delta value={vp} gainOnly />
         </div>
         {#if view.awards.longestRoad === player.id || view.awards.largestArmy === player.id}
           <div class="awards" role="group" aria-label={`${player.name}'s awards`}>
@@ -63,6 +67,7 @@
           </div>
         {/if}
       </article>
+      <Delta value={cards} />
       {#if discarding[player.id]}<span class="flag discard" title="Choosing cards to discard">−{discarding[player.id]}</span>
       {:else if active}<span class="flag" aria-hidden="true"><i></i><i></i><i></i></span>{/if}
     </div>

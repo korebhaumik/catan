@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { EdgeId, GameEvent, GameView, HexId, PlayerColor, PlayerId, VertexId } from '@catan/game-engine';
-  import { BOARD_MAPS, TERRAIN_RESOURCE, defaultBoardMap } from '@catan/game-engine';
+  import { BOARD_MAPS, defaultBoardMap } from '@catan/game-engine';
   import { getSettings } from '$lib/ui/settings.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import BuildingSprite from '$lib/sprites/BuildingSprite.svelte';
@@ -45,6 +45,9 @@
   const robberHexes = $derived(view.phase.kind === 'robber' ? new Set(view.legal.robberHexes) : new Set<HexId>());
   const rolledNumber = $derived(production?.data?.dice instanceof Array ? production.data.dice[0] + production.data.dice[1] : null);
   const rolledTiles = $derived(map.hexes.filter((hex) => hex.token === rolledNumber && hex.token !== null && hex.id !== board.robberHex));
+  const producing = $derived(new Set(production ? rolledTiles.flatMap((hex) =>
+    Object.keys(board.buildings).filter((id) => map.vertices[id].hexes.includes(hex.id))) : []));
+  const robberBlocks = $derived(rolledNumber !== null && map.hexById[board.robberHex]?.token === rolledNumber);
 
   function position(id: VertexId) {
     return { x: map.vertices[id].x * radius, y: map.vertices[id].y * radius };
@@ -60,6 +63,10 @@
   }
 
   const dimensions = boardDimensions(Object.values(map.vertices));
+  // A new game assembles the island tile by tile, from the centre out. GameTable remounts the board per game.
+  const intro = untrack(() => view.seq === 0);
+  const dropOrder = new Map([...map.hexes].sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
+    .map((hex, index) => [hex.id, index / map.hexes.length]));
   const mapName = $derived(BOARD_MAPS[view.config.mapId ?? defaultBoardMap(view.config.playerCount)].name.toUpperCase());
   let frame: HTMLElement;
   let viewportSize = $state<DOMRectReadOnly>();
@@ -203,7 +210,7 @@
           </pattern>
         {/each}
       </defs>
-      <g aria-hidden="true" pointer-events="none">
+      <g class:coast-intro={intro} aria-hidden="true" pointer-events="none">
         {#each shallows as [width, mix] (width)}
           {#each map.hexes as hex (hex.id)}
             <use href="#hex-shape" transform={`translate(${hex.x * radius} ${hex.y * radius})`} stroke-width={width}
@@ -219,7 +226,7 @@
         {/each}
       </g>
       <rect x={-SEA / 2} y={-SEA / 2} width={SEA} height={SEA} fill="url(#map-grid)" pointer-events="none" />
-      <g aria-hidden="true" pointer-events="none">
+      <g class:coast-intro={intro} aria-hidden="true" pointer-events="none">
         {#each map.hexes as hex (hex.id)}
           <use href="#hex-shape" transform={`translate(${hex.x * radius} ${hex.y * radius + 5})`}
             fill="var(--px-bark)" stroke="var(--px-surf)" stroke-width="16" stroke-linejoin="round" />
@@ -229,30 +236,22 @@
             fill="var(--px-bark)" stroke="var(--px-foam)" stroke-width="7" stroke-linejoin="round" />
         {/each}
       </g>
-      {#each map.hexes as hex (hex.id)}<HexTile {hex} {radius} blocked={hex.id === board.robberHex} />{/each}
+      {#each map.hexes as hex (hex.id)}
+        <g class:tile-intro={intro} style:--order={dropOrder.get(hex.id)} data-anchor={`hex:${hex.id}`}>
+          <HexTile {hex} {radius} blocked={hex.id === board.robberHex}
+            rolled={production !== null && hex.token === rolledNumber && hex.id !== board.robberHex} />
+        </g>
+      {/each}
 
       {#if production}
         {#key production.seq}
           {#each rolledTiles as hex (hex.id)}
             <use class="harvest-light" href="#hex-shape" transform={`translate(${hex.x * radius} ${hex.y * radius})`} />
-            {#if hex.terrain !== 'desert'}
-              {@const resource = TERRAIN_RESOURCE[hex.terrain]}
-              {#each Object.entries(board.buildings) as [id, building] (id)}
-                {@const gained = (production.data?.production as Record<string, Record<string, number>> | undefined)?.[building.playerId]?.[resource]}
-                {#if gained && map.vertices[id].hexes.includes(hex.id)}
-                  {@const target = position(id)}
-                  <g transform={`translate(${hex.x * radius} ${hex.y * radius})`}>
-                    <g class="harvest-icon" style={`--dx:${target.x - hex.x * radius}px;--dy:${target.y - hex.y * radius - 18}px`}>
-                      <PixelSprite name={resource} scale={1.8} x={-14} y={-12} />
-                    </g>
-                  </g>
-                {/if}
-              {/each}
-            {/if}
           {/each}
         {/key}
       {/if}
 
+      <g class:harbor-intro={intro}>
       {#each map.ports as port (port.id)}
         {@const dock = portPosition(port.x, port.y, port.edgeId)}
         {@const claimedVertex = port.vertices.find((id) => board.buildings[id])}
@@ -265,6 +264,7 @@
             placing: built?.data?.vertexId === claimedVertex,
           } : undefined} />
       {/each}
+      </g>
 
       {#each Object.entries(board.roads) as [edgeId, owner] (edgeId)}
         {@const edge = map.edges[edgeId]}
@@ -285,6 +285,7 @@
         {@const color = players.get(building.playerId)?.color ?? 'red'}
         {@const city = building.kind === 'city'}
         <g class:dimmed-piece={highlightedPlayerId !== null && building.playerId !== highlightedPlayerId}
+          class:cheer={producing.has(vertexId)}
           transform={`translate(${point.x} ${point.y})`}>
           <title>{players.get(building.playerId)?.name} · {building.kind}</title>
           {#if building.playerId === highlightedPlayerId}
@@ -303,8 +304,11 @@
         {@const b = edge ? position(edge.v2) : a}
         {#if a && b}
           {#key built.seq}
-            <g class="build-smoke" transform={`translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2})`}>
-              <PixelSprite name="smoke" scale={2} x={-8} y={-8} />
+            <g transform={`translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2})`} pointer-events="none"
+              style={pieceStyle(players.get(built.playerId ?? '')?.color ?? 'red')}>
+              <circle class="build-ring" r="30" />
+              <g class="build-smoke left"><PixelSprite name="smoke" scale={2} x={-20} y={-4} /></g>
+              <g class="build-smoke right"><PixelSprite name="smoke" scale={2} x={2} y={-4} /></g>
             </g>
           {/key}
         {/if}
@@ -312,11 +316,14 @@
 
       {#if robber}
         {#key `${robber.x},${robber.y}`}
-          <g class="robber" transform={`translate(${robber.x} ${robber.y})`}>
-            <g class:hop={robber.moved} style={`--dx:${robber.dx}px;--dy:${robber.dy}px`}>
+          <g class="robber" class:robber-intro={intro && !robber.moved} transform={`translate(${robber.x} ${robber.y})`}>
+            {#if robber.moved}<use class="robber-impact" href="#hex-shape" />{/if}
+            <g class:stride={robber.moved} style={`--dx:${robber.dx}px;--dy:${robber.dy}px`}>
               <g transform={`translate(0 ${-robber.lift})`}>
                 <ellipse cy="9" rx="16" ry="4" fill="var(--px-ink)" opacity=".46" />
-                <PixelSprite name="robber" scale={2.2} x={-17} y={-25} label="Robber" class="robber-idle" />
+                <g class:hop={robber.moved} class:guarding={robberBlocks}>
+                  <PixelSprite name="robber" scale={2.2} x={-17} y={-25} label="Robber" class="robber-idle" />
+                </g>
               </g>
             </g>
           </g>
@@ -357,6 +364,7 @@
         </g>
       {/each}
 
+      <g class:harbor-intro={intro}>
       {#each vertices as vertexId (vertexId)}
         {@const point = position(vertexId)}
         <g class="spot vertex-spot" class:port-spot={portVertices.has(vertexId) && !board.buildings[vertexId]} transform={`translate(${point.x} ${point.y})`} style={pieceStyle(myColor)}
@@ -367,6 +375,7 @@
           <g class="ghost"><BuildingSprite kind={mode === 'city' ? 'city' : 'settlement'} color={myColor} patterned={settings.patterns} ghost /></g>
         </g>
       {/each}
+      </g>
     </svg>
   </div>
 
@@ -413,20 +422,36 @@
   .road-spot:focus-visible .road-dots { stroke-width: 15; }
   .robber-spot use { fill: #f5ce7015; stroke: var(--px-gold); stroke-width: 3; stroke-dasharray: 5 5; }
   .robber-spot:is(:hover, :focus-visible) use { fill: #f5ce7044; stroke-width: 6; stroke-dasharray: none; }
-  .robber, .harvest-icon, .harvest-light, .build-smoke, .ambient { pointer-events: none; }
+  .robber-spot use { animation: pixel-pulse 1.2s steps(2, end) infinite; }
+  .robber, .harvest-light, .ambient { pointer-events: none; }
   :global(.robber-idle) { animation: pixel-bob .8s steps(2, end) infinite; }
-  .hop { animation: robber-hop 400ms steps(6, end) both; }
-  @keyframes robber-hop {
-    from { transform: translate(var(--dx), var(--dy)); }
-    55% { transform: translate(calc(var(--dx) * .4), calc(var(--dy) * .4 - 25px)); }
-    to { transform: translate(0); }
-  }
+  /* The robber strides across the island in three bounds and lands with a violet shock. */
+  .stride { animation: robber-stride 660ms steps(15, end) both; }
+  .hop { animation: robber-bound 660ms steps(3, end) both; }
+  @keyframes robber-stride { from { transform: translate(var(--dx), var(--dy)); } to { transform: none; } }
+  @keyframes robber-bound { 0%, 34%, 67%, 100% { translate: 0 0; } 17%, 50% { translate: 0 -24px; } 84% { translate: 0 -34px; } }
+  .robber-impact { fill: var(--px-arcane); stroke: var(--px-arcane-glow); stroke-width: 5; animation: robber-impact 560ms 620ms steps(7, end) both; }
+  @keyframes robber-impact { from { opacity: 0; scale: .5; } 20% { opacity: .7; } to { opacity: 0; scale: 1.16; } }
+  /* His tile was rolled: he stamps his feet and nothing is produced. */
+  .guarding { animation: guard 480ms steps(2, end) 2; }
+  @keyframes guard { 25% { translate: -4px -5px; } 50% { translate: 0 0; } 75% { translate: 4px -5px; } }
   .harvest-light { fill: var(--px-gold); stroke: var(--px-ivory); stroke-width: 5; animation: harvest-flash .95s steps(5, end) both; }
   @keyframes harvest-flash { 0%, 65% { opacity: 0; } 35% { opacity: .64; } 100% { opacity: .12; } }
-  .harvest-icon { animation: harvest-fly .95s steps(8, end) both; }
-  @keyframes harvest-fly { 0%, 20% { opacity: 0; } 35% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
-  .build-smoke { animation: smoke-out .6s steps(5, end) both; }
-  @keyframes smoke-out { to { translate: 0 -18px; opacity: 0; } }
+  .cheer { animation: cheer 420ms 120ms steps(3, end) 2; }
+  @keyframes cheer { 50% { translate: 0 -9px; } }
+  .build-smoke { animation: smoke-left .6s 220ms steps(6, end) both; }
+  .build-smoke.right { animation-name: smoke-right; }
+  @keyframes smoke-left { from { opacity: 0; } 15% { opacity: 1; } to { translate: -20px -12px; opacity: 0; } }
+  @keyframes smoke-right { from { opacity: 0; } 15% { opacity: 1; } to { translate: 20px -12px; opacity: 0; } }
+  /* Three rings in the builder's colour, so a rival's move is easy to spot. */
+  .build-ring { fill: none; stroke: var(--px-piece-light); stroke-width: 4; animation: build-ring 520ms 220ms steps(8, end) 3 both; }
+  @keyframes build-ring { from { opacity: 1; scale: .35; } to { opacity: 0; scale: 1.5; } }
+  .tile-intro { animation: tile-drop 380ms steps(7, end) backwards; animation-delay: calc(var(--order) * 850ms); }
+  @keyframes tile-drop { from { translate: 0 -90px; opacity: 0; } 70% { translate: 0 5px; opacity: 1; } }
+  /* Tiles land on open water first; then the shore, harbors and robber appear around them. */
+  .coast-intro { animation: surface 400ms 1000ms steps(4, end) backwards; }
+  .harbor-intro, .robber-intro { animation: surface 400ms 1250ms steps(4, end) backwards; }
+  @keyframes surface { from { opacity: 0; } }
   .ambient rect { animation: leaves 4.8s steps(6, end) infinite; }
   @keyframes leaves { 0%, 100% { opacity: 0; } 25%, 70% { opacity: .8; } to { transform: translate(24px, -28px); } }
   .map-tools { position: absolute; right: 16px; bottom: calc(var(--inset-bottom) + 30px); z-index: var(--z-controls); display: flex; align-items: center; gap: 12px; pointer-events: none; }
@@ -444,10 +469,10 @@
     .zoom button { width: 44px; height: 42px; }
   }
   /* Global rules already stop the animations; these hide what only exists to move. */
-  :global([data-motion='reduced']) :is(.ambient, .harvest-icon, .build-smoke) { display: none; }
+  :global([data-motion='reduced']) :is(.ambient, .build-smoke, .build-ring, .robber-impact) { display: none; }
   :global([data-motion='reduced']) .harvest-light { opacity: .3; }
   @media (prefers-reduced-motion: reduce) {
-    .ambient, .harvest-icon, .build-smoke { display: none; }
+    .ambient, .build-smoke, .build-ring, .robber-impact { display: none; }
     .harvest-light { opacity: .3; }
   }
   @media (max-width: 1040px) {

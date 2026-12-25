@@ -1,25 +1,28 @@
 <script lang="ts">
   import type { GameView, PlayerId } from '@catan/game-engine';
+  import Delta from '$lib/effects/Delta.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import { pieceStyle } from '$lib/sprites/pieces';
   import { tableAvatar } from '$lib/ui/presentation';
 
   // Narrow screens: everyone at a glance. Tapping it opens the full settler cards.
-  let { view, activeId, onOpen }: {
+  let { view, activeId, onOpen, incoming }: {
     view: GameView;
     activeId: string;
     onOpen: () => void;
+    incoming: (playerId: PlayerId) => number;
   } = $props();
 </script>
 
 <button type="button" class="strip plate" aria-label="Settlers" onclick={onOpen}>
   {#each view.players as player (player.id)}
     {@const vp = player.id === view.viewerId ? view.me?.totalVictoryPoints ?? player.publicVictoryPoints : player.publicVictoryPoints}
-    <span class="mini" class:active={player.id === activeId} style={pieceStyle(player.color)}>
+    {@const cards = Math.max(0, player.resourceCount - incoming(player.id))}
+    <span class="mini" class:active={player.id === activeId} style={pieceStyle(player.color)} data-anchor={`player:${player.id}`}>
       <span class="face"><PixelSprite name={tableAvatar(player.color)} scale={1.75} /></span>
       <span class="numbers">
         <span class="vp"><PixelSprite name="crown" scale={.75} />{vp}</span>
-        <span class="cards"><PixelSprite name="back" scale={.9} />{player.resourceCount}</span>
+        <span class="cards"><PixelSprite name="back" scale={.9} />{cards}<Delta value={cards} /></span>
       </span>
     </span>
   {/each}
@@ -36,5 +39,6 @@
   .vp, .cards { position: relative; display: flex; align-items: center; gap: 3px; }
   .vp { color: var(--px-gold); }
   .cards { color: var(--muted); }
+  .cards :global(.delta) { bottom: auto; top: 100%; }
   @media (max-width: 400px) { .mini { gap: 3px; } .numbers :global(.pixel-sprite) { display: none; } }
 </style>

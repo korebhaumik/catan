@@ -1,10 +1,16 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { canOfferToActiveBot } from '@catan/game-engine';
-  import type { DevCardInstance, DevCardType, EdgeId, GameEvent, HexId, PlayerId, Resource, VertexId } from '@catan/game-engine';
+  import { canOfferToActiveBot, RESOURCES } from '@catan/game-engine';
+  import type { DevCardInstance, EdgeId, GameEvent, HexId, PlayerId, Resource, VertexId } from '@catan/game-engine';
   import type { GameSession } from '$lib/game/session';
   import Board from '$lib/board/Board.svelte';
   import { NO_INSETS, type Insets } from '$lib/board/viewport';
+  import DevReveal, { type DevNotice } from '$lib/effects/DevReveal.svelte';
+  import DiceToss, { type Toss } from '$lib/effects/DiceToss.svelte';
+  import FlightLayer from '$lib/effects/FlightLayer.svelte';
+  import { FlightDeck, locate } from '$lib/effects/flightDeck.svelte';
+  import { DICE_SETTLE_MS, planFlights } from '$lib/effects/flights';
+  import Splash from '$lib/effects/Splash.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import { pieceStyle } from '$lib/sprites/pieces';
   import PixelWord from '$lib/sprites/PixelWord.svelte';
@@ -12,8 +18,8 @@
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import SettingsButton from '$lib/ui/SettingsButton.svelte';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
-  import { devCards, developmentFromEvent, tableAvatar, type AwardNotice } from '$lib/ui/presentation';
-  import { getSettings } from '$lib/ui/settings.svelte';
+  import { developmentFromEvent, tableAvatar, type AwardNotice } from '$lib/ui/presentation';
+  import { getSettings, prefersReducedMotion } from '$lib/ui/settings.svelte';
   import { playCue, stopEffects } from '$lib/audio/mixer';
   import { playGameCues } from '$lib/audio/gameCues';
   import ActionBar from './ActionBar.svelte';
@@ -142,7 +148,13 @@
   let rollKey = $state(0);
   let production = $state<GameEvent | null>(null);
   let built = $state<GameEvent | null>(null);
-  let devNotice = $state<{ type: DevCardType; bought: boolean; seq: number } | null>(null);
+  let devNotice = $state<DevNotice | null>(null);
+  let toss = $state.raw<Toss | null>(null);
+  let splash = $state<{ kind: 'turn' | 'robber'; key: number } | null>(null);
+  let effects = $state<HTMLElement>();
+  const deck = new FlightDeck();
+  const incomingFor = (playerId: PlayerId) => playerId === view?.viewerId
+    ? RESOURCES.reduce((sum, resource) => sum + deck.incoming(resource), 0) : deck.incomingFor(playerId);
   let awardNotices = $state<AwardNotice[]>([]);
   const awardNotice = $derived(awardNotices[0] ?? null);
   $effect(() => {
@@ -154,13 +166,49 @@
   let harvestTimer: ReturnType<typeof setTimeout>;
   let smokeTimer: ReturnType<typeof setTimeout>;
   let devNoticeTimer: ReturnType<typeof setTimeout>;
+  let tossTimer: ReturnType<typeof setTimeout>;
+  let splashTimer: ReturnType<typeof setTimeout>;
+  let robberTimer: ReturnType<typeof setTimeout>;
+  let robberWalking = $state(false);
+  let wasMyTurn = false;
+
+  function clearEffects() {
+    for (const timer of [rollTimer, harvestTimer, smokeTimer, devNoticeTimer, tossTimer, splashTimer, robberTimer]) clearTimeout(timer);
+    deck.clear();
+    robberWalking = false;
+    rolling = false;
+    production = null;
+    built = null;
+    devNotice = null;
+    toss = null;
+    splash = null;
+  }
+
+  function announce(kind: 'turn' | 'robber', key: number, delay = 0) {
+    clearTimeout(splashTimer);
+    splashTimer = setTimeout(() => {
+      // A quick player may already have dealt with the robber.
+      if (kind === 'robber' && phase?.kind !== 'robber' && phase?.kind !== 'discard') return;
+      splash = { kind, key };
+      splashTimer = setTimeout(() => splash = null, 1500);
+    }, delay);
+  }
+
+  function tossDice(seq: number, dice: [number, number], roller: PlayerId | undefined) {
+    if (!effects || !stage) return;
+    const layer = effects.getBoundingClientRect(), free = stage.getBoundingClientRect();
+    const zoom = layer.width / (effects.offsetWidth || 1) || 1;
+    const to = { x: (free.x + free.width / 2 - layer.x) / zoom, y: (free.y + free.height * .42 - layer.y) / zoom };
+    toss = { seq, dice, from: locate(`player:${roller}`, effects) ?? to, to, settled: false };
+  }
 
   $effect(() => {
     const snapshot = view;
     if (!snapshot) return;
     const { gameId, seq, log, viewerId } = snapshot;
     const connected = !connectionLabel;
-    const reduced = settings.reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = prefersReducedMotion(settings);
+    const yours = myTurn && !finished;
     untrack(() => {
       if (!connected) {
         if (!audioResync) stopEffects();
@@ -170,19 +218,15 @@
       const playLive = connected && !audioResync;
       // The first new snapshot after a reconnect can contain several turns of history.
       if (connected && snapshot !== lastSnapshot) audioResync = false;
+      const before = lastSnapshot;
       lastSnapshot = snapshot;
+      const turnArrived = yours && !wasMyTurn;
+      wasMyTurn = yours;
       if (seenGame !== gameId) {
         if (seenGame) stopEffects();
         seenGame = gameId;
         seenSeq = seq;
-        clearTimeout(rollTimer);
-        clearTimeout(harvestTimer);
-        clearTimeout(smokeTimer);
-        clearTimeout(devNoticeTimer);
-        rolling = false;
-        production = null;
-        built = null;
-        devNotice = null;
+        clearEffects();
         awardNotices = [];
         highlightedPlayerId = null;
         if (seq === 0 && playLive) playCue('launch');
@@ -191,6 +235,9 @@
       if (seq <= seenSeq) return;
       const events = log.filter((event) => event.seq > seenSeq);
       seenSeq = seq;
+      const animate = playLive && !reduced;
+      if (animate && before && effects) deck.launch(planFlights(events, before, snapshot), effects);
+      if (animate && turnArrived) announce('turn', seq);
       if (playLive) {
         playGameCues(events, viewerId);
         for (const event of events) {
@@ -206,7 +253,9 @@
           .findLast(({ type }) => type !== undefined);
         if (recent?.type) {
           clearTimeout(devNoticeTimer);
-          devNotice = { type: recent.type, bought: recent.event.type === 'devCardBought', seq: recent.event.seq };
+          const player = snapshot.players.find(({ id }) => id === recent.event.playerId);
+          devNotice = { type: recent.type, bought: recent.event.type === 'devCardBought', seq: recent.event.seq,
+            name: player?.name ?? 'A settler', mine: player?.id === viewerId, color: player?.color ?? 'red' };
           devNoticeTimer = setTimeout(() => devNotice = null, 2800);
         }
       }
@@ -215,33 +264,42 @@
         const harvest = events.findLast((event) => event.type === 'resourcesProduced' && event.seq > roll.seq) ?? null;
         clearTimeout(rollTimer);
         clearTimeout(harvestTimer);
+        clearTimeout(tossTimer);
         production = null;
+        toss = null;
         const settle = () => {
           rolling = false;
           rollKey = roll.seq;
           production = harvest;
-          harvestTimer = setTimeout(() => production = null, 1200);
+          harvestTimer = setTimeout(() => production = null, 1300);
+          if (!toss) return;
+          toss = { ...toss, settled: true };
+          tossTimer = setTimeout(() => toss = null, 1100);
+          if (roll.data?.total === 7) announce('robber', roll.seq, 1000);
         };
         if (reduced) settle();
         else {
           rolling = true;
-          rollTimer = setTimeout(settle, 370);
+          if (playLive && roll.data?.dice) tossDice(roll.seq, roll.data.dice as [number, number], roll.playerId);
+          rollTimer = setTimeout(settle, DICE_SETTLE_MS);
         }
+      }
+      if (animate && events.some((event) => event.type === 'robberMoved')) {
+        clearTimeout(robberTimer);
+        robberWalking = true;
+        robberTimer = setTimeout(() => robberWalking = false, 850);
       }
       const placement = events.findLast((event) => ['setupSettlementPlaced', 'setupRoadPlaced', 'roadBuilt', 'settlementBuilt', 'cityBuilt'].includes(event.type));
       if (placement) {
         clearTimeout(smokeTimer);
         built = placement;
-        smokeTimer = setTimeout(() => built = null, 680);
+        smokeTimer = setTimeout(() => built = null, 1800);
       }
     });
   });
 
   $effect(() => () => {
-    clearTimeout(rollTimer);
-    clearTimeout(harvestTimer);
-    clearTimeout(smokeTimer);
-    clearTimeout(devNoticeTimer);
+    clearEffects();
     stopEffects();
   });
   $effect(() => { if (session.error) playCue('error'); });
@@ -397,7 +455,7 @@
 
       <div class="left">
         <aside class="settlers" aria-label="Settlers">
-          <PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
+          <PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} incoming={incomingFor} />
           <div class="table-stamp">
             <span>FIRST TO {view.config.victoryPoints} VP</span>
             {@render newGame()}
@@ -407,13 +465,13 @@
       </div>
 
       <nav class="narrow-bar" aria-label="Table panels">
-        <PlayerStrip {view} activeId={finished ? '' : active?.id ?? ''} onOpen={() => drawer = 'settlers'} />
-        <PixelButton class="btn-icon" aria-label="Log & build costs" title="Log & build costs" onclick={() => drawer = 'journal'}><PixelSprite name="book" scale={1.5} /></PixelButton>
+        <PlayerStrip {view} activeId={finished ? '' : active?.id ?? ''} onOpen={() => drawer = 'settlers'} incoming={incomingFor} />
+        <PixelButton class="btn-icon" aria-label="Log & build costs" title="Log & build costs" data-anchor="bank" onclick={() => drawer = 'journal'}><PixelSprite name="book" scale={1.5} /></PixelButton>
       </nav>
 
       <div class="right">
         <aside class="desk" aria-label="Island journal">
-          <button type="button" class="desk-toggle plate" aria-expanded={deskOpen} onclick={() => deskOpen = !deskOpen}>
+          <button type="button" class="desk-toggle plate" data-anchor="bank" aria-expanded={deskOpen} onclick={() => deskOpen = !deskOpen}>
             <PixelSprite name="book" scale={1.3} /> Captain’s desk <span class="chevron" aria-hidden="true"></span>
           </button>
           {#if deskOpen}
@@ -433,7 +491,7 @@
 
       {#if !finished && !spectating}
         <div class="dock">
-          {#key view.gameId}<Hand {view} onPlay={onPlayDevCard} {forced} />{/key}
+          {#key view.gameId}<Hand {view} onPlay={onPlayDevCard} incoming={(resource) => deck.incoming(resource)} incomingDevCards={deck.incomingDevCards()} {forced} />{/key}
           <ActionBar {view} {mode}
             onRoll={() => session.send({ type: 'rollDice' })}
             onEndTurn={() => session.send({ type: 'endTurn' })}
@@ -458,14 +516,12 @@
     {/if}
 
     <div class="dev-notices" role="status">
-      {#if devNotice && !finished}
-        {#key devNotice.seq}
-          <div class="dev-notice plate">
-            <PixelSprite name={devCards[devNotice.type].art} scale={2} />
-            <span>{devNotice.bought ? 'You drew' : 'Played'} <strong>{devCards[devNotice.type].name}</strong></span>
-          </div>
-        {/key}
-      {/if}
+      {#if devNotice && !finished}{#key devNotice.seq}<DevReveal notice={devNotice} />{/key}{/if}
+    </div>
+    <div class="effects" aria-hidden="true" bind:this={effects}>
+      {#if splash && !finished}{#key splash.key}<Splash kind={splash.kind} color={active?.color ?? 'red'} />{/key}{/if}
+      <FlightLayer flights={deck.live} />
+      {#if toss}{#key toss.seq}<DiceToss {toss} />{/key}{/if}
     </div>
   </div>
 
@@ -494,12 +550,14 @@
     </PixelModal>
   {/if}
 
-  {#if discardAmount && view.me}
+  <!-- Let the seven land before the discard dialog covers the dice. -->
+  {#if discardAmount && view.me && !rolling}
     <DiscardModal amount={discardAmount} resources={view.me.resources} error={session.error} controls={pauseControl}
       onDiscard={(resources) => session.send({ type: 'discard', resources })} />
   {/if}
 
-  {#if stealTargets.length > 0}
+  <!-- Watch the robber arrive before choosing whom he robs. -->
+  {#if stealTargets.length > 0 && !robberWalking}
     <PixelModal title="Choose a player to rob" eyebrow="Robber · steal" icon="robber">
       <p class="muted">Take one random resource from a settler next to this tile.</p>
       {#if session.error}<p role="alert" class="text-[var(--danger)]">{session.error}</p>{/if}
@@ -606,12 +664,8 @@
   .review-summary span { color: var(--muted); font-size: var(--small); }
   .review-bar :global(.btn) { flex: none; }
 
+  .effects { position: absolute; inset: 0; z-index: 8; pointer-events: none; overflow: hidden; }
   .dev-notices { position: absolute; z-index: 9; left: 296px; top: 22%; pointer-events: none; }
-
-  .dev-notice { display: flex; align-items: center; gap: 8px; padding: 4px 10px; animation: dev-reveal .22s steps(4, end) both; }
-  @keyframes dev-reveal { from { opacity: 0; translate: 0 7px; } }
-  :global([data-motion='reduced']) .dev-notice { animation: none; }
-  @media (prefers-reduced-motion: reduce) { .dev-notice { animation: none; } }
 
   .dialog-pause { display: flex; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
   .journal-drawer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }

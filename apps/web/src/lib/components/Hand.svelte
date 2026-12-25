@@ -1,5 +1,6 @@
 <script lang="ts">
   import { RESOURCES, type DevCardInstance, type GameView, type Resource } from '@catan/game-engine';
+  import Delta from '$lib/effects/Delta.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import { devCards } from '$lib/ui/presentation';
   import PixelButton from '$lib/ui/PixelButton.svelte';
@@ -7,15 +8,19 @@
   import ResourceCard from './ResourceCard.svelte';
   import DevelopmentArt from './DevelopmentArt.svelte';
 
-  let { view, onPlay, forced }: {
+  let { view, onPlay, incoming, incomingDevCards = 0, forced }: {
     view: GameView;
     forced: boolean;
     onPlay: (card: DevCardInstance) => void;
     /** Cards already owned that are still flying to the hand. */
+    incoming: (resource: Resource) => number;
+    incomingDevCards?: number;
   } = $props();
 
   let devOpen = $state(false);
   $effect(() => { if (forced) devOpen = false; });
+  // Keep a drawn card secret until it has landed and turned over.
+  const heldDevCards = $derived(view.me?.devCards.slice(0, view.me.devCards.length - incomingDevCards) ?? []);
   const playable = $derived(view.me?.devCards.some((card) => card.playable) ?? false);
 </script>
 
@@ -24,20 +29,23 @@
     <h2 class="sr-only">Your hand</h2>
     <div class="fan">
       {#each RESOURCES as resource, i (resource)}
-        <div class="card-holder" class:empty={view.me.resources[resource] === 0}
+        {@const shown = Math.max(0, view.me.resources[resource] - incoming(resource))}
+        <div class="card-holder" class:empty={shown === 0} data-anchor={`hand:${resource}`}
           style:--tilt={`${(i - 2) * 1.6}deg`} style:--drop={`${Math.abs(i - 2) * 2.5}px`}>
-          <ResourceCard {resource} count={view.me.resources[resource]} />
+          <ResourceCard {resource} count={view.me.resources[resource]} {shown} />
+          <Delta value={shown} />
         </div>
       {/each}
     </div>
-    <button type="button" class="dev-stack" class:playable onclick={() => devOpen = true}>
+    <button type="button" class="dev-stack" class:playable onclick={() => devOpen = true} data-anchor="dev-hand">
       <span class="dev-pile" aria-hidden="true">
-        {#each view.me.devCards.slice(0, 3) as card, i (card.id)}
+        {#each heldDevCards.slice(0, 3) as card, i (card.id)}
           <span class="dev-face" style:--i={i}><PixelSprite name={devCards[card.type].art} scale={2} /></span>
         {:else}<span class="dev-face blank"><PixelSprite name="devBack" scale={2} /></span>{/each}
       </span>
       <span class="dev-label">Dev cards</span>
-      <span class="dev-count">{view.me.devCards.length}</span>
+      <span class="dev-count">{heldDevCards.length}</span>
+      <Delta value={heldDevCards.length} />
     </button>
   </section>
 
@@ -72,6 +80,10 @@
   .card-holder { position: relative; transform: translateY(var(--drop)) rotate(var(--tilt)); transition: transform var(--dur-1) var(--step-2); }
   .card-holder:hover { transform: translateY(-6px); z-index: 1; }
   .card-holder.empty :global(.card-sky) { filter: saturate(.35) brightness(.72); }
+  /* A card drops into place under its "+1". */
+  .card-holder:has(:global(.gain)) :global(.resource-card) { animation: catch 320ms steps(5, end); }
+  .card-holder:has(:global(.loss)) :global(.resource-card) { animation: pixel-shake 240ms steps(4, end); }
+  @keyframes catch { 0% { transform: translateY(0); } 35% { transform: translateY(7px); filter: brightness(1.5); } 70% { transform: translateY(-5px); } }
   .fan :global(.resource-card) { width: 74px; height: 100px; grid-template-rows: 70px auto; }
   /* The tall window shows the whole illustration; the card continues its colour bands above and below. */
   .fan :global(.card-art) { object-fit: contain; }

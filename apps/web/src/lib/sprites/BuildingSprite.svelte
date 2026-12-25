@@ -22,17 +22,19 @@
     {/if}
   </g>
   {#if placing && city}
-    <g class="sparkles"><PixelSprite name="sparkle" scale={1.3} x={7} y={-37} /></g>
+    <g class="sparkles"><PixelSprite name="sparkle" scale={1.6} x={7} y={-40} /></g>
+    <g class="sparkles late"><PixelSprite name="sparkle" scale={1.3} x={-28} y={-26} /></g>
   {/if}
 </g>
 
 <style>
-  .placing { animation: pop 340ms steps(5, end) both; }
-  .placing.city { animation-name: upgrade; }
+  .placing { animation: drop 460ms steps(4, end) both; }
+  .placing.city { animation: upgrade 520ms steps(9, end) both; }
   .smoke { animation: chimney 1.6s steps(4, end) infinite; }
   .window, .flag-tip { animation: flicker 2.4s steps(2, end) infinite; }
-  .sparkles { animation: chimney .6s steps(4, end) both; }
-  @keyframes pop { from { translate: 0 6px; opacity: .5; } }
+  .sparkles { animation: chimney .6s 380ms steps(4, end) both; }
+  .sparkles.late { animation-delay: 560ms; }
+  @keyframes drop { from { translate: 0 -64px; opacity: 0; } 48% { translate: 0 0; opacity: 1; } 70% { translate: 0 -10px; } to { translate: 0 0; } }
   @keyframes upgrade { from { clip-path: inset(100% 0 0) fill-box; } to { clip-path: inset(0) fill-box; } }
   @keyframes chimney { from { opacity: .65; } to { translate: 3px -8px; opacity: 0; } }
   @keyframes flicker { 70%, 100% { opacity: .25; } }
