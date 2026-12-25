@@ -571,19 +571,6 @@ xxbbbbbbbbbbbbbbbxx
 .xxbxxbbbbbbxxbxx..
 ...xxx......xxx....
 `);
-const harborShed = bitmap(`
-.....xxxx.....
-...xxaayaxx...
-..xyaaaaayax..
-.xyaaaaaaayax.
-xyaaaaaaaaayax
-xxxxxxxxxxxxxx
-.xpxpppypxwx.
-.xpxppxxpxwx.
-.xpxppbbpxwx.
-.xpxppbbpxwx.
-.xxxxxxxxxxx.
-`);
 const harborShip = ship.map((row, y) => y === 1 ? '.......wBBCA...' : row);
 const mooring = bitmap(`
 ..xxx..
@@ -839,7 +826,7 @@ const source = {
   devPlenty: bitmap(developmentGrids.devPlenty.icon),
   devMonopoly: bitmap(developmentGrids.devMonopoly.icon),
   devVictory: bitmap(developmentGrids.devVictory.icon),
-  wood, brick, sheep: wool, wheat: grain, ore, settlement, city, road, robber, ship, dock, harborDeck, harborShed, harborShip, mooring,
+  wood, brick, sheep: wool, wheat: grain, ore, settlement, city, road, robber, ship, dock, harborDeck, harborShip, mooring,
   crown, knight, monopoly, hourglass, pause, resume, back, devBack, sparkle, smoke, compass, menu, book, army, longestRoad,
   pine, oak, peak, cactus, kiln, clay, skull, wheatPlant: wheat, rock, sheepAnimal: sheep,
   avatar0: avatar('r', 'c', 'j', 0), avatar1: avatar('v', 'e', 't', 1),
