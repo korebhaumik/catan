@@ -53,7 +53,7 @@ test('local pause freezes bots and the turn clock until resumed', async ({ page 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 320, height: 700 });
   await page.addInitScript(() => localStorage.setItem('catan.ui', JSON.stringify({ scale: 'extra-large', patterns: true })));
-  await page.goto('/play?name=Player&players=3&turnSeconds=20&seed=pause');
+  await page.goto('/play?name=Player&players=3&turnSeconds=60&rollSeconds=20&seed=pause');
 
   const pause = page.getByRole('button', { name: 'Pause game' });
   const paused = page.getByRole('dialog', { name: 'Game paused' });
@@ -204,6 +204,7 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await expect(options.getByLabel('Victory points to win')).toHaveValue('10');
   await options.getByLabel('Victory points to win').fill('12');
   await options.getByLabel('Turn limit (seconds)').fill('45');
+  await options.getByLabel('Dice roll limit (seconds)').fill('12');
   // This seed gives Ada a spare brick and makes the lumber exchange advance her goal.
   await options.getByLabel('World seed (optional)').fill('timed-17');
   await options.getByLabel('Hide bank card counts').uncheck();
@@ -228,8 +229,13 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
     if (round === 0) await page.clock.runFor(3500);
   }
 
-  await expect(clock).toHaveText('0:45');
+  await expect(clock).toHaveText('0:12');
+  await expect(clock).toHaveAccessibleName('Time left to roll');
   await expect.poll(async () => (await voices()).tones).toBeGreaterThan(0);
+  await page.clock.fastForward(12_000);
+  await page.clock.runFor(20);
+  await expect(clock).toHaveText('0:45');
+  await expect(clock).toHaveAccessibleName('Time left this turn');
   await page.clock.fastForward(45_000);
   await page.clock.runFor(20);
   const beforeBotRoll = await voices();

@@ -13,6 +13,14 @@ describe('protocol validation', () => {
       ...message, config: { friendlyRobber: true },
     });
   });
+  it('accepts optional roll and robber limits within bounds', () => {
+    const message = { type: 'updateRoomOptions', config: {}, boardSeed: '', turnSeconds: 60, rollSeconds: 15, robberSeconds: 20, bots: [] };
+    expect(parseClientMessage(JSON.stringify(message))).toEqual(message);
+    for (const seconds of [0, 601, 1.5, '15']) {
+      expect(parseClientMessage(JSON.stringify({ ...message, rollSeconds: seconds }))).toBeNull();
+      expect(parseClientMessage(JSON.stringify({ ...message, robberSeconds: seconds }))).toBeNull();
+    }
+  });
   it('accepts supported capacities and up to five bot names', () => {
     const create = { type: 'createRoom', name: 'Host' };
     expect(parseClientMessage(JSON.stringify(create))).toEqual(create);

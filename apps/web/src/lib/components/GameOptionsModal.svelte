@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { BOARD_MAP_IDS, BOARD_MAPS, defaultBoardMap, MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, supportsBoardMap, type TableSize } from '@catan/game-engine';
+  import { BOARD_MAP_IDS, BOARD_MAPS, defaultBoardMap, MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, supportsBoardMap, TRADE_BONUS_SECONDS, type TableSize } from '@catan/game-engine';
   import { MAX_BOARD_SEED_LENGTH, MAX_TURN_SECONDS } from '@catan/protocol';
   import type { VoyageOptions } from '$lib/game/voyageOptions';
   import PixelButton from '$lib/ui/PixelButton.svelte';
@@ -33,6 +33,8 @@
       mapId: BOARD_MAP_IDS.find((mapId) => mapId === value('map')),
       seed: value('seed'),
       turnSeconds: Number(value('turnSeconds')),
+      rollSeconds: Number(value('rollSeconds')),
+      robberSeconds: Number(value('robberSeconds')),
       rules: {
         victoryPoints: Number(value('victoryPoints')),
         hideBankCounts: fields.has('hideBankCounts'),
@@ -58,8 +60,18 @@
           <input type="number" name="turnSeconds" min="0" max={MAX_TURN_SECONDS} step="1"
             required value={options.turnSeconds} aria-describedby={`${id}-timer`} />
         </label>
+        <label class="field">
+          <span>Dice roll limit (seconds)</span>
+          <input type="number" name="rollSeconds" min="1" max={MAX_TURN_SECONDS} step="1"
+            required value={options.rollSeconds} aria-describedby={`${id}-timer`} />
+        </label>
+        <label class="field">
+          <span>Robber limit (seconds)</span>
+          <input type="number" name="robberSeconds" min="1" max={MAX_TURN_SECONDS} step="1"
+            required value={options.robberSeconds} aria-describedby={`${id}-timer`} />
+        </label>
       </div>
-      <p class="muted" id={`${id}-timer`}>Use 0 for no limit. Setup is untimed. On expiry, the game finishes any required moves and passes the turn.</p>
+      <p class="muted" id={`${id}-timer`}>Set the turn limit to 0 to switch off all three timers. The turn limit starts after the roll, and each trade adds {TRADE_BONUS_SECONDS} seconds. Discards after a 7 use the robber limit. When time runs out, the game rolls, discards, moves the robber or ends the turn for you. Setup is untimed.</p>
       <div class="toggles">
         <label><input type="checkbox" name="hideBankCounts" checked={options.rules.hideBankCounts} /> Hide bank card counts</label>
         <label><input type="checkbox" name="friendlyRobber" checked={options.rules.friendlyRobber} /> Protect players with 2 or fewer points from theft</label>

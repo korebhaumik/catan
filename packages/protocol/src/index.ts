@@ -143,7 +143,10 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('updateRoomOptions'),
     config: gameConfigPatchSchema,
     boardSeed: z.string().trim().max(MAX_BOARD_SEED_LENGTH),
+    /** Zero turns every timer off, including the roll and robber ones. */
     turnSeconds: z.number().int().min(0).max(MAX_TURN_SECONDS),
+    rollSeconds: z.number().int().min(1).max(MAX_TURN_SECONDS).optional(),
+    robberSeconds: z.number().int().min(1).max(MAX_TURN_SECONDS).optional(),
     bots: z.array(z.object({ playerId: idSchema, name: nameSchema })).max(MAX_TABLE_SIZE - 1),
   }),
   z.object({ type: z.literal('startGame') }),
@@ -189,6 +192,8 @@ export interface RoomView {
   config: GameConfigPatch;
   boardSeed: string;
   turnSeconds: number;
+  rollSeconds?: number;
+  robberSeconds?: number;
   canStart: boolean;
   createdAt: number;
   startedAt: number | null;
@@ -232,6 +237,7 @@ export type ServerMessage =
     }
   | { type: 'room'; room: RoomView }
   | { type: 'leftRoom' }
+  /** `turnDeadline` belongs to the current step: roll, discard, robber or the turn itself. */
   | { type: 'view'; view: GameView; turnDeadline?: number | null; pause?: PauseView }
   | { type: 'commandRejected'; commandId: string; error: CommandError }
   | { type: 'error'; code: ServerErrorCode; message: string }

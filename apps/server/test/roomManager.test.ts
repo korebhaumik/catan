@@ -143,6 +143,62 @@ describe('multiplayer bot trade window', () => {
     expect(view().turnNumber).toBe(3);
   });
 
+  function deadline(): number {
+    const message = [...messages].reverse().find((message) => message.type === 'view');
+    if (message?.type !== 'view' || typeof message.turnDeadline !== 'number') throw new Error('Expected a deadline');
+    return message.turnDeadline;
+  }
+
+  it('rolls for an idle player, then gives them a full turn', async () => {
+    await startGame(60);
+    for (let step = 0; step < 200 && view().turn.playerId !== session.playerId; step += 1) {
+      const forced = view().phase.kind !== 'turn' && view().legal.commands[0];
+      if (forced) command(forced);
+      else await vi.advanceTimersByTimeAsync(450);
+    }
+    const { turnNumber } = view();
+    expect(view().turn.hasRolled).toBe(false);
+    const rollDeadline = deadline();
+    expect(rollDeadline - Date.now()).toBeGreaterThan(14_000);
+    expect(rollDeadline - Date.now()).toBeLessThanOrEqual(15_000);
+
+    await vi.advanceTimersByTimeAsync(rollDeadline - Date.now());
+    expect(view()).toMatchObject({ turnNumber, turn: { hasRolled: true } });
+    for (let step = 0; step < 3 && view().phase.kind !== 'turn'; step += 1) {
+      await vi.advanceTimersByTimeAsync(deadline() - Date.now());
+    }
+    expect(view()).toMatchObject({ turnNumber, phase: { kind: 'turn' } });
+    expect(deadline() - Date.now()).toBe(60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(view().turnNumber).toBe(turnNumber + 1);
+  });
+
+  it('adds ten seconds when a trade completes', async () => {
+    await startGame(60);
+    for (let turn = 0; turn < 30; turn += 1) {
+      for (let step = 0; step < 200 && view().turn.playerId !== session.playerId; step += 1) {
+        const forced = view().phase.kind !== 'turn' && view().legal.commands[0];
+        if (forced) command(forced);
+        else await vi.advanceTimersByTimeAsync(450);
+      }
+      command({ type: 'rollDice' });
+      for (let step = 0; step < 20 && view().phase.kind !== 'turn'; step += 1) {
+        const forced = view().legal.commands[0];
+        if (forced) command(forced);
+        else await vi.advanceTimersByTimeAsync(450);
+      }
+      const trade = view().legal.commands.find((entry) => entry.type === 'maritimeTrade');
+      if (trade) {
+        const before = deadline();
+        command(trade);
+        expect(deadline()).toBe(before + 10_000);
+        return;
+      }
+      command({ type: 'endTurn' });
+    }
+    throw new Error('Expected a bank trade');
+  });
+
   it('preserves the remaining bot trade window', async () => {
     await startGame();
     await waitForTradeWindow();
