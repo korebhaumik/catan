@@ -11,13 +11,13 @@
 
 <g style={pieceStyle(color)} aria-hidden="true" pointer-events="none">
   <g class:placing class:city>
-    <PixelSprite name={kind} scale={1.85} x={city ? -22 : -15} y={city ? -34 : -24} />
-    {#if patterned}<path d={pieceMarks[color]} fill="var(--px-ink)" transform={city ? 'translate(10 -29) scale(.7)' : 'translate(-1 -12)'} />{/if}
+    <PixelSprite name={kind} scale={1.7} x={city ? -25 : -17} y={city ? -36 : -26} />
+    {#if patterned}<path d={pieceMarks[color]} fill="var(--px-ink)" transform={city ? 'translate(-8 -12)' : 'translate(0 -15)'} />{/if}
     {#if !ghost}
-      <path class="smoke" d="M0 1h2V0h3v2h2v3H1V4H0Z" fill="var(--px-foam)" transform={city ? 'translate(-12 -25)' : 'translate(4 -27)'} />
-      <rect class="window" x={city ? 3 : -8} y={city ? -11 : -4} width="2" height="2" fill="var(--px-gold)" />
+      <path class="smoke" d="M0 1h2V0h3v2h2v3H1V4H0Z" fill="var(--px-foam)" transform={city ? 'translate(-20 -20)' : 'translate(8 -30)'} />
+      <rect class="window" x={city ? 10.7 : -6.8} y={city ? -10.5 : 1.2} width={city ? 1.7 : 3.4} height={city ? 5.1 : 3.4} fill="var(--px-gold)" />
       {#if city}
-        <path class="flag-tip" d="M14 -32h5v2h-1v2h-4Z" fill="var(--px-piece-light)" />
+        <path class="flag-tip" d="M19.2 -34.3h3.4v1.7h-3.4Z" fill="var(--px-piece-light)" />
       {/if}
     {/if}
   </g>

@@ -20,36 +20,44 @@ export const pieceMarks: Record<PlayerColor, string> = {
   orange: 'M0 -3l3 5h-6Z', green: 'M-3 -1h6v2h-6Zm2-2h2v6h-2Z', brown: 'M-3 -3h2v2h-2Zm4 4h2v2H1Z',
 };
 
-// Stamp cross sections into a two-unit grid. Every visible edge is made of
-// axis-aligned pixels, including the diagonal variants.
+/** Swatch for one pixel of a span: `along` counts from a, `across` from the lit side to the shaded side. */
+function spanInk(kind: SpanKind, half: number, along: number, across: number): string {
+  if (Math.abs(across) > half) return 'x';
+  const seam = along % 4 === 3;
+  if (kind === 'rope') return seam ? 'b' : across < 0 ? 't' : 'w';
+  if (across === -half) return 'B';
+  if (across === half) return 'C';
+  // Roads are cobbled in the owner's color: two lanes of staggered stones.
+  if (kind === 'road') return across === 0 || (across < 0 ? seam : along % 4 === 1) ? 'C' : 'A';
+  return seam ? 'b' : across < 0 ? 't' : 'w';
+}
+
+// Draw on a two-unit grid, one column (or row, for steep spans) at a time. Slanted
+// spans become even stair-steps, so stones and outlines stay crisp at every angle.
 export function spanArt(a: Point, b: Point, kind: SpanKind) {
   const pixel = 2;
   const dx = (b.x - a.x) / pixel;
   const dy = (b.y - a.y) / pixel;
-  const length = Math.hypot(dx, dy);
-  const half = { rope: 1, road: 2, pier: 2, city: 3 }[kind];
+  const flat = Math.abs(dx) >= Math.abs(dy);
+  const run = flat ? dx : dy;
+  const rise = flat ? dy : dx;
+  const thickness = { rope: 1, road: 3, pier: 2, city: 3 }[kind] + 1;
+  // A slanted span needs a taller slice to look as wide as a straight one.
+  const half = Math.round(thickness * Math.hypot(dx, dy) / (Math.abs(run) || 1)) - 1;
   const padding = half + 2;
   const left = Math.floor(Math.min(0, dx)) - padding;
   const top = Math.floor(Math.min(0, dy)) - padding;
   const art = sheet(Math.ceil(Math.abs(dx)) + 2 * padding + 1, Math.ceil(Math.abs(dy)) + 2 * padding + 1);
-  const steps = Math.max(1, Math.ceil(length * 2));
-  const nx = -dy / (length || 1);
-  const ny = dx / (length || 1);
+  const steps = Math.round(Math.abs(run));
 
-  for (let side = -half - 1; side <= half + 1; side++) {
-    for (let step = 0; step <= steps; step++) {
-      const distance = step * length / steps;
-      const seam = Math.floor(distance) % 4 === 3;
-      const post = Math.floor(distance) % 8 === 1;
-      const edge = Math.abs(side) === half;
-      let color = 'x';
-      if (kind === 'rope' && Math.abs(side) <= half) color = seam ? 'b' : side < 0 ? 't' : 'w';
-      if (kind !== 'rope' && edge) color = post ? 'B' : side < 0 ? 'A' : 'C';
-      if (kind !== 'rope' && Math.abs(side) < half) {
-        color = seam ? 'b' : side < 0 ? 't' : post && side === 1 ? 'p' : 'w';
-      }
-      art.rect(Math.round(dx * step / steps + nx * side) - left,
-        Math.round(dy * step / steps + ny * side) - top, 1, 1, color);
+  for (let along = 0; along <= steps; along++) {
+    const main = Math.round(run * along / (steps || 1));
+    const middle = Math.round(rise * along / (steps || 1));
+    // Negative is up or left, the side the light falls on.
+    for (let across = -half - 1; across <= half + 1; across++) {
+      const x = flat ? main : middle + across;
+      const y = flat ? middle + across : main;
+      art.rect(x - left, y - top, 1, 1, spanInk(kind, half, along, across));
     }
   }
 
