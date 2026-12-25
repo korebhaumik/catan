@@ -542,12 +542,17 @@
   {/if}
 
   {#if tradeOpen && !forced && !view.trade}
-    <PixelModal title="Trade harbor" eyebrow="Exchange resources" icon="ship" wide onClose={() => tradeOpen = false}>
-      {#if session.turnDeadline != null}<TurnClock step={clockStep} deadline={session.turnDeadline} />{/if}
+    <PixelModal title="Trade harbor" icon="ship" onClose={() => tradeOpen = false}>
+      {#snippet actions()}
+        {#if session.turnDeadline != null}<TurnClock step={clockStep} deadline={session.turnDeadline} />{/if}
+        {#if pauseVote || !roomCode}
+          <PauseButton iconOnly {paused} vote={pauseVote} disabled={!!connectionLabel}
+            onVote={(vote) => session.setPauseVote(true, vote)} />
+        {/if}
+      {/snippet}
       <TradePanel {view} error={session.error}
         onMaritimeTrade={(give, receive) => session.send({ type: 'maritimeTrade', give, receive })}
         onOfferTrade={(offer, request) => session.send({ type: 'offerTrade', offer, request })} />
-      {@render pauseControl()}
     </PixelModal>
   {/if}
 

@@ -10,7 +10,7 @@
   let { iconOnly = false }: { iconOnly?: boolean } = $props();
 
   const settings = getSettings();
-  const volumeId = $props.id();
+  const id = $props.id();
   let open = $state(false);
   let ready = $state(false);
   onMount(() => { ready = true; });
@@ -28,62 +28,69 @@
   <PixelButton icon="menu" disabled={!ready} aria-label="Settings" title="Settings" onclick={() => open = true}>Settings</PixelButton>
 {/if}
 
+{#snippet toggle(key: 'ambience' | 'evening' | 'particles' | 'reduced' | 'patterns', name: string, note?: string, disabled = false)}
+  <label class="row" class:disabled>
+    <span class="about">
+      <span class="name" id={`${id}-${key}`}>{name}</span>
+      {#if note}<small id={`${id}-${key}-note`}>{note}</small>{/if}
+    </span>
+    <input type="checkbox" class="switch" bind:checked={settings[key]} {disabled}
+      aria-labelledby={`${id}-${key}`} aria-describedby={note ? `${id}-${key}-note` : undefined} />
+  </label>
+{/snippet}
+
 {#if open}
-  <PixelModal title="Settings" eyebrow="Table options" icon="menu" onClose={() => open = false}>
-    <div class="preferences">
-      <section aria-labelledby={`${volumeId}-sound`}>
-        <h3 class="eyebrow" id={`${volumeId}-sound`}>Sound</h3>
-        <div class="rows">
-          <label><span>Game audio</span><input type="checkbox" class="switch" checked={settings.sound} onchange={(event) => {
-            settings.sound = event.currentTarget.checked;
-            configureAudio(settings);
-            if (settings.sound) preview();
-          }} /></label>
-          <label for={volumeId} class:disabled={!settings.sound}>
-            <span>Volume <output aria-hidden="true">{settings.volume}%</output></span>
-            <input id={volumeId} type="range" min="0" max="100" bind:value={settings.volume}
-              style:--volume={`${settings.volume}%`} disabled={!settings.sound} />
-          </label>
-          <label class:disabled={!settings.sound}><span>Harbor ambience</span><input type="checkbox" class="switch" bind:checked={settings.ambience} disabled={!settings.sound} /></label>
-        </div>
-        <PixelButton class="btn-sm test-sound" icon="hourglass" disabled={!settings.sound || settings.volume === 0} onclick={preview}>Test sound</PixelButton>
-      </section>
-      <section aria-labelledby={`${volumeId}-display`}>
-        <h3 class="eyebrow" id={`${volumeId}-display`}>Display</h3>
-        <div class="rows">
-          <label><span>Interface scale</span>
-            <select bind:value={settings.scale}>
-              <option value="compact">90% (default)</option>
-              <option value="standard">100%</option>
-              <option value="large">Large text</option>
-              <option value="extra-large">Extra large text</option>
-            </select>
-          </label>
-          <label><span>Ambient particles</span><input type="checkbox" class="switch" bind:checked={settings.particles} /></label>
-          <label><span>Evening at sea</span><input type="checkbox" class="switch" bind:checked={settings.evening} /></label>
-        </div>
-      </section>
-      <section aria-labelledby={`${volumeId}-access`}>
-        <h3 class="eyebrow" id={`${volumeId}-access`}>Accessibility</h3>
-        <div class="rows">
-          <label><span>Reduce motion</span><input type="checkbox" class="switch" bind:checked={settings.reduced} /></label>
-          <label><span>Colorblind-safe colors &amp; marks</span><input type="checkbox" class="switch" bind:checked={settings.patterns} /></label>
-        </div>
-      </section>
-    </div>
+  <PixelModal title="Settings" onClose={() => open = false}>
+    <section aria-labelledby={`${id}-sound`}>
+      <h3 id={`${id}-sound`}>Sound</h3>
+      <label class="row"><span class="name">Game audio</span><input type="checkbox" class="switch" checked={settings.sound} onchange={(event) => {
+        settings.sound = event.currentTarget.checked;
+        configureAudio(settings);
+        if (settings.sound) preview();
+      }} /></label>
+      <!-- Letting go of the slider plays a sample at the new level. -->
+      <label class="row" for={id} class:disabled={!settings.sound}>
+        <span class="name">Volume</span>
+        <output aria-hidden="true">{settings.volume}%</output>
+        <input {id} type="range" min="0" max="100" bind:value={settings.volume} onchange={preview}
+          style:--volume={`${settings.volume}%`} disabled={!settings.sound} />
+      </label>
+      {@render toggle('ambience', 'Harbor ambience', 'Sea sounds in the background', !settings.sound)}
+    </section>
+    <section aria-labelledby={`${id}-display`}>
+      <h3 id={`${id}-display`}>Display</h3>
+      <label class="row"><span class="name">Interface scale</span>
+        <select bind:value={settings.scale}>
+          <option value="compact">Small (default)</option>
+          <option value="standard">Standard</option>
+          <option value="large">Large</option>
+          <option value="extra-large">Extra large</option>
+        </select>
+      </label>
+      {@render toggle('evening', 'Evening at sea', 'Dims the map with a warm dusk light')}
+      {@render toggle('particles', 'Ambient particles', 'Drifting leaves and other small effects')}
+    </section>
+    <section aria-labelledby={`${id}-access`}>
+      <h3 id={`${id}-access`}>Accessibility</h3>
+      {@render toggle('reduced', 'Reduce motion', 'Turns off animations')}
+      {@render toggle('patterns', 'Colorblind-safe colors & marks', 'Adds symbols to cards and pieces')}
+    </section>
   </PixelModal>
 {/if}
 
 <style>
-  .preferences { display: grid; gap: 18px; }
-  section { display: grid; gap: 8px; }
-  .rows { display: grid; gap: 2px; background: var(--px-ink); border: 2px solid var(--px-ink); }
-  label { display: flex; justify-content: space-between; align-items: center; min-height: 46px; padding: 4px 12px; background: var(--panel-2); gap: 12px; font-weight: 650; cursor: pointer; }
-  label:hover { background: var(--panel-3); }
-  label.disabled { color: var(--faint); }
-  select { min-width: 168px; }
-  section :global(.test-sound) { justify-self: start; }
-  input[type='range'] { width: min(55%, 176px); height: 40px; accent-color: var(--px-gold); }
+  section + section { margin-top: 20px; }
+  h3 { padding-bottom: 6px; color: var(--accent); font-size: var(--body); font-weight: 800; line-height: 1.2; border-bottom: 2px solid var(--line-soft); }
+  .row { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 6px 0; cursor: pointer; }
+  .row + .row { border-top: 1px solid var(--line-soft); }
+  .row.disabled { cursor: not-allowed; }
+  .row.disabled :is(.name, small, output) { color: var(--faint); }
+  .about { display: grid; gap: 1px; flex: 1; min-width: 0; }
+  .name { flex: 1; min-width: 0; font-size: var(--body); font-weight: 650; line-height: 1.25; }
+  small { color: var(--muted); font-size: var(--small); line-height: 1.3; }
+  .row input[type='checkbox'] { flex: none; }
+  select { flex: none; min-width: 168px; }
+  input[type='range'] { flex: none; width: 168px; height: 36px; accent-color: var(--px-gold); }
   input[type='range']:disabled { opacity: .56; }
   @media (forced-colors: none) {
     input[type='range'] {
@@ -110,6 +117,9 @@
       box-shadow: inset 0 2px var(--px-ivory), inset 0 -2px var(--px-amber);
     }
   }
-  output { color: var(--accent); margin-left: 6px; font: 700 var(--small) var(--font-label); font-variant-numeric: tabular-nums; }
-  @media (max-width: 420px) { select { min-width: 0; max-width: 55%; } }
+  output { flex: none; color: var(--muted); font: 700 var(--small) var(--font-label); font-variant-numeric: tabular-nums; }
+  @media (max-width: 420px) {
+    select { min-width: 0; max-width: 55%; }
+    input[type='range'] { width: 40%; }
+  }
 </style>
