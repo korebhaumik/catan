@@ -101,7 +101,7 @@ test('resuming restores an open trade draft and its keyboard focus', async ({ pa
   await page.getByRole('button', { name: 'Trade', exact: true }).click();
   const trade = page.getByRole('dialog', { name: 'Trade harbor' });
   await trade.getByRole('button', { name: 'Bank & ports' }).click();
-  const ore = trade.getByRole('button', { name: 'Ore: 19', exact: true });
+  const ore = trade.getByRole('button', { name: 'Get Ore', exact: true });
   await ore.click();
   await expect(ore).toHaveAttribute('aria-pressed', 'true');
 
@@ -219,7 +219,7 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await expect(bank.locator('dd')).toHaveText(['19', '19', '19', '19', '19', '25']);
   await page.getByRole('button', { name: 'Trade', exact: true }).click();
   await dialog.getByRole('button', { name: 'Bank & ports' }).click();
-  await expect(dialog.getByRole('button', { name: 'Lumber: 19', exact: true })).toBeVisible();
+  await expect(dialog.getByText('19 in bank')).toHaveCount(5);
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await expect(clock).toHaveCount(0);
   for (let round = 0; round < 2; round++) {
@@ -242,8 +242,8 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   const popup = page.getByRole('complementary', { name: 'Active trade' });
   async function offerTrade(wanted: 'Ore' | 'Brick') {
     await page.getByRole('button', { name: 'Trade', exact: true }).click();
-    await dialog.getByRole('button', { name: `${wanted}: 0` }).first().click();
-    await dialog.getByRole('button', { name: 'Lumber: 0' }).last().click();
+    await dialog.getByRole('button', { name: `Get ${wanted}` }).click();
+    await dialog.getByRole('button', { name: 'Give Lumber' }).click();
     await dialog.getByRole('button', { name: 'Offer trade' }).click();
     await expect(dialog).toBeHidden();
     await expect(popup.getByText('Ada', { exact: true })).toBeVisible();

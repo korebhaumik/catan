@@ -161,7 +161,7 @@ button, a, input, select, summary { touch-action: manipulation; }
   filter: none;
   transition: color var(--dur-1) var(--step-2), background-color var(--dur-1) var(--step-2);
 }
-.segmented > :is(button, .btn):hover:not(:disabled) { color: var(--text); background: var(--panel-2); transform: none; filter: none; }
+.segmented > :is(button, .btn):hover:not(:disabled, [aria-pressed='true']) { color: var(--text); background: var(--panel-2); transform: none; filter: none; }
 .segmented > :is(button, .btn)[aria-pressed='true'] {
   color: var(--px-ink);
   background: var(--px-gold);

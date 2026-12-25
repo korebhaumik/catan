@@ -239,7 +239,7 @@ test('two players complete an online game turn and the host reconnects', async (
     await guest.getByRole('button', { name: 'Trade', exact: true }).click();
     const trade = guest.getByRole('dialog', { name: 'Trade harbor' });
     await trade.getByRole('button', { name: 'Bank & ports' }).click();
-    await expect(trade.getByRole('button', { name: 'Lumber: 19', exact: true })).toBeVisible();
+    await expect(trade.getByText('19 in bank').first()).toBeVisible();
     await trade.getByRole('button', { name: 'Close dialog' }).click();
 
     await host.getByRole('button', { name: 'Vote to pause' }).click();
