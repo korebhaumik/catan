@@ -139,6 +139,7 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 ## UI composition and control states
 
 - The map fills the window in `components/GameTable.svelte`; everything else floats over it on `.plate` surfaces: turn banner and dice on top, seats and ledger left, Captain's desk (log and bank) right, hand and actions along the bottom. Keep the open `.stage` area measured and passed to `Board` as `insets`, so the island is fitted between the panels.
+- On laptop windows (1041–1360px at compact scale, up to 1500px at standard) draw the table at `zoom: .9` so the hand and actions stay on one row. Larger scales keep their size.
 - At 1040px collapse the seats into a strip and move Settlers and Log & build costs into modal drawers; adapt to phones at 670px and to landscape phones at 520px height. Preserve minimum HTML width 320px.
 - Show turn ownership in the seat pennant, the screen rim, and the turn banner (parchment for your move, dark while waiting); use coral during the viewer's robber move.
 - Keep five resource cards in `Hand.svelte`, tilted `(index−2)*1.6°`, with the development-card stack beside them; VP, award races, and remaining pieces live in `Ledger.svelte`. Keep private values sourced from `view.me`.

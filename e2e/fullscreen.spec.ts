@@ -21,6 +21,18 @@ for (const [width, height] of [[1440, 900], [1280, 720], [390, 844], [844, 390]]
   });
 }
 
+for (const [width, height, scale] of [[1227, 727, 'compact'], [1364, 807, 'standard'], [1440, 900, 'compact']] as const) {
+  test(`the hand and actions share one row at ${width}px and ${scale} scale`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript((value) => localStorage.setItem('catan.ui', JSON.stringify({ scale: value })), scale);
+    await serveGame(page, fixtureGame());
+    const hand = (await page.getByRole('region', { name: 'Your hand' }).boundingBox())!;
+    const endTurn = (await page.getByRole('button', { name: 'End turn' }).boundingBox())!;
+    expect(endTurn.x).toBeGreaterThan(hand.x + hand.width);
+    expect(endTurn.y + endTurn.height).toBeGreaterThan(hand.y);
+  });
+}
+
 function rolledForest(): { before: GameState; after: GameState } {
   const before = fixtureGame();
   const hex = Object.values(before.board.hexes).find(({ terrain }) => terrain === 'forest')!;
