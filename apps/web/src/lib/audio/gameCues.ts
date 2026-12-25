@@ -1,4 +1,5 @@
 import type { GameEvent, PlayerId, ResourceMap } from '@catan/game-engine';
+import { DICE_SETTLE_MS } from '$lib/effects/flights';
 import { playCues, type CueStep } from './mixer';
 import type { Cue } from './sounds';
 
@@ -36,7 +37,7 @@ export function playGameCues(events: GameEvent[], viewerId: PlayerId | null) {
         add(own ? 'myTurn' : 'otherTurn', .24);
         break;
       case 'diceRolled':
-        add('roll', .41);
+        add('roll', DICE_SETTLE_MS / 1000);
         if (event.data?.total === 7) add('seven', .36, .85);
         break;
       case 'resourcesProduced': {

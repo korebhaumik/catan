@@ -1,23 +1,20 @@
 <script lang="ts">
   import type { Resource } from '@catan/game-engine';
   import CountDisplay from '$lib/ui/CountDisplay.svelte';
-  import lumberFace from '$lib/sprites/resources/lumber.png';
-  import brickFace from '$lib/sprites/resources/brick.png';
-  import woolFace from '$lib/sprites/resources/wool.png';
-  import grainFace from '$lib/sprites/resources/grain.png';
-  import oreFace from '$lib/sprites/resources/ore.png';
+  import { resourceFaces } from '$lib/sprites/resourceFaces';
   import { resourceLabels } from '$lib/ui/presentation';
 
-  let { resource, count, selected = false, disabled = false, onclick }: {
+  let { resource, count, shown = count, selected = false, disabled = false, onclick }: {
     resource: Resource;
     count?: number;
+    /** The number drawn on the card while new cards are still in the air. The label always gives the real count. */
+    shown?: number;
     selected?: boolean;
     disabled?: boolean;
     onclick?: () => void;
   } = $props();
 
   const info = $derived(`${resourceLabels[resource]}${count === undefined ? '' : `: ${count}`}`);
-  const faces: Record<Resource, string> = { wood: lumberFace, brick: brickFace, sheep: woolFace, wheat: grainFace, ore: oreFace };
   const marks = {
     wood: 'M1 0h5v1h1v5H6v1H1V6H0V1h1zm1 2v3h3V2zM3 3h1v1H3z',
     sheep: 'M2 0h3v1h1v1h1v3H6v1H5v1H2V6H1V5H0V2h1V1h1z',
@@ -27,7 +24,7 @@
 
 {#snippet face()}
   <div class="card-sky">
-    <img class="card-art" src={faces[resource]} alt="" draggable="false" />
+    <img class="card-art" src={resourceFaces[resource]} alt="" draggable="false" />
     {#if mark}
       <svg class="resource-mark" width="9" height="9" viewBox="-1 -1 9 9" shape-rendering="crispEdges" aria-hidden="true">
         <path d={mark} fill-rule="evenodd" />
@@ -35,8 +32,8 @@
     {/if}
   </div>
   <span class="card-label">{resourceLabels[resource]}</span>
-  {#if count !== undefined}
-    <span class="card-count" class:empty={count === 0}><CountDisplay value={count} /></span>
+  {#if shown !== undefined}
+    <span class="card-count" class:empty={shown === 0}><CountDisplay value={shown} /></span>
   {/if}
 {/snippet}
 

@@ -39,7 +39,7 @@ for (const reduced of [false, true]) {
     expect(latest.phase.kind).toBe('robber');
     game.update(latest);
     await expect(page.getByRole('img', { name: 'Dice 3 and 4', exact: true })).toBeVisible();
-    await page.clock.runFor(370);
+    await page.clock.runFor(640);
     await expect(page.locator('.dice')).not.toHaveClass(/rolling/);
     await expect(page.locator('.harvest-light, .harvest-icon')).toHaveCount(0);
     await expect(page.getByRole('img', { name: 'Lumber: 1', exact: true })).toBeVisible();

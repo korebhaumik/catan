@@ -4,7 +4,7 @@
   import PixelWord from '$lib/sprites/PixelWord.svelte';
 
   // part="token" redraws only the number token, used to keep it in front of the robber.
-  let { hex, radius, blocked = false, part = 'all' }: { hex: Hex; radius: number; blocked?: boolean; part?: 'all' | 'token' } = $props();
+  let { hex, radius, blocked = false, rolled = false, part = 'all' }: { hex: Hex; radius: number; blocked?: boolean; rolled?: boolean; part?: 'all' | 'token' } = $props();
   const art = $derived(terrains[hex.terrain][Math.abs(hex.q * 2 + hex.r) % 3]);
   const pips = $derived(hex.token === null ? 0 : 6 - Math.abs(7 - hex.token));
 </script>
@@ -29,7 +29,7 @@
   {/if}
   {/if}
   {#if hex.token !== null}
-    <g class:hot={hex.token === 6 || hex.token === 8} class:blocked class="number-token" transform="translate(0 3)" shape-rendering="crispEdges">
+    <g class:hot={hex.token === 6 || hex.token === 8} class:blocked class:rolled class="number-token" transform="translate(0 3)" shape-rendering="crispEdges">
       {#if blocked}
         <path class="aura" d="M-12 -21H12v4h5v6h4v18h-4v6h-5v4h-24v-4h-5v-6h-4v-18h4v-6h5Z" fill="var(--px-arcane)" opacity=".55" />
       {/if}
@@ -48,6 +48,11 @@
   .number-token { color: var(--px-bark); }
   .hot { color: var(--px-red); }
   .number-token :global(.pixel-word) { width: 100%; height: 100%; }
+  .rolled { animation: token-bounce 480ms steps(3, end) 2; }
+  @keyframes token-bounce { 50% { translate: 0 -10px; } }
+  /* The curse settles once the robber has landed. */
+  .curse { animation: curse-in 320ms 560ms steps(4, end) backwards; }
+  @keyframes curse-in { from { opacity: 0; } }
   .aura { animation: aura-pulse 2.4s steps(2, end) infinite; }
   @keyframes aura-pulse { 50% { opacity: .5; } }
   .curse-edge { animation: aura-pulse 2.4s steps(2, end) infinite; }
