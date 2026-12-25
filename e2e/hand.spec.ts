@@ -17,7 +17,7 @@ for (const [width, height, scale] of [[1440, 900, 'compact'], [390, 844, 'compac
 
     const hand = page.getByRole('region', { name: 'Your hand' });
     await expect(hand.getByRole('img', { name: 'Wool: 12', exact: true })).toBeVisible();
-    await expect(hand.locator('.fan .empty')).toHaveCount(1);
+    await expect(hand.locator('.fan .card-holder.empty')).toHaveCount(1);
     // The count sits below the picture, never over it.
     const covered = await hand.locator('.fan .resource-card').evaluateAll((cards) => cards.filter((card) =>
       card.querySelector('.card-count')!.getBoundingClientRect().top < card.querySelector('.card-sky')!.getBoundingClientRect().bottom).length);
