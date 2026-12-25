@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fixtureGame, serveGame } from './gameFixture';
 
 for (const ratio of [4, 3, 2]) {
-  test(`bank trade keeps ask/give order and exchanges at ${ratio}:1`, async ({ page }) => {
+  test(`bank trade keeps the settler draft and exchanges at ${ratio}:1`, async ({ page }) => {
     const state = fixtureGame();
     state.players[0]!.resources.wood = ratio;
     state.bank.wood -= ratio;
@@ -15,29 +15,31 @@ for (const ratio of [4, 3, 2]) {
     const game = await serveGame(page, state);
     await page.getByRole('button', { name: 'Trade', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Trade harbor' });
-    await expect(dialog.locator('h3')).toHaveText(['You ask for', 'You give']);
     // Preserve the domestic offer while visiting the bank.
-    await dialog.locator('.terms').nth(0).getByRole('button', { name: 'Grain: 0', exact: true }).click();
-    await dialog.locator('.terms').nth(1).getByRole('button', { name: 'Lumber: 0', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Get Grain' }).click();
+    await dialog.getByRole('button', { name: 'Give Lumber' }).click();
     await dialog.getByRole('button', { name: 'Bank & ports' }).click();
-    await expect(dialog.locator('h3')).toHaveText(['You ask for', `You give · ${ratio}:1 rate`]);
-    const ask = dialog.locator('.terms').nth(0);
-    const give = dialog.locator('.terms').nth(1);
-    await expect(ask.getByRole('button', { name: 'Grain: 19', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(give.getByRole('button', { name: `Lumber: ${ratio}`, exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await ask.getByRole('button').first().focus();
-    for (let index = 0; index < 5; index++) await page.keyboard.press('Tab');
-    await expect(give.getByRole('button').first()).toBeFocused();
+    const lumber = dialog.locator('.rows [data-resource="wood"]');
+    await expect(lumber.locator('.rate')).toHaveText(`${ratio}:1`);
+    await expect(lumber).toContainText(`${ratio} in hand, ${19 - ratio} in bank`);
+    const giveLumber = dialog.getByRole('button', { name: 'Give Lumber' });
+    const getGrain = dialog.getByRole('button', { name: 'Get Grain' });
+    await expect(giveLumber).toHaveAttribute('aria-pressed', 'true');
+    await expect(getGrain).toHaveAttribute('aria-pressed', 'true');
+    await giveLumber.focus();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Get Lumber' })).toBeFocused();
     const submit = dialog.getByRole('button', { name: `Trade ${ratio} Lumber for 1 Grain` });
     await expect(submit).toBeEnabled();
-    await ask.getByRole('button', { name: /Lumber/ }).click();
+    await dialog.getByRole('button', { name: 'Get Lumber' }).click();
     await expect(dialog.getByRole('button', { name: `Trade ${ratio} Lumber for 1 Lumber` })).toBeDisabled();
-    await ask.getByRole('button', { name: /Grain/ }).click();
-    await give.getByRole('button', { name: /Ore/ }).click();
+    await getGrain.click();
+    await dialog.getByRole('button', { name: 'Give Ore' }).click();
     await expect(dialog.getByRole('button', { name: `Trade ${ratio === 3 ? 3 : 4} Ore for 1 Grain` })).toBeDisabled();
-    await give.getByRole('button', { name: /Lumber/ }).click();
+    await expect(dialog.getByText(`You need ${ratio === 3 ? 3 : 4} Ore and hold 0.`)).toBeVisible();
+    await giveLumber.click();
     await dialog.getByRole('button', { name: 'Settlers', exact: true }).click();
-    await expect(dialog.locator('.terms').nth(0).getByRole('button', { name: 'Grain: 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.locator('.net')).toHaveText(['−1', '0', '0', '+1', '0']);
     await expect(dialog.getByRole('button', { name: 'Offer trade' })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Bank & ports' }).click();
     await submit.click();
@@ -61,7 +63,7 @@ test('bank stock and unavailable phases disable exchanges, including before roll
   const dialog = page.getByRole('dialog', { name: 'Trade harbor' });
   await dialog.getByRole('button', { name: 'Bank & ports' }).click();
   await expect(dialog.getByRole('button', { name: 'Trade 4 Lumber for 1 Grain' })).toBeDisabled();
-  await dialog.locator('.terms').first().getByRole('button', { name: /Ore/ }).click();
+  await dialog.getByRole('button', { name: 'Get Ore' }).click();
   await expect(dialog.getByRole('button', { name: 'Trade 4 Lumber for 1 Ore' })).toBeEnabled();
   const next = structuredClone(game.state());
   next.turn.playerId = 'ada';
@@ -82,15 +84,67 @@ for (const width of [1440, 390, 320]) {
     const dialog = page.getByRole('dialog', { name: 'Trade harbor' });
     for (const tab of ['Settlers', 'Bank & ports']) {
       await dialog.getByRole('button', { name: tab, exact: true }).click();
-      await expect(dialog.locator('h3').first()).toHaveText('You ask for');
-      const rows = await dialog.locator('.terms').evaluateAll((terms) => terms.map((row) => {
-        const cards = [...row.querySelectorAll('.resource-card')].map((card) => card.getBoundingClientRect());
-        return cards.map(({ x, y }) => ({ x, y }));
-      }));
-      expect(rows[0]!.map(({ x }) => x)).toEqual(rows[1]!.map(({ x }) => x));
-      expect(new Set(rows[0]!.map(({ y }) => y)).size).toBe(1);
-      expect(new Set(rows[1]!.map(({ y }) => y)).size).toBe(1);
+      const rows = await dialog.locator('.rows li').evaluateAll((items) => items.map((row) =>
+        [...row.querySelectorAll('button')].map((button) => button.getBoundingClientRect().x)));
+      expect(rows).toHaveLength(5);
+      for (const row of rows) expect(row).toEqual(rows[0]);
+      // Text must stay inside its own column, clear of the rate and the step buttons.
+      const spills = await dialog.locator('.rows .about').evaluateAll((items) =>
+        items.filter((item) => item.scrollWidth > item.clientWidth + 1).length);
+      expect(spills).toBe(0);
+      expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     }
     await dialog.screenshot({ path: `/tmp/catan-trade-${width}.png` });
   });
 }
+
+test('settler offers step between giving and getting and show the deal before sending', async ({ page }) => {
+  const state = fixtureGame();
+  Object.assign(state.players[0]!.resources, { sheep: 2, wheat: 2 });
+  state.bank.sheep -= 2;
+  state.bank.wheat -= 2;
+  const game = await serveGame(page, state);
+  await page.getByRole('button', { name: 'Trade', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trade harbor' });
+  await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeFocused();
+  const submit = dialog.getByRole('button', { name: 'Offer trade' });
+  await expect(submit).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Give Lumber' })).toBeDisabled();
+
+  await dialog.getByRole('button', { name: 'Get Ore' }).click();
+  await expect(submit).toBeDisabled();
+  const giveWool = dialog.getByRole('button', { name: 'Give Wool' });
+  await giveWool.click();
+  await giveWool.click();
+  await expect(giveWool).toBeDisabled();
+  await expect(dialog.locator('.net')).toHaveText(['0', '0', '−2', '0', '+1']);
+  await dialog.getByRole('button', { name: 'Give one less Wool' }).click();
+  await expect(dialog.locator('.side li')).toHaveText(['1', '1']);
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  expect(game.state().trade).toMatchObject({ offer: { sheep: 1, wheat: 0 }, request: { ore: 1 } });
+});
+
+test('the bank opens on an exchange the hand can pay for', async ({ page }) => {
+  const state = fixtureGame();
+  state.players[0]!.resources.wheat = 4;
+  state.bank.wheat -= 4;
+  await serveGame(page, state);
+  await page.getByRole('button', { name: 'Trade', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trade harbor' });
+  await dialog.getByRole('button', { name: 'Bank & ports' }).click();
+  await expect(dialog.getByRole('button', { name: 'Trade 4 Grain for 1 Ore' })).toBeEnabled();
+});
+
+test('the selected trade tab stays highlighted under the pointer', async ({ page }) => {
+  await serveGame(page, fixtureGame());
+  await page.getByRole('button', { name: 'Trade', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trade harbor' });
+  for (const name of ['Bank & ports', 'Settlers']) {
+    const tab = dialog.getByRole('button', { name, exact: true });
+    await tab.click();
+    await tab.hover();
+    await expect(tab).toHaveCSS('background-color', 'rgb(245, 206, 112)');
+    await expect(tab).toHaveCSS('color', 'rgb(23, 35, 42)');
+  }
+});
