@@ -205,7 +205,7 @@
           <PixelButton type="submit" disabled={session?.connection !== 'online' || roomCodeInput.trim().length < 5}>Join</PixelButton>
           <PixelButton class="btn-ghost" disabled={session?.connection !== 'online' || roomCodeInput.trim().length < 5} onclick={() => joinRoom(true)}>Watch</PixelButton>
         </form>
-        <p class="hint join-hint">Games already under way seat you as a spectator. Returning players get their seat back.</p>
+        <p class="hint join-hint">Games already under way seat you as a spectator.</p>
         <a class="btn btn-ghost local-link" href={`/?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play locally</a>
       </div>
     {/if}
@@ -260,7 +260,7 @@
   .join :global(.btn) { min-height: 40px; }
   .code-input { text-transform: uppercase; font-family: var(--font-label); letter-spacing: .13em; }
   .local-link { min-height: 38px; }
-  .join-hint { margin: -6px 0 0; }
+  .join-hint { margin: -8px 0 0; }
   .spectators { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: var(--small); }
   .spectator-names { min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 420px) {
