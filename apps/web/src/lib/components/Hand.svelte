@@ -21,6 +21,8 @@
   $effect(() => { if (forced) devOpen = false; });
   // Keep a drawn card secret until it has landed and turned over.
   const heldDevCards = $derived(view.me?.devCards.slice(0, view.me.devCards.length - incomingDevCards) ?? []);
+  /** The card on top of the pile: one that can be played now, when there is one. */
+  const topDevCard = $derived(heldDevCards.find((card) => card.playable) ?? heldDevCards.at(-1));
   const playable = $derived(view.me?.devCards.some((card) => card.playable) ?? false);
 </script>
 
@@ -28,23 +30,23 @@
   <section class="hand" aria-label="Your hand">
     <h2 class="sr-only">Your hand</h2>
     <div class="fan">
-      {#each RESOURCES as resource, i (resource)}
+      {#each RESOURCES as resource (resource)}
         {@const shown = Math.max(0, view.me.resources[resource] - incoming(resource))}
-        <div class="card-holder" class:empty={shown === 0} data-anchor={`hand:${resource}`}
-          style:--tilt={`${(i - 2) * 1.6}deg`} style:--drop={`${Math.abs(i - 2) * 2.5}px`}>
+        <div class="card-holder" class:empty={shown === 0} data-anchor={`hand:${resource}`}>
           <ResourceCard {resource} count={view.me.resources[resource]} {shown} />
           <Delta value={shown} />
         </div>
       {/each}
     </div>
-    <button type="button" class="dev-stack" class:playable onclick={() => devOpen = true} data-anchor="dev-hand">
-      <span class="dev-pile" aria-hidden="true">
-        {#each heldDevCards.slice(0, 3) as card, i (card.id)}
-          <span class="dev-face" style:--i={i}><PixelSprite name={devCards[card.type].art} scale={2} /></span>
-        {:else}<span class="dev-face blank"><PixelSprite name="devBack" scale={2} /></span>{/each}
+    <button type="button" class="card-holder dev-stack" class:playable class:empty={heldDevCards.length === 0}
+      aria-label={`Dev cards: ${heldDevCards.length}`} onclick={() => devOpen = true} data-anchor="dev-hand">
+      <span class="dev-card-face">
+        <span class="dev-window" aria-hidden="true">
+          {#if topDevCard}<DevelopmentArt type={topDevCard.type} />{:else}<span class="dev-back"><PixelSprite name="compass" scale={2} /></span>{/if}
+        </span>
+        <span class="dev-label">Dev</span>
+        <span class="dev-count">{heldDevCards.length}</span>
       </span>
-      <span class="dev-label">Dev cards</span>
-      <span class="dev-count">{heldDevCards.length}</span>
       <Delta value={heldDevCards.length} />
     </button>
   </section>
@@ -75,52 +77,73 @@
 {/if}
 
 <style>
-  .hand { display: flex; align-items: flex-end; gap: 14px; }
-  .fan { display: flex; gap: 7px; }
-  .card-holder { position: relative; transform: translateY(var(--drop)) rotate(var(--tilt)); transition: transform var(--dur-1) var(--step-2); }
-  .card-holder:hover { transform: translateY(-6px); z-index: 1; }
-  .card-holder.empty :global(.card-sky) { filter: saturate(.35) brightness(.72); }
+  .hand { --card-w: 80px; --card-h: 108px; --window: 70px; display: flex; align-items: flex-end; gap: 16px; }
+  .fan { display: flex; gap: 6px; }
+  .card-holder { position: relative; width: var(--card-w); height: var(--card-h); }
+  .dev-stack { padding: 0; color: inherit; background: none; border: 0; text-align: left; transition: transform var(--dur-1) var(--step-2); }
+  .dev-stack:hover { transform: translateY(-4px); }
+
+  /* One plain card for everything held: the whole picture, then its name and how many. */
+  .fan :global(.resource-card), .dev-card-face {
+    position: relative; display: grid; grid-template: var(--window) minmax(0, 1fr) / minmax(0, 1fr) auto; align-items: center;
+    width: 100%; height: 100%; padding: 4px; border: 2px solid var(--px-ink);
+  }
+  .fan :global(.resource-card), .dev-card-face { color: var(--px-bark); background: var(--px-paper); box-shadow: inset 0 2px var(--px-ivory), inset 0 -2px var(--px-tan), 0 4px var(--px-ink); }
+  .fan :global(.resource-card:hover) { transform: none; }
+  .fan :global(.card-sky), .dev-window { grid-column: 1 / -1; }
+  .fan :global(.card-art) { object-fit: contain; }
+  .fan :global(.card-label), .dev-label { padding-left: 2px; font: 700 11.5px/1 var(--font-body); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+  .fan :global(.card-count), .dev-count {
+    position: static; min-width: 0; padding: 0 2px 0 0; color: inherit; background: none; border: 0;
+    font: 850 19px/1 var(--font-body); font-variant-numeric: tabular-nums;
+  }
+
+  .dev-window { display: grid; height: 100%; min-height: 0; border: 2px solid var(--px-bark); overflow: hidden; }
+  .dev-window :global(.dev-art) { height: 100%; border: 0; }
+  .dev-window :global(.dev-art > :first-child) { width: 100%; height: 100%; object-fit: contain; }
+  /* The back of the deck, until there is a card to show. */
+  .dev-back {
+    --back: color-mix(in srgb, var(--px-violet), var(--px-arcane) 60%);
+    display: grid; place-items: center;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff0cc' opacity='.24' d='M5 0h2v2H5zM3 2h2v2H3zM7 2h2v2H7zM1 4h2v2H1zM9 4h2v2H9zM3 6h2v2H3zM7 6h2v2H7zM5 8h2v2H5z'/%3E%3C/svg%3E") center, var(--back);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--back) 65%, var(--px-ink));
+  }
+  .dev-stack.playable .dev-card-face { box-shadow: 0 0 0 2px var(--px-gold), 0 6px var(--px-ink); }
+
+  /* Nothing held: the whole card steps back, so the ones you have lead. */
+  .empty :global(.resource-card), .empty .dev-card-face { filter: brightness(.55) saturate(.6); }
+
   /* A card drops into place under its "+1". */
   .card-holder:has(:global(.gain)) :global(.resource-card) { animation: catch 320ms steps(5, end); }
   .card-holder:has(:global(.loss)) :global(.resource-card) { animation: pixel-shake 240ms steps(4, end); }
   @keyframes catch { 0% { transform: translateY(0); } 35% { transform: translateY(7px); filter: brightness(1.5); } 70% { transform: translateY(-5px); } }
-  .fan :global(.resource-card) { width: 74px; height: 100px; grid-template-rows: 70px auto; }
-  /* The tall window shows the whole illustration; the card continues its colour bands above and below. */
-  .fan :global(.card-art) { object-fit: contain; }
-  .fan :global(.card-count) { top: -9px; right: -6px; bottom: auto; min-width: 26px; padding: 3px 4px; font-size: 15px; }
-  .dev-stack {
-    position: relative; display: grid; grid-template-rows: 70px auto; width: 74px; height: 100px; padding: 4px; color: var(--px-ivory);
-    background: var(--panel-3); border: 2px solid var(--px-ink); box-shadow: inset 2px 2px #ffffff24, inset -2px -2px #00000040, 2px 4px var(--px-ink);
-    transition: transform var(--dur-1) var(--step-2);
-  }
-  .dev-stack:hover { transform: translateY(-6px); }
-  .dev-pile { position: relative; display: grid; place-items: center; background: var(--surface-sunk); border: 2px solid var(--px-ink); overflow: hidden; }
-  .dev-face { grid-area: 1 / 1; translate: calc(var(--i, 0) * 7px - 5px) calc(var(--i, 0) * -5px + 4px); }
-  .dev-face.blank { translate: 0; opacity: .45; }
-  .dev-label { align-self: center; font: 800 9px/1 var(--font-label); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
-  .dev-count { position: absolute; right: -6px; top: -9px; min-width: 26px; padding: 3px 4px; color: var(--px-gold); background: var(--px-ink); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--px-amber); font: 850 15px/1.1 var(--font-label); }
-  .dev-stack.playable { box-shadow: inset 0 0 0 2px var(--px-gold), 2px 4px var(--px-ink); }
-  .dev-stack.playable .dev-face { animation: pixel-bob 1.6s steps(2, end) infinite; }
+
   .dev-tray { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 14px; }
   .dev-card { display: flex; flex-direction: column; align-items: center; padding: 10px; text-align: center; }
   .dev-card :global(.btn) { width: 100%; }
   .dev-card h3 { font-weight: 850; padding-top: 4px; }
   .dev-card p { font-size: var(--small); margin: 4px 0 8px; flex: 1; }
   @media (max-width: 670px) {
-    .hand { gap: 7px; }
-    .fan { flex: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; min-width: 0; }
-    .card-holder, .card-holder:hover { transform: none; }
-    .fan :global(.resource-card) { width: 100%; height: 72px; grid-template-rows: 46px auto; }
+    .hand { --card-w: 100%; --card-h: 76px; --window: 40px; gap: 5px; }
+    .fan { flex: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; min-width: 0; }
+    .dev-stack { flex: 1; min-width: 0; }
+    /* Too narrow for one line: the number goes under the name. */
+    .fan :global(.resource-card), .dev-card-face { grid-template: var(--window) 11px minmax(0, 1fr) / minmax(0, 1fr); padding: 3px; justify-items: center; }
+    .fan :global(.card-sky), .dev-window { justify-self: stretch; }
     .fan :global(.card-art) { object-fit: cover; }
-    .fan :global(.card-label) { overflow: hidden; text-align: center; white-space: nowrap; letter-spacing: 0; font-size: 8px; }
-    .fan :global(.card-count), .dev-count { top: -7px; right: -4px; min-width: 20px; padding: 2px 3px; font-size: 12px; }
-    .dev-stack { flex: 1; min-width: 0; height: 72px; padding: 3px; grid-template-rows: 46px auto; }
-    .dev-label { font-size: 8px; letter-spacing: 0; overflow: hidden; }
+    .fan :global(.card-label), .dev-label { padding: 3px 0 0; font-size: 10px; }
+    .fan :global(.card-count), .dev-count { padding: 0; font-size: 15px; }
+  }
+  @media (max-width: 360px) {
+    .fan :global(.card-label), .dev-label { font-size: 8px; }
   }
   /* Landscape phones: every pixel of height belongs to the map. */
   @media (max-height: 520px) {
-    .fan :global(.resource-card), .dev-stack { width: 52px; height: 62px; grid-template-rows: 38px auto; padding: 3px; }
+    .hand { --card-w: 54px; --card-h: 60px; --window: 34px; gap: 8px; }
+    .fan { gap: 4px; }
+    .fan :global(.resource-card), .dev-card-face { padding: 2px; }
     .fan :global(.card-art) { object-fit: cover; }
-    .fan :global(.card-label), .dev-label { overflow: hidden; font-size: 7px; letter-spacing: 0; }
+    .fan :global(.card-label), .dev-label { padding-left: 1px; font-size: 9px; }
+    .fan :global(.card-count), .dev-count { padding-right: 1px; font-size: 13px; }
   }
 </style>

@@ -662,7 +662,7 @@
   .trade-popup { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 12px; --plate: var(--panel-2); animation: hail 420ms steps(7, end); }
   @keyframes hail { from { translate: 60px 0; opacity: 0; } 60% { translate: -8px 0; opacity: 1; } }
 
-  .dock { grid-area: dock; display: flex; flex-wrap: wrap-reverse; align-items: flex-end; justify-content: space-between; gap: 14px 24px; min-width: 0; padding-left: 14px; }
+  .dock { grid-area: dock; display: flex; flex-wrap: wrap-reverse; align-items: flex-end; justify-content: space-between; gap: 14px 24px; min-width: 0; }
   .review-bar { grid-area: dock; justify-self: center; display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 10px 14px; }
   .review-summary { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .review-summary > div { min-width: 0; }
@@ -698,7 +698,7 @@
     .settlers, .desk { display: none; }
     .left > :global(.ledger) { grid-area: ledger; position: relative; z-index: var(--z-controls); justify-self: center; width: 100%; max-width: 640px; }
     .right { grid-area: stage; align-self: end; justify-self: end; width: min(100%, 300px); max-height: 100%; margin-bottom: 0; z-index: calc(var(--z-controls) + 1); }
-    .dock { justify-content: center; padding-left: 0; }
+    .dock { justify-content: center; }
     .narrow-bar { grid-area: strip; display: flex; justify-content: center; align-items: stretch; gap: 10px; }
     .narrow-bar > :global(.strip) { flex: 0 1 560px; }
     .narrow-bar > :global(.btn-icon) { height: auto; }
