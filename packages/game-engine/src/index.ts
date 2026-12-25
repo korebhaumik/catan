@@ -14,6 +14,7 @@ export * from './engine/applyCommand';
 export * from './engine/legal';
 export * from './engine/view';
 export * from './engine/replay';
+export * from './engine/turnClock';
 export * from './engine/turnTimeout';
 export * from './ai/bot';
 export * from './ai/actor';

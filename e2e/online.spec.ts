@@ -218,7 +218,7 @@ test('two players complete an online game turn and the host reconnects', async (
     await options.getByLabel('Bot 1 name').fill('Sage');
     await options.getByLabel('Hide bank card counts').uncheck();
     await options.getByRole('button', { name: 'Save options' }).click();
-    await expect(guest.getByText('First to 12 VP · 120s per turn · Bank counts visible')).toBeVisible();
+    await expect(guest.getByText('First to 12 VP · 120s per turn, 15s to roll, 20s for the robber · Bank counts visible')).toBeVisible();
     await expect(guest.getByText(/Lagoon map/)).toBeVisible();
     await expect(guest.getByRole('listitem').filter({ hasText: 'Sage' })).toBeVisible();
 

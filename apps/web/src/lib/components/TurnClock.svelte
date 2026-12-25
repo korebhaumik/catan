@@ -1,7 +1,16 @@
 <script lang="ts">
+  import type { TimedStep } from '@catan/game-engine';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
 
-  let { deadline, frozenMs }: { deadline: number; frozenMs?: never } | { deadline?: never; frozenMs: number } = $props();
+  const LABELS: Record<TimedStep, string> = {
+    roll: 'Time left to roll',
+    discard: 'Time left to discard',
+    robber: 'Time left for the robber',
+    turn: 'Time left this turn',
+  };
+
+  let { step, deadline, frozenMs }: { step: TimedStep | null } &
+    ({ deadline: number; frozenMs?: never } | { deadline?: never; frozenMs: number }) = $props();
   let remaining = $state(0);
   const minutes = $derived(Math.floor(remaining / 60));
   const seconds = $derived(String(remaining % 60).padStart(2, '0'));
@@ -20,7 +29,7 @@
 </script>
 
 <span class="clock" class:frozen={frozenMs !== undefined} class:low={frozenMs === undefined && remaining <= 10}
-  role="timer" aria-label="Time left this turn">
+  role="timer" aria-label={LABELS[step ?? 'turn']} title={LABELS[step ?? 'turn']}>
   {#if frozenMs === undefined}<PixelSprite name="hourglass" scale={1} />{/if}
   {minutes}:{seconds}
 </span>

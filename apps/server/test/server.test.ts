@@ -462,6 +462,8 @@ describe('catan websocket server', () => {
       config: { victoryPoints: 8, hideBankCounts: false, mapId: 'peninsula' },
       boardSeed: 'shared-island',
       turnSeconds: 1,
+      rollSeconds: 1,
+      robberSeconds: 2,
       bots: [{ playerId: bot.id, name: 'Sage' }],
     } satisfies ClientMessage;
 
@@ -474,7 +476,7 @@ describe('catan websocket server', () => {
     host.send(options);
     const updated = await guest.waitFor('room', ({ room }) => room.config.victoryPoints === 8);
     expect(updated.room.players.find((player) => player.id === bot.id)?.name).toBe('Sage');
-    expect(updated.room.turnSeconds).toBe(1);
+    expect(updated.room).toMatchObject({ turnSeconds: 1, rollSeconds: 1, robberSeconds: 2 });
 
     host.send({ type: 'startGame' });
     const initial = await host.waitFor('view');

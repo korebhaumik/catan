@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { canOfferToActiveBot, RESOURCES } from '@catan/game-engine';
+  import { canOfferToActiveBot, RESOURCES, timedStep } from '@catan/game-engine';
   import type { DevCardInstance, EdgeId, GameEvent, HexId, PlayerId, Resource, VertexId } from '@catan/game-engine';
   import type { GameSession } from '$lib/game/session';
   import Board from '$lib/board/Board.svelte';
@@ -66,6 +66,7 @@
   const paused = $derived(pause?.paused ?? false);
   const pauseVote = $derived(pause?.vote);
   const phase = $derived(view?.phase);
+  const clockStep = $derived(phase ? timedStep(phase) : null);
   const finished = $derived(phase?.kind === 'gameOver');
   const reviewing = $derived(finished && reviewedGame === view?.gameId);
   const reviewWinner = $derived(view?.players.find((player) => player.id === view?.winnerId));
@@ -419,7 +420,7 @@
           <div class="roll-display plate">
             <Dice dice={view.lastDice} {rolling} {rollKey} />
             <span class="roll-total">{view.lastDice && !rolling ? view.lastDice[0] + view.lastDice[1] : '–'}</span>
-            {#if session.turnDeadline != null}<TurnClock deadline={session.turnDeadline} />{/if}
+            {#if session.turnDeadline != null}<TurnClock step={clockStep} deadline={session.turnDeadline} />{/if}
           </div>
         {/if}
       </div>
@@ -543,7 +544,7 @@
   {#if tradeOpen && !forced && !view.trade}
     <PixelModal title="Trade harbor" icon="ship" onClose={() => tradeOpen = false}>
       {#snippet actions()}
-        {#if session.turnDeadline != null}<TurnClock deadline={session.turnDeadline} />{/if}
+        {#if session.turnDeadline != null}<TurnClock step={clockStep} deadline={session.turnDeadline} />{/if}
         {#if pauseVote || !roomCode}
           <PauseButton iconOnly {paused} vote={pauseVote} disabled={!!connectionLabel}
             onVote={(vote) => session.setPauseVote(true, vote)} />
@@ -583,7 +584,7 @@
   {/if}
 
   {#if pause?.paused}
-    <PauseDialog {pause} phaseLabel={pausedStep} {connectionLabel} error={session.error}
+    <PauseDialog step={clockStep} {pause} phaseLabel={pausedStep} {connectionLabel} error={session.error}
       onResume={(vote) => session.setPauseVote(false, vote)} />
   {/if}
 

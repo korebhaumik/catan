@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BOARD_MAPS, defaultBoardMap, DEFAULT_TABLE_SIZE, supportsBoardMap, type TableSize } from '@catan/game-engine';
+  import { BOARD_MAPS, defaultBoardMap, DEFAULT_ROBBER_SECONDS, DEFAULT_ROLL_SECONDS, DEFAULT_TABLE_SIZE, supportsBoardMap, type TableSize } from '@catan/game-engine';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -18,7 +18,10 @@
   let name = $state('Player');
   let playerCount = $state<TableSize>(DEFAULT_TABLE_SIZE);
   let botNames = $state([...DEFAULT_BOT_NAMES]);
-  let options = $state<VoyageOptions>({ rules: voyageRules(), mapId: undefined, seed: '', turnSeconds: DEFAULT_LOCAL_TURN_SECONDS });
+  let options = $state<VoyageOptions>({
+    rules: voyageRules(), mapId: undefined, seed: '',
+    turnSeconds: DEFAULT_LOCAL_TURN_SECONDS, rollSeconds: DEFAULT_ROLL_SECONDS, robberSeconds: DEFAULT_ROBBER_SECONDS,
+  });
   const localOptions = $derived({
     ...options,
     mapId: options.mapId && supportsBoardMap(options.mapId, playerCount) ? options.mapId : undefined,

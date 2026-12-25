@@ -2,19 +2,24 @@ import {
   applyCommand,
   chooseBotCommand,
   createGame,
+  DEFAULT_ROBBER_SECONDS,
+  DEFAULT_ROLL_SECONDS,
   DEFAULT_TABLE_SIZE,
   expiredTurnMove,
   nextBotActor,
+  nextTurnClock,
   PORTRAIT_COLORS,
   supportsBoardMap,
   TABLE_SIZES,
   toView,
   type GameCommand,
+  type GameEvent,
   type GameState,
   type GameView,
   type PlayerColor,
   type PlayerId,
   type TableSize,
+  type TurnClock,
 } from '@catan/game-engine';
 import type { PauseView } from '@catan/protocol';
 import type { GameSession } from './session';
@@ -58,9 +63,9 @@ export class LocalGameSession implements GameSession {
   private startedAt = Date.now();
   private botTimer: ReturnType<typeof setTimeout> | undefined;
   private turnTimer: ReturnType<typeof setTimeout> | undefined;
-  private deadline = $state<number | null>(null);
+  private clock = $state.raw<TurnClock | null>(null);
   private pausedAt = $state<number | null>(null);
-  private scheduledTurn = 0;
+  private botTradeTurn = 0;
   private botTradeUntil = 0;
   private humanName: string;
 
@@ -73,6 +78,10 @@ export class LocalGameSession implements GameSession {
 
   get human() {
     return this.view?.players.find((player) => player.id === this.humanId) ?? null;
+  }
+
+  private get deadline(): number | null {
+    return this.clock?.deadline ?? null;
   }
 
   get turnDeadline(): number | null {
@@ -96,7 +105,7 @@ export class LocalGameSession implements GameSession {
       this.clearTimers();
     } else {
       const elapsed = now - this.pausedAt;
-      if (this.deadline !== null) this.deadline += elapsed;
+      if (this.clock && this.clock.deadline !== null) this.clock = { ...this.clock, deadline: this.clock.deadline + elapsed };
       if (this.botTradeUntil) this.botTradeUntil += elapsed;
       this.pausedAt = null;
       this.schedule();
@@ -110,7 +119,7 @@ export class LocalGameSession implements GameSession {
     }
     if (this.view?.phase.kind === 'gameOver') return;
     if (this.turnDeadline !== null && Date.now() >= this.turnDeadline) {
-      this.advanceExpiredTurn();
+      this.advanceExpiredStep();
       return;
     }
     this.apply(this.humanId, command);
@@ -127,8 +136,8 @@ export class LocalGameSession implements GameSession {
 
   restart(humanName = this.humanName): void {
     this.dispose();
-    this.scheduledTurn = 0;
-    this.deadline = null;
+    this.botTradeTurn = 0;
+    this.clock = null;
     this.pausedAt = null;
     this.botTradeUntil = 0;
     this.humanName = humanName;
@@ -182,27 +191,27 @@ export class LocalGameSession implements GameSession {
     this.error = null;
     this.state = result.state;
     this.refresh();
-    this.schedule();
+    this.schedule(result.events);
   }
 
-  private schedule(): void {
+  private schedule(events: readonly GameEvent[] = []): void {
     this.clearTimers();
     if (this.pausedAt !== null) return;
     const { phase, turnNumber, turn } = this.state;
-    if (phase.kind === 'gameOver') {
-      this.deadline = null;
-      return;
-    }
     const now = Date.now();
-    if (turnNumber !== this.scheduledTurn) {
-      this.scheduledTurn = turnNumber;
+    this.clock = nextTurnClock(this.clock, this.state, {
+      rollSeconds: this.setup.rollSeconds ?? DEFAULT_ROLL_SECONDS,
+      robberSeconds: this.setup.robberSeconds ?? DEFAULT_ROBBER_SECONDS,
+      turnSeconds: this.setup.turnSeconds ?? DEFAULT_LOCAL_TURN_SECONDS,
+    }, now, events);
+    if (phase.kind === 'gameOver') return;
+    if (turnNumber !== this.botTradeTurn) {
+      this.botTradeTurn = turnNumber;
       this.botTradeUntil = 0;
-      const seconds = this.setup.turnSeconds ?? DEFAULT_LOCAL_TURN_SECONDS;
-      this.deadline = seconds > 0 ? now + seconds * 1000 : null;
     }
     if (this.turnDeadline !== null) {
       const remaining = this.turnDeadline - now;
-      this.turnTimer = setTimeout(() => this.advanceExpiredTurn(), Math.max(0, remaining));
+      this.turnTimer = setTimeout(() => this.advanceExpiredStep(), Math.max(0, remaining));
       if (remaining <= 0) return;
     }
 
@@ -219,7 +228,7 @@ export class LocalGameSession implements GameSession {
     if (this.pausedAt !== null) return;
     const now = Date.now();
     if (this.turnDeadline !== null && now >= this.turnDeadline) {
-      this.advanceExpiredTurn();
+      this.advanceExpiredStep();
       return;
     }
     const command = chooseBotCommand(this.state, actor);
@@ -234,7 +243,7 @@ export class LocalGameSession implements GameSession {
     this.apply(actor, command);
   }
 
-  private advanceExpiredTurn(): void {
+  private advanceExpiredStep(): void {
     if (this.turnDeadline === null) return;
     if (Date.now() < this.turnDeadline) {
       this.schedule();

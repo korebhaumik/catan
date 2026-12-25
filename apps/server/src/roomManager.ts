@@ -5,19 +5,26 @@ import {
   applyCommand,
   chooseBotCommand,
   createGame,
+  DEFAULT_ROBBER_SECONDS,
+  DEFAULT_ROLL_SECONDS,
   expiredTurnMove,
   nextBotActor,
+  nextTurnClock,
   PORTRAIT_COLORS,
   supportsBoardMap,
+  timedStep,
   toView,
   type CommandEnvelope,
   type GameCommand,
   type GameConfig,
+  type GameEvent,
   type GameState,
   type PortraitColor,
   type PlayerId,
   type PlayerInput,
   type TableSize,
+  type TurnClock,
+  type TurnTimers,
 } from '@catan/game-engine';
 import {
   MAX_ROOM_SPECTATORS,
@@ -81,9 +88,8 @@ interface Room {
   matchDurationMs: number | null;
   config: Partial<GameConfig>;
   boardSeed: string;
-  turnSeconds: number;
-  turnDeadline: number | null;
-  timedTurn: number;
+  timers: TurnTimers;
+  clock: TurnClock | null;
   pausedAt: number | null;
   pauseVotes: Set<PlayerId>;
   game: GameState | null;
@@ -302,9 +308,8 @@ export class RoomManager {
       matchDurationMs: null,
       config: this.normalizeConfig(config),
       boardSeed: '',
-      turnSeconds: 0,
-      turnDeadline: null,
-      timedTurn: 0,
+      timers: { rollSeconds: DEFAULT_ROLL_SECONDS, robberSeconds: DEFAULT_ROBBER_SECONDS, turnSeconds: 0 },
+      clock: null,
       pausedAt: null,
       pauseVotes: new Set(),
       game: null,
@@ -523,7 +528,11 @@ export class RoomManager {
     }
     room.config = { ...room.config, ...this.normalizeConfig(options.config) };
     room.boardSeed = options.boardSeed;
-    room.turnSeconds = options.turnSeconds;
+    room.timers = {
+      turnSeconds: options.turnSeconds,
+      rollSeconds: options.rollSeconds ?? room.timers.rollSeconds,
+      robberSeconds: options.robberSeconds ?? room.timers.robberSeconds,
+    };
     for (const player of room.players) player.name = names.get(player.id) ?? player.name;
     this.broadcastRoom(room);
   }
@@ -560,7 +569,7 @@ export class RoomManager {
       players: gamePlayers,
     });
     room.status = 'playing';
-    room.timedTurn = 0;
+    room.clock = null;
     room.pausedAt = null;
     room.pauseVotes.clear();
     room.botTradeTurn = 0;
@@ -627,7 +636,7 @@ export class RoomManager {
         this.clearGameTimers(room);
       } else {
         const elapsed = now - room.pausedAt;
-        if (room.turnDeadline !== null) room.turnDeadline += elapsed;
+        if (room.clock && room.clock.deadline !== null) room.clock.deadline += elapsed;
         if (room.botTradeUntil) room.botTradeUntil += elapsed;
         room.pausedAt = null;
         this.scheduleTurn(room);
@@ -667,9 +676,10 @@ export class RoomManager {
       this.fail(session, 'INVALID_STATE', 'The game is paused.');
       return;
     }
-    if (room.turnDeadline !== null && Date.now() >= room.turnDeadline) {
-      this.advanceExpiredTurn(room);
-      this.fail(session, 'INVALID_STATE', 'The turn timer expired.');
+    const deadline = room.clock?.deadline ?? null;
+    if (deadline !== null && Date.now() >= deadline) {
+      this.advanceExpiredStep(room);
+      this.fail(session, 'INVALID_STATE', 'Time ran out for that move.');
       return;
     }
     const result = applyCommand(room.game, session.playerId, command);
@@ -684,7 +694,7 @@ export class RoomManager {
     room.seenCommandIds.add(commandId);
     room.commands.push({ commandId, playerId: session.playerId, command });
     room.game = result.state;
-    this.afterGameChange(room);
+    this.afterGameChange(room, result.events);
   }
 
   private handleReplayRequest(session: Session): void {
@@ -708,62 +718,56 @@ export class RoomManager {
     this.send(session, { type: 'replay', replay });
   }
 
-  private afterGameChange(room: Room): void {
+  private afterGameChange(room: Room, events: readonly GameEvent[] = []): void {
     if (room.game?.phase.kind === 'gameOver' && room.status !== 'finished') {
       room.status = 'finished';
       if (room.startedAt !== null) room.matchDurationMs = Math.max(0, Date.now() - room.startedAt);
       this.clearGameTimers(room);
       this.onLog(`Room ${room.code} finished. Winner: ${room.game.winnerId}`);
     }
-    this.scheduleTurn(room);
+    this.scheduleTurn(room, events);
     // Most moves leave the lobby view untouched; only the game view needs to go out.
     this.broadcastRoom(room, { skipUnchanged: true });
     this.broadcastView(room);
     if (room.status === 'playing') this.scheduleBots(room);
   }
 
-  private scheduleTurn(room: Room): void {
+  private scheduleTurn(room: Room, events: readonly GameEvent[] = []): void {
     if (room.pausedAt !== null) return;
-    if (room.status !== 'playing' || !room.game || room.turnSeconds === 0) {
-      if (room.turnTimer) clearTimeout(room.turnTimer);
-      room.turnTimer = null;
-      room.turnDeadline = null;
-      return;
-    }
-    if (room.timedTurn !== room.game.turnNumber) {
-      if (room.turnTimer) clearTimeout(room.turnTimer);
-      room.turnTimer = null;
-      room.timedTurn = room.game.turnNumber;
-      room.turnDeadline = Date.now() + room.turnSeconds * 1000;
-    }
-    if (room.turnTimer || room.turnDeadline === null) return;
-    const deadline = room.turnDeadline;
+    if (room.turnTimer) clearTimeout(room.turnTimer);
+    room.turnTimer = null;
+    room.clock = room.status === 'playing' && room.game
+      ? nextTurnClock(room.clock, room.game, room.timers, Date.now(), events)
+      : null;
+    const deadline = room.clock?.deadline ?? null;
+    if (deadline === null) return;
     const expire = () => {
       const remaining = deadline - Date.now();
       if (remaining > 0) room.turnTimer = setTimeout(expire, remaining);
-      else this.advanceExpiredTurn(room);
+      else this.advanceExpiredStep(room);
     };
     room.turnTimer = setTimeout(expire, Math.max(0, deadline - Date.now()));
   }
 
-  private advanceExpiredTurn(room: Room): void {
-    if (room.status !== 'playing' || !room.game || room.pausedAt !== null) return;
-    if (room.turnTimer) clearTimeout(room.turnTimer);
-    room.turnTimer = null;
-    const turnNumber = room.game.turnNumber;
-    while (room.game.turnNumber === turnNumber && room.game.phase.kind !== 'gameOver') {
+  /** Finish the step whose clock ran out. The next step then starts on its own clock. */
+  private advanceExpiredStep(room: Room): void {
+    if (room.status !== 'playing' || !room.game || !room.clock || room.pausedAt !== null) return;
+    const { turnNumber, step } = room.clock;
+    while (room.game.turnNumber === turnNumber && timedStep(room.game.phase) === step) {
       const move = expiredTurnMove(room.game);
       if (!move) break;
       const { actorId, command } = move;
       const result = applyCommand(room.game, actorId, command);
       if (!result.ok) {
-        this.onLog(`Expired turn command ${command.type} failed: ${result.error.code} ${result.error.message}`);
+        this.onLog(`Expired ${step} command ${command.type} failed: ${result.error.code} ${result.error.message}`);
         break;
       }
       room.commands.push({ commandId: `timeout-${room.commands.length + 1}`, playerId: actorId, command });
       room.game = result.state;
     }
-    if (room.game.turnNumber === turnNumber) room.turnDeadline = null;
+    if (room.game.turnNumber === turnNumber && timedStep(room.game.phase) === step) {
+      room.clock = { ...room.clock, deadline: null };
+    }
     this.afterGameChange(room);
   }
 
@@ -790,8 +794,9 @@ export class RoomManager {
     room.botTimer = null;
     if (room.status !== 'playing' || !room.game || room.pausedAt !== null) return;
     const now = Date.now();
-    if (room.turnDeadline !== null && now >= room.turnDeadline) {
-      this.advanceExpiredTurn(room);
+    const deadline = room.clock?.deadline ?? null;
+    if (deadline !== null && now >= deadline) {
+      this.advanceExpiredStep(room);
       return;
     }
     const command = chooseBotCommand(room.game, actorId);
@@ -817,7 +822,7 @@ export class RoomManager {
       command,
     });
     room.game = result.state;
-    this.afterGameChange(room);
+    this.afterGameChange(room, result.events);
   }
 
   private requireHostedLobby(session: Session): Room | null {
@@ -857,7 +862,7 @@ export class RoomManager {
       spectators,
       config: room.config,
       boardSeed: room.boardSeed,
-      turnSeconds: room.turnSeconds,
+      ...room.timers,
       canStart:
         room.status === 'lobby' &&
         room.players.length >= minimumRoomPlayers(room.capacity) &&
@@ -910,16 +915,17 @@ export class RoomManager {
       return { ...player, connected: roomPlayer?.connected ?? player.connected };
     });
     const paused = room.pausedAt !== null;
+    const deadline = room.clock?.deadline ?? null;
     this.send(session, {
       type: 'view',
       view,
-      turnDeadline: paused ? null : room.turnDeadline,
+      turnDeadline: paused ? null : deadline,
       ...(room.status === 'playing' ? {
         pause: {
           paused,
-          remainingTurnMs: room.pausedAt === null || room.turnDeadline === null
+          remainingTurnMs: room.pausedAt === null || deadline === null
             ? null
-            : Math.max(0, room.turnDeadline - room.pausedAt),
+            : Math.max(0, deadline - room.pausedAt),
           // Only seated players vote; without `vote` the client shows no pause control.
           ...(seated ? {
             vote: {

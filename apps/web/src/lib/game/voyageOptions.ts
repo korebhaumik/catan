@@ -1,13 +1,22 @@
-import { BOARD_MAP_IDS, DEFAULT_CONFIG, MAX_VICTORY_POINTS, MIN_VICTORY_POINTS, type BoardMapId, type GameConfig } from '@catan/game-engine';
+import {
+  BOARD_MAP_IDS,
+  DEFAULT_CONFIG,
+  DEFAULT_ROBBER_SECONDS,
+  DEFAULT_ROLL_SECONDS,
+  MAX_VICTORY_POINTS,
+  MIN_VICTORY_POINTS,
+  type BoardMapId,
+  type GameConfig,
+  type TurnTimers,
+} from '@catan/game-engine';
 import { MAX_BOARD_SEED_LENGTH, MAX_TURN_SECONDS } from '@catan/protocol';
 
 export type VoyageRules = Required<Pick<GameConfig, 'victoryPoints' | 'hideBankCounts' | 'friendlyRobber' | 'allowDomesticTrade'>>;
 
-export type VoyageOptions = {
+export type VoyageOptions = TurnTimers & {
   rules: VoyageRules;
   mapId: BoardMapId | undefined;
   seed: string;
-  turnSeconds: number;
 };
 
 export function voyageRules(config: Partial<VoyageRules> = {}): VoyageRules {
@@ -40,13 +49,17 @@ export function readVoyageOptions(params: URLSearchParams): VoyageOptions {
     mapId: BOARD_MAP_IDS.find((id) => id === params.get('map')),
     seed: params.get('seed')?.trim().slice(0, MAX_BOARD_SEED_LENGTH) ?? '',
     turnSeconds: readInteger(params.get('turnSeconds'), 0, MAX_TURN_SECONDS, DEFAULT_LOCAL_TURN_SECONDS),
+    rollSeconds: readInteger(params.get('rollSeconds'), 1, MAX_TURN_SECONDS, DEFAULT_ROLL_SECONDS),
+    robberSeconds: readInteger(params.get('robberSeconds'), 1, MAX_TURN_SECONDS, DEFAULT_ROBBER_SECONDS),
   };
 }
 
-export function writeVoyageOptions(params: URLSearchParams, { rules, mapId, seed, turnSeconds }: VoyageOptions): void {
+export function writeVoyageOptions(params: URLSearchParams, { rules, mapId, seed, turnSeconds, rollSeconds, robberSeconds }: VoyageOptions): void {
   if (mapId) params.set('map', mapId);
   if (seed) params.set('seed', seed);
   params.set('turnSeconds', String(turnSeconds));
+  params.set('rollSeconds', String(rollSeconds));
+  params.set('robberSeconds', String(robberSeconds));
   params.set('victoryPoints', String(rules.victoryPoints));
   for (const key of booleanRules) params.set(key, String(rules[key]));
 }

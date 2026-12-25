@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { TimedStep } from '@catan/game-engine';
   import type { PauseView } from '@catan/protocol';
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
@@ -7,8 +8,9 @@
   import PauseVoteStatus from './PauseVoteStatus.svelte';
   import TurnClock from './TurnClock.svelte';
 
-  let { pause, phaseLabel, connectionLabel, error, onResume }: {
+  let { pause, step, phaseLabel, connectionLabel, error, onResume }: {
     pause: PauseView;
+    step: TimedStep | null;
     phaseLabel: string;
     connectionLabel: string | null;
     error: string | null;
@@ -28,7 +30,7 @@
       </div>
       {#if pause.remainingTurnMs !== null}
         <div class="time">
-          <TurnClock frozenMs={pause.remainingTurnMs} />
+          <TurnClock {step} frozenMs={pause.remainingTurnMs} />
           <span aria-hidden="true">left</span>
         </div>
       {/if}

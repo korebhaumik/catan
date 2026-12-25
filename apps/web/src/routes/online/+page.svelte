@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BOARD_MAPS, defaultBoardMap, DEFAULT_TABLE_SIZE, type TableSize } from '@catan/game-engine';
+  import { BOARD_MAPS, defaultBoardMap, DEFAULT_ROBBER_SECONDS, DEFAULT_ROLL_SECONDS, DEFAULT_TABLE_SIZE, type TableSize } from '@catan/game-engine';
   import { minimumRoomPlayers } from '@catan/protocol';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
@@ -44,7 +44,12 @@
   const isHost = $derived(Boolean(room && session?.humanId === room.hostId));
   const spectating = $derived(session?.spectating ?? false);
   const spectators = $derived(room?.spectators ?? []);
-  const options = $derived({ rules: voyageRules(room?.config), mapId: room?.config.mapId, seed: room?.boardSeed ?? '', turnSeconds: room?.turnSeconds ?? 0 });
+  const options = $derived({
+    rules: voyageRules(room?.config), mapId: room?.config.mapId, seed: room?.boardSeed ?? '',
+    turnSeconds: room?.turnSeconds ?? 0,
+    rollSeconds: room?.rollSeconds ?? DEFAULT_ROLL_SECONDS,
+    robberSeconds: room?.robberSeconds ?? DEFAULT_ROBBER_SECONDS,
+  });
 
   onMount(() => {
     const queryName = page.url.searchParams.get('name')?.trim();
@@ -158,7 +163,7 @@
       {/if}
 
       <p class="rules-summary">
-        First to {options.rules.victoryPoints} VP · {options.turnSeconds ? `${options.turnSeconds}s per turn` : 'No turn limit'} ·
+        First to {options.rules.victoryPoints} VP · {options.turnSeconds ? `${options.turnSeconds}s per turn, ${options.rollSeconds}s to roll, ${options.robberSeconds}s for the robber` : 'No turn limit'} ·
         Bank counts {options.rules.hideBankCounts ? 'hidden' : 'visible'}
         {#if options.rules.friendlyRobber} · Friendly robber{/if}
         {#if !options.rules.allowDomesticTrade} · Bank and port trades only{/if}
@@ -215,7 +220,7 @@
 {#if optionsOpen && room?.status === 'lobby' && isHost}
   <GameOptionsModal {options} playerCount={roomCapacity} bots={room.players.filter((player) => player.isBot)} onClose={() => optionsOpen = false}
     onSave={(saved, bots) => {
-      session?.updateRoomOptions({ config: { ...saved.rules, mapId: saved.mapId }, boardSeed: saved.seed, turnSeconds: saved.turnSeconds, bots });
+      session?.updateRoomOptions({ config: { ...saved.rules, mapId: saved.mapId }, boardSeed: saved.seed, turnSeconds: saved.turnSeconds, rollSeconds: saved.rollSeconds, robberSeconds: saved.robberSeconds, bots });
       optionsOpen = false;
     }} />
 {/if}

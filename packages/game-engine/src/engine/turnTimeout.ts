@@ -1,7 +1,7 @@
 import { chooseBotCommand } from '../ai/bot';
 import type { GameCommand, GameState, PlayerId } from '../model/types';
 
-/** Complete one mandatory action so an expired turn can advance. */
+/** Complete one mandatory action so an expired step can advance. */
 export function expiredTurnMove(state: GameState): { actorId: PlayerId; command: GameCommand } | null {
   const { phase, turn } = state;
   if (phase.kind === 'setup' || phase.kind === 'gameOver') return null;

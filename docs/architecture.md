@@ -12,6 +12,10 @@
 - **Pause.** The local session or server room stops gameplay and freezes its timers. Online votes
   are per human seat and survive reconnects. A vote can be withdrawn until the threshold is reached.
   Pause and resume leave the engine phase and replay command log intact.
+- **Turn clocks.** `nextTurnClock` in the engine decides which step is timed; the local session or room
+  owns the timeout. Rolling, discarding, the robber and the turn itself each get their own window.
+  A knight holds the interrupted clock until the robber is done, and each player, bank or port trade
+  adds 10 seconds. An expired step is completed with `expiredTurnMove`. Zero `turnSeconds` disables all.
 - **Match results.** The engine derives final statistics from the authoritative board and full
   event log. Viewers receive the same totals once the match ends. During play, the view keeps
   private card and transfer details redacted. Elapsed time comes from the local session or room
