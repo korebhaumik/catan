@@ -63,3 +63,20 @@ test('reduced motion counts earned cards at once with nothing in flight', async 
   await expect(page.getByRole('img', { name: 'Lumber: 2', exact: true })).toBeVisible();
   await expect(page.locator('.flight')).toHaveCount(0);
 });
+
+test('port signs show the card they trade and stay readable on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveGame(page, fixtureGame());
+  const board = page.getByRole('group', { name: 'Catan board' });
+  for (const resource of ['Lumber', 'Brick', 'Wool', 'Grain', 'Ore']) {
+    const port = board.getByRole('img', { name: `2:1 ${resource} port` });
+    await expect(port).toHaveCount(1);
+    await expect(port.locator('image')).toHaveAttribute('href', new RegExp(resource.toLowerCase()));
+    await expect(port.locator('.sign > title')).toHaveText(`Trade 2 ${resource} for any 1 card · Unclaimed`);
+    expect((await port.locator('.sign').boundingBox())!.width).toBeGreaterThan(20);
+  }
+  const any = board.getByRole('img', { name: '3:1 Any resource port' });
+  await expect(any).toHaveCount(4);
+  await expect(any.locator('image')).toHaveCount(0);
+});
