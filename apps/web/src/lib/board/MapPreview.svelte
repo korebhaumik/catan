@@ -99,7 +99,10 @@
       var(--px-ocean);
     border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 2px var(--px-deep), inset 0 0 40px #14383f;
   }
-  .map-preview.evening { filter: saturate(.85) brightness(.82) hue-rotate(-8deg); }
+  .map-preview.evening {
+    --px-foam: #6d8470; --px-surf: #2c5248; box-shadow: inset 0 0 0 2px var(--px-deep);
+    background: radial-gradient(ellipse 260% 105% at 50% -12%, var(--evening-sea));
+  }
   .preview-svg { width: 100%; height: 100%; animation: preview-in var(--dur-3) var(--step-4) both; }
   @keyframes preview-in { from { opacity: 0; } }
   .unavailable { padding: 20px; color: var(--px-ivory); text-align: center; }

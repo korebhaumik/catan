@@ -189,6 +189,7 @@
 </script>
 
 <div class="board-frame" class:evening={settings.evening} style={`--inset-right:${insets.right}px;--inset-bottom:${insets.bottom}px`}>
+  {#if settings.evening}<div class="glitter" aria-hidden="true"></div>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (Focus the map to pan with the arrow keys.) -->
   <div class="viewport" role="group" aria-label="Pannable map. Use arrow keys to pan and Home to recenter."
     tabindex="0" onkeydown={onMapKey} bind:this={frame} bind:contentRect={viewportSize} use:attachWheel onpointerdown={start}
@@ -210,7 +211,7 @@
           </pattern>
         {/each}
       </defs>
-      <g class:coast-intro={intro} aria-hidden="true" pointer-events="none">
+      <g class="shallows" class:coast-intro={intro} aria-hidden="true" pointer-events="none">
         {#each shallows as [width, mix] (width)}
           {#each map.hexes as hex (hex.id)}
             <use href="#hex-shape" transform={`translate(${hex.x * radius} ${hex.y * radius})`} stroke-width={width}
@@ -226,7 +227,7 @@
         {/each}
       </g>
       <rect x={-SEA / 2} y={-SEA / 2} width={SEA} height={SEA} fill="url(#map-grid)" pointer-events="none" />
-      <g class:coast-intro={intro} aria-hidden="true" pointer-events="none">
+      <g class="coast" class:coast-intro={intro} aria-hidden="true" pointer-events="none">
         {#each map.hexes as hex (hex.id)}
           <use href="#hex-shape" transform={`translate(${hex.x * radius} ${hex.y * radius + 5})`}
             fill="var(--px-bark)" stroke="var(--px-surf)" stroke-width="16" stroke-linejoin="round" />
@@ -265,6 +266,16 @@
           } : undefined} />
       {/each}
       </g>
+
+      {#if settings.evening}
+        <g class="long-shadows" aria-hidden="true" shape-rendering="crispEdges">
+          {#each Object.entries(board.buildings) as [vertexId, building] (vertexId)}
+            {@const point = position(vertexId)}
+            <path d={building.kind === 'city' ? 'M-24 4H24V14H28V24H32V36H-10V26H-15V16H-20V10H-24Z' : 'M-15 5H15V13H18V21H21V29H-5V22H-9V14H-13V9H-15Z'}
+              transform={`translate(${point.x} ${point.y})`} />
+          {/each}
+        </g>
+      {/if}
 
       {#each Object.entries(board.roads) as [edgeId, owner] (edgeId)}
         {@const edge = map.edges[edgeId]}
@@ -399,8 +410,24 @@
   .viewport:focus-visible { outline-offset: -6px; }
   .board-svg { display: block; width: 100%; height: 100%; user-select: none; }
   .shallow { fill: none; stroke: color-mix(in srgb, var(--px-foam) var(--mix), var(--sea)); stroke-linejoin: miter; }
-  .evening { background: #17323a; }
-  .evening .board-svg { filter: sepia(.26) hue-rotate(329deg) brightness(.82); }
+  /* Evening: the last rose light on the water, fading into navy with mossy shallows. */
+  .evening {
+    --sea: #17303a; --px-foam: #b9c79a;
+    background: radial-gradient(ellipse 2400px 105% at 50% -12%, var(--evening-sea));
+  }
+  .evening .coast { --px-foam: #6d8470; --px-surf: #2c5248; }
+  .evening .shallows { opacity: .3; }
+  .evening .shallow { stroke: color-mix(in srgb, #7f9a6a calc(var(--mix) * 1.6), #2f4a40); }
+  .evening .waves { mix-blend-mode: soft-light; }
+  .evening :global(.window) { fill: #ffd873; animation: none; }
+  .long-shadows { fill: #1c1a2e; opacity: .36; pointer-events: none; }
+  .glitter {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='72' shape-rendering='crispEdges'%3E%3Cpath fill='%23f3b49a' d='M6 6h14v2H6zM52 14h22v2H52zM96 4h10v2H96zM28 26h18v2H28zM80 32h26v2H80zM4 42h12v2H4zM56 48h16v2H56zM100 56h12v2h-12zM22 62h24v2H22z'/%3E%3C/svg%3E");
+    mask-image: radial-gradient(ellipse 46% 100% at 50% 0, #000 20%, #000a 50%, transparent);
+    animation: glitter 3.6s steps(4, end) infinite;
+  }
+  @keyframes glitter { 0%, 100% { opacity: .6; } 50% { opacity: .3; background-position: 6px 0; } }
   .waves { animation: tide 7.2s steps(18, end) infinite; }
   @keyframes tide {
     0%, 100% { opacity: 0; }

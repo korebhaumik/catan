@@ -13,7 +13,7 @@
   {#if part === 'all'}
   <title>{hex.terrain}{hex.token !== null ? ` · ${hex.token}` : ''}{blocked ? ' · blocked by the robber' : ''}</title>
   <g clip-path="url(#terrain-cut)">
-    <svg x={-Math.sqrt(3) * radius / 2} y={-radius} width={Math.sqrt(3) * radius} height={radius * 2}
+    <svg class="terrain" data-terrain={hex.terrain} x={-Math.sqrt(3) * radius / 2} y={-radius} width={Math.sqrt(3) * radius} height={radius * 2}
       viewBox={`0 0 ${art.width} ${art.height}`} preserveAspectRatio="none" shape-rendering="crispEdges">
       {#each art.paths as path (path.fill)}<path fill={path.fill} d={path.d} />{/each}
     </svg>
@@ -45,6 +45,9 @@
 </g>
 
 <style>
+  /* Evening light falls on the land only, never on number tokens. */
+  :global(.evening) .terrain { filter: var(--evening-land); }
+  :global(.evening) .terrain[data-terrain='field'] { filter: var(--evening-grain); }
   .number-token { color: var(--px-bark); }
   .hot { color: var(--px-red); }
   .number-token :global(.pixel-word) { width: 100%; height: 100%; }

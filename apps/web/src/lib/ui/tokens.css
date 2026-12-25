@@ -30,6 +30,10 @@
   --px-hex-shroud: #1d1229;
   --px-arcane: #9a63c9;
   --px-arcane-glow: #d7a8ff;
+  /* Evening: rose light on a navy sea. The land filter gives dusty rose, olive and moss; grain keeps more of its gold. */
+  --evening-land: sepia(.26) hue-rotate(329deg) brightness(.86);
+  --evening-grain: sepia(.2) hue-rotate(350deg) saturate(1.05) brightness(.96);
+  --evening-sea: #8a4a5c 0 9%, #744659 0 15%, #5f4156 0 22%, #4b3c52 0 30%, #39384d 0 39%, #2b3548 0 50%, #203342 0 63%, #19313d 0 78%, #17303a 0;
   --px-piece: var(--px-red);
   --px-piece-tone: 64%;
   --px-piece-light: color-mix(in srgb, var(--px-piece) var(--px-piece-tone), var(--px-ivory));
