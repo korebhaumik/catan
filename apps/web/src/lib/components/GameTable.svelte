@@ -1,15 +1,16 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { BOARD_MAPS, canOfferToActiveBot, defaultBoardMap } from '@catan/game-engine';
-  import type { DevCardInstance, DevCardType, EdgeId, GameEvent, HexId, PlayerId, Resource, ResourceMap, VertexId } from '@catan/game-engine';
+  import { canOfferToActiveBot } from '@catan/game-engine';
+  import type { DevCardInstance, DevCardType, EdgeId, GameEvent, HexId, PlayerId, Resource, VertexId } from '@catan/game-engine';
   import type { GameSession } from '$lib/game/session';
   import Board from '$lib/board/Board.svelte';
+  import { NO_INSETS, type Insets } from '$lib/board/viewport';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
+  import { pieceStyle } from '$lib/sprites/pieces';
   import PixelWord from '$lib/sprites/PixelWord.svelte';
   import PixelButton from '$lib/ui/PixelButton.svelte';
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import SettingsButton from '$lib/ui/SettingsButton.svelte';
-  import TopBar from '$lib/ui/TopBar.svelte';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
   import { devCards, developmentFromEvent, tableAvatar, type AwardNotice } from '$lib/ui/presentation';
   import { getSettings } from '$lib/ui/settings.svelte';
@@ -19,7 +20,9 @@
   import BankInventory from './BankInventory.svelte';
   import BuildCosts from './BuildCosts.svelte';
   import Dice from './Dice.svelte';
+  import Ledger from './Ledger.svelte';
   import PlayerRail from './PlayerRail.svelte';
+  import PlayerStrip from './PlayerStrip.svelte';
   import Hand from './Hand.svelte';
   import TradePanel from './TradePanel.svelte';
   import ActiveTrade from './ActiveTrade.svelte';
@@ -45,6 +48,7 @@
   let devModal = $state<'yearOfPlenty' | 'monopoly' | null>(null);
   let tradeOpen = $state(false);
   let tradePopup: HTMLElement | undefined = $state();
+  let deskOpen = $state(true);
   let drawer = $state<'settlers' | 'journal' | null>(null);
   let highlightedPlayerId = $state<PlayerId | null>(null);
   let reviewedGame = $state<string | null>(null);
@@ -94,30 +98,27 @@
     return 'Build, trade, or end your turn.';
   });
 
-  // Keep the turn toast in the header whenever the space between the chips and the icons can hold it.
-  const HEADER_TOAST_MIN = 360;
-  let topBar = $state<HTMLElement>();
-  let toastInHeader = $state(false);
+  // The map sits under everything. Measure the gap the floating UI leaves and frame the island inside it.
+  let table = $state<HTMLElement>();
+  let stage = $state<HTMLElement>();
+  let insets = $state.raw<Insets>(NO_INSETS);
   $effect(() => {
-    const bar = topBar;
-    if (!bar || typeof ResizeObserver === 'undefined') return;
-    const lead = bar.querySelector<HTMLElement>('.lead');
-    const nav = bar.querySelector<HTMLElement>('nav');
-    if (!lead || !nav) return;
+    if (!table || !stage || typeof ResizeObserver === 'undefined') return;
+    const shell = table, free = stage;
     const measure = () => {
-      const leadEnd = lead.lastElementChild?.getBoundingClientRect().right;
-      const navStart = nav.firstElementChild?.getBoundingClientRect().left;
-      if (leadEnd === undefined || navStart === undefined || getComputedStyle(lead).display === 'contents') {
-        toastInHeader = false;
-        return;
-      }
-      // Rects include the interface zoom; compare in layout pixels with a gap on both sides.
-      const zoom = bar.getBoundingClientRect().width / (bar.offsetWidth || 1);
-      const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
-      toastInHeader = (navStart - leadEnd) / zoom - gap * 2 >= HEADER_TOAST_MIN;
+      const outer = shell.getBoundingClientRect(), inner = free.getBoundingClientRect();
+      const zoom = outer.width / (shell.offsetWidth || 1) || 1;
+      // The board already keeps open water around the harbors, so the UI may overlap its outer edge.
+      const slack = 18;
+      const side = Math.max(0, Math.max(inner.left - outer.left, outer.right - inner.right) / zoom - slack);
+      insets = {
+        top: Math.max(0, (inner.top - outer.top) / zoom - slack), right: side,
+        bottom: Math.max(0, (outer.bottom - inner.bottom) / zoom - slack), left: side,
+      };
     };
     const observer = new ResizeObserver(measure);
-    for (const element of [bar, ...lead.children, ...nav.children]) observer.observe(element);
+    observer.observe(shell);
+    observer.observe(free);
     measure();
     return () => observer.disconnect();
   });
@@ -254,8 +255,6 @@
     return () => clearTimeout(warning);
   });
 
-  const gains = $derived((production?.data?.production as Record<string, ResourceMap> | undefined)?.[view?.viewerId ?? ''] ?? {});
-
   function onVertex(vertexId: VertexId) {
     if (phase?.kind === 'setup' && phase.step === 'settlement') {
       session.send({ type: 'placeSetupSettlement', vertexId });
@@ -312,17 +311,10 @@
   }
 </script>
 
-{#snippet turnToast()}
-  <!-- One live region: in the header while it fits beside the brand, chips and icons, otherwise a strip under the header. -->
-  <div class="turn-toast-region" class:in-header={toastInHeader} aria-live="polite">
-    {#key guidance}
-      <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
-        <PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : phase?.kind === 'setup' ? 'settlement' : 'hourglass'} scale={toastInHeader ? 1.1 : 1.3} />
-        {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
-        <span class="turn-message">{guidance}</span>
-      </div>
-    {/key}
-  </div>
+{#snippet newGame()}
+  {#if session.canRestart !== false && !finished}
+    <button type="button" class="btn btn-sm btn-ghost" onclick={onRestart}>New game</button>
+  {/if}
 {/snippet}
 
 {#snippet pauseControl()}
@@ -335,94 +327,114 @@
 
 {#if view}
   <AwardAnnouncement notice={awardNotice} />
-  <div class="table-shell">
-    <TopBar label="Table navigation" context={toastInHeader ? turnToast : undefined} bind:element={topBar}>
-      {#snippet meta()}
+  <div class="table" class:spectating class:finished bind:this={table} style={pieceStyle(active?.color ?? 'red')}>
+    {#if !finished}
+      <!-- The rim of the table takes the colour of whoever is playing. -->
+      {#key active?.id}<div class="rim" class:mine={myTurn} aria-hidden="true"></div>{/key}
+    {/if}
+
+    <header class="top">
+      <div class="lead">
+        <a href="/" class="brand" aria-label="Catan home">
+          <span class="crest plate"><PixelSprite name="ship" scale={1.6} /></span><PixelWord text="CATAN" />
+        </a>
         <div class="table-tags">
           {#if roomCode}<span class="chip">Room {roomCode}</span>{/if}
           {#if spectating}<span class="chip spectator-chip"><PixelIcon name="eye" size={14} /> Spectating</span>{/if}
           <span class="chip chip-accent" class:paused><i class="chip-dot"></i>{paused ? 'Paused' : phaseLabel}</span>
         </div>
-      {/snippet}
-      {#snippet actions()}
-        <div class="header-icons">
-          {#if phase?.kind !== 'gameOver' && (pauseVote || !roomCode)}
-            <PauseButton iconOnly {paused} vote={pauseVote} disabled={!!connectionLabel} onVote={(vote) => session.setPauseVote(true, vote)} />
-          {/if}
-          {#if onLeave}
-            <PixelButton class="btn-icon" aria-label="Leave room" title="Leave room" onclick={onLeave}><PixelIcon name="leave" /></PixelButton>
-          {:else}
-            <a class="btn btn-icon" href="/" aria-label="Home" title="Home"><PixelIcon name="home" /></a>
-          {/if}
-          <SettingsButton iconOnly />
-        </div>
-      {/snippet}
-    </TopBar>
-
-    {#if !toastInHeader}{@render turnToast()}{/if}
-
-    {#if connectionLabel && !paused}
-      <p class="notice" role="status">{connectionLabel}</p>
-    {/if}
-    {#if session.error && !paused}
-      {#key session.error}<p class="notice error" role="alert">{session.error}</p>{/key}
-    {/if}
-
-    {#if reviewing}
-      <div class="review-bar" bind:this={resultsControl}>
-        <div class="review-summary">
-          <PixelSprite name="compass" scale={1.4} />
-          <div><strong>Board review</strong>{#if reviewWinner}<span>{reviewWinner.name} won</span>{/if}</div>
-        </div>
-        <PixelButton primary icon="crown" onclick={() => { reviewedGame = null; }}>Show Results</PixelButton>
       </div>
-    {/if}
 
-    <main class="table-grid" inert={paused}>
-      <aside class="settlers desktop-rail" aria-label="Settlers">
-        <PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
-        <div class="table-stamp"><PixelSprite name="compass" scale={1} /><span>FIRST TO {view.config.victoryPoints} VP</span></div>
-      </aside>
-
-      <section class="center" aria-label="Island table">
-        <div class="chart panel panel-timber frame-corners pixel-enter">
-          <header class="chart-heading">
-            <div class="chart-title">
-              <PixelWord text="ISLAND MAP" /><h1 class="sr-only">Island map</h1>
-              <span>{BOARD_MAPS[view.config.mapId ?? defaultBoardMap(view.config.playerCount)].name.toUpperCase()} · {view.config.playerCount} SETTLERS</span>
+      <div class="now">
+        <div class="turn-toast-region" aria-live="polite">
+          {#key guidance}
+            <div class="turn-strip" class:robber-step={moveRobber} class:mine={myTurn && !finished}>
+              <span class="turn-face"><PixelSprite name={finished ? 'compass' : moveRobber ? 'robber' : tableAvatar(active?.color)} scale={finished || moveRobber ? 1.8 : 2} /></span>
+              <span class="turn-copy">
+                {#if !finished}<span class="turn-tag">{moveRobber ? 'Robber' : myTurn ? 'Your turn' : active?.name ?? 'Table'}</span>{/if}
+                <span class="turn-message">{guidance}</span>
+              </span>
             </div>
-            {#if !finished}<div class="roll-display">
-              {#if session.turnDeadline != null}<TurnClock deadline={session.turnDeadline} />{/if}
-              <Dice dice={view.lastDice} {rolling} {rollKey} />
-              <span>{view.lastDice && !rolling ? view.lastDice[0] + view.lastDice[1] : '—'}</span>
-            </div>{/if}
-          </header>
-          <div class="map-stage" class:review-stage={finished}>
-            {#key view.gameId}
-              <Board {view} mode={finished ? 'idle' : mode} {onVertex} {onEdge} {onHex}
-                production={finished ? null : production} built={finished ? null : built} {highlightedPlayerId} />
-            {/key}
-            {#if view.trade && !forced}
-              <aside class="trade-popup panel frame-corners" aria-label="Active trade" tabindex="-1" bind:this={tradePopup}>
-                <ActiveTrade {view} trade={view.trade}
-                  onRespond={(offerId, accept) => session.send({ type: 'respondTrade', offerId, accept })}
-                  onConfirm={(offerId, partnerId) => session.send({ type: 'confirmTrade', offerId, partnerId })}
-                  onCancel={(offerId) => session.send({ type: 'cancelTrade', offerId })} />
-              </aside>
-            {/if}
-            <div class="dev-notices" role="status">
-              {#if devNotice && !finished}
-                {#key devNotice.seq}
-                  <div class="dev-notice panel">
-                    <PixelSprite name={devCards[devNotice.type].art} scale={2} />
-                    <span>{devNotice.bought ? 'You drew' : 'Played'} <strong>{devCards[devNotice.type].name}</strong></span>
-                  </div>
-                {/key}
-              {/if}
-            </div>
+          {/key}
+        </div>
+        {#if !finished}
+          <div class="roll-display plate">
+            <Dice dice={view.lastDice} {rolling} {rollKey} />
+            <span class="roll-total">{view.lastDice && !rolling ? view.lastDice[0] + view.lastDice[1] : '–'}</span>
+            {#if session.turnDeadline != null}<TurnClock deadline={session.turnDeadline} />{/if}
           </div>
-          {#if !finished && !spectating}
-            <ActionBar {view} {mode}
+        {/if}
+      </div>
+
+      <nav class="header-icons" aria-label="Table navigation">
+        {#if phase?.kind !== 'gameOver' && (pauseVote || !roomCode)}
+          <PauseButton iconOnly {paused} vote={pauseVote} disabled={!!connectionLabel} onVote={(vote) => session.setPauseVote(true, vote)} />
+        {/if}
+        {#if onLeave}
+          <PixelButton class="btn-icon" aria-label="Leave room" title="Leave room" onclick={onLeave}><PixelIcon name="leave" /></PixelButton>
+        {:else}
+          <a class="btn btn-icon" href="/" aria-label="Home" title="Home"><PixelIcon name="home" /></a>
+        {/if}
+        <SettingsButton iconOnly />
+      </nav>
+    </header>
+
+    <main inert={paused}>
+      <h1 class="sr-only">Island map</h1>
+      {#key view.gameId}
+        <Board {view} mode={finished ? 'idle' : mode} {onVertex} {onEdge} {onHex} {insets}
+          production={finished ? null : production} built={finished ? null : built} {highlightedPlayerId} />
+      {/key}
+
+      <div class="stage" bind:this={stage}>
+        {#if connectionLabel && !paused}
+          <p class="notice plate" role="status">{connectionLabel}</p>
+        {/if}
+        {#if session.error && !paused}
+          {#key session.error}<p class="notice error plate" role="alert">{session.error}</p>{/key}
+        {/if}
+      </div>
+
+      <div class="left">
+        <aside class="settlers" aria-label="Settlers">
+          <PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
+          <div class="table-stamp">
+            <span>FIRST TO {view.config.victoryPoints} VP</span>
+            {@render newGame()}
+          </div>
+        </aside>
+        {#if !finished && !spectating}{#key view.gameId}<Ledger {view} />{/key}{/if}
+      </div>
+
+      <nav class="narrow-bar" aria-label="Table panels">
+        <PlayerStrip {view} activeId={finished ? '' : active?.id ?? ''} onOpen={() => drawer = 'settlers'} />
+        <PixelButton class="btn-icon" aria-label="Log & build costs" title="Log & build costs" onclick={() => drawer = 'journal'}><PixelSprite name="book" scale={1.5} /></PixelButton>
+      </nav>
+
+      <div class="right">
+        <aside class="desk" aria-label="Island journal">
+          <button type="button" class="desk-toggle plate" aria-expanded={deskOpen} onclick={() => deskOpen = !deskOpen}>
+            <PixelSprite name="book" scale={1.3} /> Captain’s desk <span class="chevron" aria-hidden="true"></span>
+          </button>
+          {#if deskOpen}
+            <EventLog {view} />
+            {#if view.bank}<BankInventory bank={view.bank} devCardsRemaining={view.devCardsRemaining} />{/if}
+          {/if}
+        </aside>
+        {#if view.trade && !forced}
+          <aside class="trade-popup plate" aria-label="Active trade" tabindex="-1" bind:this={tradePopup}>
+            <ActiveTrade {view} trade={view.trade}
+              onRespond={(offerId, accept) => session.send({ type: 'respondTrade', offerId, accept })}
+              onConfirm={(offerId, partnerId) => session.send({ type: 'confirmTrade', offerId, partnerId })}
+              onCancel={(offerId) => session.send({ type: 'cancelTrade', offerId })} />
+          </aside>
+        {/if}
+      </div>
+
+      {#if !finished && !spectating}
+        <div class="dock">
+          {#key view.gameId}<Hand {view} onPlay={onPlayDevCard} {forced} />{/key}
+          <ActionBar {view} {mode}
             onRoll={() => session.send({ type: 'rollDice' })}
             onEndTurn={() => session.send({ type: 'endTurn' })}
             onBuild={(kind) => mode = mode === kind ? 'idle' : kind}
@@ -431,49 +443,41 @@
               if (view.trade) tradePopup?.focus();
               else tradeOpen = true;
             }} />
-          {/if}
         </div>
-
-        {#if !finished && !spectating}<Hand {view} onPlay={onPlayDevCard} {gains} {forced} />{/if}
-        {#if spectating}
-          <!-- Spectators have no hand, so narrow screens show the settlers in its place instead of behind a drawer. -->
-          <section class="spectator-settlers" aria-label="Settlers">
-            <PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
-          </section>
-        {/if}
-        <nav class="drawers" aria-label="Table panels">
-          {#if !spectating}<PixelButton icon="crown" onclick={() => drawer = 'settlers'}>Settlers</PixelButton>{/if}
-          <PixelButton icon="book" onclick={() => drawer = 'journal'}>Log &amp; build costs</PixelButton>
-        </nav>
-      </section>
-
-      <aside class="ledger desktop-rail" aria-label="Island journal">
-        <h2 class="pixel-section-title"><PixelSprite name="compass" scale={1.1} /><PixelWord text="CAPTAINS DESK" /><span class="sr-only">Captain’s desk</span></h2>
-        <EventLog {view} />
-        {#if view.bank}<BankInventory bank={view.bank} devCardsRemaining={view.devCardsRemaining} />{/if}
-        <BuildCosts />
-        <div class="port-note">
-          <PixelSprite name="ship" scale={2.2} />
-          <div><b>Harbor rates</b><p>Settle beside a port for a better bank exchange.</p></div>
-        </div>
-      </aside>
+      {/if}
     </main>
 
-    <footer><span class="mouse-hint">SCROLL TO ZOOM · DRAG TO PAN · ARROWS TO MOVE</span><span class="touch-hint">PINCH TO ZOOM · DRAG TO PAN</span>
-      {#if session.canRestart !== false && phase?.kind !== 'gameOver'}
-        <button type="button" class="btn btn-sm btn-ghost" onclick={onRestart}>New game</button>
+    {#if reviewing}
+      <div class="review-bar plate" bind:this={resultsControl}>
+        <div class="review-summary">
+          <PixelSprite name="compass" scale={1.4} />
+          <div><strong>Board review</strong>{#if reviewWinner}<span>{reviewWinner.name} won</span>{/if}</div>
+        </div>
+        <PixelButton primary icon="crown" onclick={() => { reviewedGame = null; }}>Show Results</PixelButton>
+      </div>
+    {/if}
+
+    <div class="dev-notices" role="status">
+      {#if devNotice && !finished}
+        {#key devNotice.seq}
+          <div class="dev-notice plate">
+            <PixelSprite name={devCards[devNotice.type].art} scale={2} />
+            <span>{devNotice.bought ? 'You drew' : 'Played'} <strong>{devCards[devNotice.type].name}</strong></span>
+          </div>
+        {/key}
       {/if}
-    </footer>
+    </div>
   </div>
 
   {#if drawer && (!forced || finished)}
     <PixelModal title={drawer === 'settlers' ? 'Settlers' : 'Captain’s desk'} icon={drawer === 'settlers' ? 'crown' : 'book'} onClose={() => drawer = null}>
       {#if drawer === 'settlers'}<PlayerRail {view} activeId={finished ? '' : active?.id ?? ''} {highlightedPlayerId} onHighlight={togglePlayerHighlight} />
       {:else}
-        <div class="ledger">
+        <div class="journal-drawer">
           <EventLog {view} />
           {#if view.bank}<BankInventory bank={view.bank} devCardsRemaining={view.devCardsRemaining} />{/if}
           <BuildCosts />
+          {@render newGame()}
         </div>
       {/if}
       {#if !finished}{@render pauseControl()}{/if}
@@ -529,113 +533,143 @@
 {/if}
 
 <style>
-  .table-shell { max-width: 1760px; padding: 0 24px; margin: 0 auto; }
-  .header-icons { display: flex; align-items: center; gap: 6px; }
+  .table {
+    position: fixed; inset: 0; overflow: hidden; background: var(--px-deep);
+    display: grid; gap: 12px 16px; grid-template: 'top top top' auto 'left stage right' minmax(0, 1fr) 'left dock dock' auto / 232px minmax(0, 1fr) 244px;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  /* Its children sit directly on the table grid, over the map. Empty space between them stays draggable. */
+  main { display: contents; }
+  .top, .stage, .left, .right, .dock, .narrow-bar, .review-bar { position: relative; z-index: var(--z-controls); pointer-events: none; }
+  .top > *, .left > :global(*), .right > *, .dock > :global(*), .narrow-bar > :global(*), .review-bar > :global(*), .notice { pointer-events: auto; }
+
+  .rim { position: absolute; inset: 0; z-index: 3; pointer-events: none; box-shadow: inset 0 0 0 4px var(--px-ink), inset 0 0 0 8px var(--px-piece); animation: rim-in 480ms steps(6, end); }
+  .rim.mine { box-shadow: inset 0 0 0 4px var(--px-ink), inset 0 0 0 8px var(--px-gold), inset 0 0 70px 0 #f5ce7033; }
+  @keyframes rim-in { from { box-shadow: inset 0 0 0 4px var(--px-ink), inset 0 0 0 34px var(--px-piece); } }
+
+  .top { grid-area: top; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: start; gap: 16px; }
+  .lead { justify-self: start; display: flex; align-items: center; gap: 14px; min-height: 48px; }
+  .brand { display: flex; align-items: center; gap: 11px; color: var(--px-gold); }
+  .brand > :global(.pixel-word) { height: 16px; filter: drop-shadow(0 2px var(--px-ink)); }
+  .crest { display: grid; place-items: center; width: 42px; height: 40px; }
+  .header-icons { justify-self: end; display: flex; align-items: center; gap: 8px; min-height: 48px; }
   .table-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .spectator-chip { display: inline-flex; align-items: center; gap: 4px; }
   .table-tags .paused { color: var(--px-coral); border-color: var(--px-clay); }
-  .dialog-pause { display: flex; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
-  .review-bar {
-    position: sticky; top: 6px; z-index: calc(var(--z-controls) + 1); margin-bottom: 12px;
-    display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px;
-    border: 2px solid var(--px-ink); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--px-wood), var(--shadow-2);
+
+  .now { display: flex; align-items: stretch; gap: 12px; min-width: 0; min-height: 50px; }
+  .turn-toast-region { display: flex; min-width: 0; }
+  /* Parchment means the table is waiting for you. Dark means someone else is playing. */
+  .turn-strip {
+    --plate: var(--panel); display: flex; align-items: center; gap: 11px; max-width: 520px; padding: 4px 18px 4px 5px; background: var(--plate);
+    box-shadow: inset 0 0 0 1px #ffffff14, inset 0 -3px 0 var(--px-piece), 0 -2px 0 var(--px-ink), 0 2px 0 var(--px-ink), -2px 0 0 var(--px-ink), 2px 0 0 var(--px-ink), 0 7px 0 #07121766;
+    font-size: var(--body); font-weight: 700; line-height: 1.25; animation: toast-in var(--dur-3) var(--step-4) both;
   }
-  .review-summary { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .turn-strip.mine { --plate: var(--px-paper); color: var(--px-ink); box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 -3px 0 var(--px-tan), 0 0 0 2px var(--px-ink), 0 0 0 5px var(--px-gold), 0 10px 0 #07121766; }
+  .turn-strip.robber-step { --plate: var(--px-coral); }
+  .turn-face { flex: none; display: grid; place-items: center; width: 42px; height: 42px; background: var(--surface-sunk); box-shadow: inset 0 -3px var(--px-piece); }
+  .turn-copy { display: grid; gap: 1px; min-width: 0; }
+  .turn-tag { font-weight: 850; font-size: 1.08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .turn-message { font-weight: 600; opacity: .84; }
+  @keyframes toast-in { from { opacity: 0; translate: 0 -14px; } }
+  .roll-display { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+  .roll-total { min-width: 24px; text-align: center; color: var(--px-gold); font: 850 20px var(--font-label); }
+
+  .stage { grid-area: stage; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .notice { padding: 8px 14px; color: var(--px-gold); font-weight: 650; }
+  .error { color: var(--danger); animation: pixel-shake .24s steps(4, end); }
+
+  .left { grid-area: left; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 0; }
+  .left > .settlers { pointer-events: none; }
+  /* Room on the right for the leaning card and its pennant; scrolls only when a tiny window needs it. */
+  .settlers { min-height: 0; margin: -6px -44px -8px -8px; padding: 6px 44px 8px 8px; overflow: hidden auto; scrollbar-width: none; }
+  .settlers > :global(*) { pointer-events: auto; }
+  .table-stamp { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-top: 12px; color: var(--px-ivory); font: 700 var(--fs-label) var(--font-label); letter-spacing: .08em; text-shadow: 0 1px var(--px-ink), 0 0 4px var(--px-deep); }
+  .table-stamp .btn { color: var(--muted); }
+
+  .right { grid-area: right; display: flex; flex-direction: column; gap: 16px; min-height: 0; margin-bottom: 78px; }
+  .desk { display: flex; flex-direction: column; gap: 9px; min-height: 0; flex: 0 1 auto; --log-height: 200px; }
+  .desk > :global(*) { flex: none; }
+  .desk > :global(.journal) { flex: 0 1 auto; min-height: 96px; display: flex; flex-direction: column; overflow: hidden; }
+  .desk-toggle { display: flex; align-items: center; gap: 9px; padding: 8px 12px; color: var(--px-gold); font-weight: 800; }
+  .desk-toggle:hover { --plate: var(--panel-3); }
+  .chevron { margin-left: auto; width: 10px; height: 6px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  [aria-expanded='false'] .chevron { rotate: -90deg; }
+  .trade-popup { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 12px; --plate: var(--panel-2); animation: hail 420ms steps(7, end); }
+  @keyframes hail { from { translate: 60px 0; opacity: 0; } 60% { translate: -8px 0; opacity: 1; } }
+
+  .dock { grid-area: dock; display: flex; flex-wrap: wrap-reverse; align-items: flex-end; justify-content: space-between; gap: 14px 24px; min-width: 0; padding-left: 14px; }
+  .review-bar { grid-area: dock; justify-self: center; display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 10px 14px; }
+  .review-summary { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .review-summary > div { min-width: 0; }
   .review-summary strong, .review-summary span { display: block; line-height: 1.3; overflow-wrap: anywhere; }
-  .review-summary span { color: var(--muted); font-size: var(--small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .review-summary span { color: var(--muted); font-size: var(--small); }
   .review-bar :global(.btn) { flex: none; }
-  .notice { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 3px 0 0 var(--px-gold); color: var(--px-gold); font-weight: 650; }
-  .error { color: var(--danger); box-shadow: inset 3px 0 0 var(--px-red); animation: pixel-shake .24s steps(4, end); }
-  .table-grid { display: grid; grid-template-columns: minmax(184px, 232px) minmax(0, 1fr) minmax(180px, 252px); gap: 18px; align-items: start; }
-  .center, .ledger { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
-  .ledger h2 { min-height: 24px; padding: 0 0 4px 4px; }
-  .chart-heading { min-height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; gap: 8px; }
-  .chart-title { display: grid; gap: 6px; color: var(--px-gold); }
-  .chart-title :global(.pixel-word) { height: 11px; }
-  .chart-title span { color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .14em; }
-  .roll-display { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 8px; background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); }
-  .roll-display > span { color: var(--px-gold); font: 850 17px var(--font-label); min-width: 26px; text-align: center; }
-  .turn-toast-region { display: flex; justify-content: center; max-width: 720px; margin: 0 auto 14px; }
-  .turn-toast-region.in-header { min-width: 0; max-width: 560px; margin: 0; }
-  .turn-strip {
-    display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 16px 7px 12px;
-    color: var(--px-ink); background: var(--px-paper); border: 2px solid var(--px-ink);
-    box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 6px 0 2px #070e12;
-    font-size: var(--small); font-weight: 700; line-height: 1.35;
-    animation: toast-in var(--dur-3) var(--step-4) both;
-  }
-  .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 6px 0 2px #070e12; }
-  @keyframes toast-in { from { opacity: 0; translate: 0 -12px; } }
-  .in-header .turn-strip {
-    min-height: 40px; gap: 8px; padding: 4px 12px 4px 8px; font-size: 13px; line-height: 1.25;
-    box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 4px 0 2px #070e12;
-  }
-  .in-header .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 4px 0 2px #070e12; }
-  .in-header .turn-strip.robber-step { box-shadow: inset 0 2px 0 #f3b48f; }
-  .in-header .turn-strip :global(.pixel-sprite) { flex: none; }
-  .in-header .turn-tag { white-space: nowrap; }
-  .in-header .turn-message { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-  .turn-tag { flex: none; padding: 2px 6px; color: var(--px-ivory); background: var(--px-bark); font: 800 .8em/1.3 var(--font-label); letter-spacing: .08em; text-transform: uppercase; }
-  .robber-step { background: var(--px-coral); box-shadow: inset 0 2px 0 #f3b48f; }
-  .robber-step .turn-tag { background: var(--px-red); }
-  .map-stage { position: relative; }
-  /* With the action bar and hand gone after the game, let the map take the freed height. */
-  @media (min-width: 601px) {
-    .review-stage :global(.board-svg) { height: clamp(358px, calc(100svh / var(--interface-zoom) - 272px), 1200px); }
-  }
-  .dev-notices { position: absolute; bottom: 42px; left: 12px; z-index: var(--z-controls); pointer-events: none; }
+
+  .dev-notices { position: absolute; z-index: 9; left: 296px; top: 22%; pointer-events: none; }
+
   .dev-notice { display: flex; align-items: center; gap: 8px; padding: 4px 10px; animation: dev-reveal .22s steps(4, end) both; }
   @keyframes dev-reveal { from { opacity: 0; translate: 0 7px; } }
   :global([data-motion='reduced']) .dev-notice { animation: none; }
   @media (prefers-reduced-motion: reduce) { .dev-notice { animation: none; } }
-  .trade-popup {
-    position: absolute;
-    z-index: var(--z-controls);
-    top: 12px;
-    right: 12px;
-    width: min(244px, calc(100% - 24px));
-    max-height: calc(100% - 68px);
-    overflow: auto;
-    padding: 10px;
-  }
-  .table-stamp { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding: 10px 6px; color: var(--px-gold); background: var(--surface-sunk); border: 2px solid var(--px-ink); box-shadow: inset 0 0 0 1px var(--line-soft); font: 700 var(--fs-label) var(--font-label); letter-spacing: .12em; }
-  .port-note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--muted); font-size: var(--small); border: 2px dashed var(--line-soft); }
-  .port-note b { color: var(--px-gold); }
-  .port-note p { line-height: 1.4; }
+
+  .dialog-pause { display: flex; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .journal-drawer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .targets { display: grid; gap: 6px; margin-top: 12px; }
   .targets :global(.btn) { justify-content: flex-start; }
   .targets span { margin-left: auto; }
-  .drawers { display: none; }
-  .spectator-settlers { display: none; }
-  footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 12px 0 16px; border-top: 2px solid var(--line-soft); color: var(--faint); font: 700 10px var(--font-label); letter-spacing: .12em; }
-  footer .btn { margin-left: auto; font-family: var(--font-body); letter-spacing: .01em; color: var(--muted); }
-  .touch-hint { display: none; }
-  @media (pointer: coarse), (max-width: 560px) {
-    .mouse-hint { display: none; }
-    .touch-hint { display: inline; }
-  }
+  .narrow-bar { display: none; }
+
+  /* Without the side rails: settlers become a strip, the desk a drawer, and the dock stacks for thumbs. */
   @media (max-width: 1040px) {
-    .table-shell { max-width: 860px; }
-    .table-grid { display: block; }
-    .desktop-rail { display: none; }
-    .drawers { display: flex; }
-    .drawers :global(.btn) { flex: 1; }
-    .spectator-settlers { display: block; margin-top: 12px; }
+    .table {
+      gap: 9px; grid-template: 'top' auto 'strip' auto 'stage' minmax(0, 1fr) 'ledger' auto 'dock' auto / minmax(0, 1fr);
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    }
+    .top { grid-template-columns: minmax(0, 1fr) auto; gap: 9px 10px; align-items: center; }
+    .now { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+    .lead, .header-icons { min-height: 0; }
+    .left { display: contents; }
+    .settlers, .desk { display: none; }
+    .left > :global(.ledger) { grid-area: ledger; position: relative; z-index: var(--z-controls); justify-self: center; width: 100%; max-width: 640px; }
+    .right { grid-area: stage; align-self: end; justify-self: end; width: min(100%, 300px); max-height: 100%; margin-bottom: 0; z-index: calc(var(--z-controls) + 1); }
+    .dock { justify-content: center; padding-left: 0; }
+    .narrow-bar { grid-area: strip; display: flex; justify-content: center; align-items: stretch; gap: 10px; }
+    .narrow-bar > :global(.strip) { flex: 0 1 560px; }
+    .narrow-bar > :global(.btn-icon) { height: auto; }
+    .dev-notices { left: 0; right: 0; top: 26%; display: grid; justify-items: center; }
   }
   @media (max-width: 670px) {
-    .table-shell :global(.top-bar nav .btn .pixel-sprite) { display: none; }
-    .turn-toast-region:not(.in-header) { display: block; max-width: none; }
-    .turn-strip { min-height: 36px; gap: 8px; padding: 5px 10px 5px 8px; font-size: 13px; line-height: 1.3; box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-bark), 0 4px 0 2px #070e12; }
-    .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 0 0 1px var(--px-wood), 0 0 0 2px var(--px-gold), 0 4px 0 2px #070e12; }
-    .turn-strip.robber-step { box-shadow: inset 0 2px 0 #f3b48f; }
-    .turn-strip :global(.pixel-sprite) { flex: none; }
-    .turn-tag { white-space: nowrap; }
+    /* Always two lines tall, so the map never shifts when the guidance changes. */
+    .now { gap: 8px; min-height: 52px; }
+    .turn-toast-region { flex: 1; }
+    .turn-strip { flex: 1; min-width: 0; gap: 9px; padding-right: 8px; font-size: 13px; line-height: 1.2; }
+    .turn-strip.mine { box-shadow: inset 0 2px 0 var(--px-ivory), inset 0 -3px 0 var(--px-tan), 0 0 0 2px var(--px-ink), 0 0 0 4px var(--px-gold), 0 8px 0 #07121766; }
+    .turn-message { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+    .turn-copy { gap: 0; }
+    .roll-display { flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px 7px; padding: 0 8px; max-width: 108px; }
+    .roll-total { font-size: 17px; min-width: 20px; }
+    .dock { display: flex; flex-direction: column-reverse; align-items: stretch; flex-wrap: nowrap; gap: 13px; }
+    .review-bar { justify-self: stretch; padding-inline: 8px; }
+    .review-bar :global(.btn) { padding-inline: 9px; }
+    .header-icons { gap: 6px; }
+    .brand > :global(.pixel-word) { display: none; }
   }
-  @media (max-width: 560px) {
-    .table-shell { padding: 0 10px; }
-    .review-bar { padding-inline: 7px; }
-    .review-bar :global(.btn) { padding-inline: 7px; }
-    .turn-tag { white-space: nowrap; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
+  /* Landscape phones: one slim row above and one below. */
+  @media (max-height: 520px) {
+    .top { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .now { grid-column: auto; grid-row: auto; min-height: 44px; }
+    .turn-face { width: 32px; height: 32px; overflow: hidden; }
+    .turn-strip { font-size: 12px; }
+    .brand > :global(.pixel-word) { display: none; }
+    .dock { flex-direction: row; flex-wrap: nowrap; justify-content: space-between; align-items: flex-end; }
+  }
+  @media (max-height: 520px) and (max-width: 1040px) {
+    .table { grid-template: 'top' auto 'stage' minmax(0, 1fr) 'dock' auto / minmax(0, 1fr); gap: 6px; }
+    .narrow-bar { grid-area: stage; align-self: start; justify-content: space-between; pointer-events: none; }
+    .narrow-bar > :global(*) { align-self: flex-start; }
+    .narrow-bar > :global(.btn-icon) { height: 44px; }
+    .narrow-bar > :global(.strip) { flex: none; flex-direction: column; }
+    .left > :global(.ledger) { display: none; }
   }
 </style>

@@ -7,18 +7,18 @@
   const headingId = $props.id();
 </script>
 
-<section class="panel frame-corners parchment" aria-labelledby={headingId}>
-  <h3 id={headingId} class="pixel-label"><PixelSprite name="ship" scale={1.2} /> Bank inventory</h3>
+<section class="plate" aria-labelledby={headingId}>
+  <h3 id={headingId}><PixelSprite name="ship" scale={1.2} /> Bank inventory</h3>
   <dl>
     {#each RESOURCES as resource (resource)}
-      <div>
-        <dt><PixelSprite name={resource} size={14} /> {resourceLabels[resource]}</dt>
+      <div title={`${bank[resource]} ${resourceLabels[resource]} in the bank`}>
+        <dt><PixelSprite name={resource} size={16} /><span class="sr-only">{resourceLabels[resource]}</span></dt>
         <dd>{bank[resource]}</dd>
       </div>
     {/each}
     {#if devCardsRemaining !== undefined}
-      <div>
-        <dt><PixelSprite name="devBack" size={14} /> Dev cards</dt>
+      <div title={`${devCardsRemaining} development cards left`}>
+        <dt><PixelSprite name="devBack" size={16} /><span class="sr-only">Dev cards</span></dt>
         <dd>{devCardsRemaining}</dd>
       </div>
     {/if}
@@ -26,10 +26,10 @@
 </section>
 
 <style>
-  section { padding: 10px 12px; }
-  h3 { display: flex; align-items: center; gap: 6px; color: var(--px-bark); }
-  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr)); gap: 0 10px; margin: 8px 0 0; }
-  dl div { display: flex; justify-content: space-between; align-items: center; gap: 4px; border-top: 1px dashed #51342755; padding: 5px 0; }
-  dt { display: flex; align-items: center; gap: 4px; font-size: var(--small); }
+  section { padding: 8px 12px 10px; }
+  h3 { display: flex; align-items: center; gap: 6px; color: var(--muted); font: 750 var(--small)/1.3 var(--font-body); }
+  dl { display: flex; justify-content: space-between; margin: 7px 0 0; }
+  dl div { display: grid; justify-items: center; gap: 2px; }
+  dt { line-height: 1; }
   dd { font: 800 12px var(--font-label); font-variant-numeric: tabular-nums; }
 </style>

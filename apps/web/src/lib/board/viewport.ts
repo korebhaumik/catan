@@ -1,5 +1,9 @@
 type Point = { x: number; y: number };
 type Size = { width: number; height: number };
+/** Layout pixels covered by floating UI on each side of the map. */
+export type Insets = { top: number; right: number; bottom: number; left: number };
+
+export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export const BOARD_RADIUS = 62;
 export const MIN_ZOOM = 1;
@@ -13,13 +17,22 @@ export function boardDimensions(vertices: readonly Point[]): Size {
   };
 }
 
-export function boardViewBox(board: Size, viewport: Size | undefined, zoom: number, pan: Point): string {
+/** Centre of the uncovered part of the map, measured from the viewport centre. */
+export function safeCenter(insets: Insets): Point {
+  return { x: (insets.left - insets.right) / 2, y: (insets.top - insets.bottom) / 2 };
+}
+
+export function boardViewBox(board: Size, viewport: Size | undefined, zoom: number, pan: Point, insets: Insets = NO_INSETS): string {
   const { width, height } = viewport ?? { width: 0, height: 0 };
   if (!width || !height) return `${-board.width / 2} ${-board.height / 2} ${board.width} ${board.height}`;
 
-  // Pan is measured in layout pixels; the SVG keeps its centered fit at any aspect ratio.
-  const scale = Math.min(width / board.width, height / board.height) * zoom;
-  return `${(-width / 2 - pan.x) / scale} ${(-height / 2 - pan.y) / scale} ${width / scale} ${height / scale}`;
+  // The map covers the whole viewport, but the board is fitted to the part the floating UI leaves free.
+  // Pan is measured in layout pixels. Never let the UI squeeze the board below a third of the viewport.
+  const freeWidth = Math.max(width / 3, width - insets.left - insets.right);
+  const freeHeight = Math.max(height / 3, height - insets.top - insets.bottom);
+  const scale = Math.min(freeWidth / board.width, freeHeight / board.height) * zoom;
+  const center = safeCenter(insets);
+  return `${(-width / 2 - center.x - pan.x) / scale} ${(-height / 2 - center.y - pan.y) / scale} ${width / scale} ${height / scale}`;
 }
 
 export function constrainPan(pan: Point, viewport: Size, zoom: number): Point {
