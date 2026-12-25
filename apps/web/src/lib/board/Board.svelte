@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { EdgeId, GameEvent, GameView, HexId, PlayerColor, PlayerId, VertexId } from '@catan/game-engine';
-  import { BOARD_MAPS, TERRAIN_RESOURCE } from '@catan/game-engine';
+  import { BOARD_MAPS, TERRAIN_RESOURCE, defaultBoardMap } from '@catan/game-engine';
   import { getSettings } from '$lib/ui/settings.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import BuildingSprite from '$lib/sprites/BuildingSprite.svelte';
@@ -9,11 +9,11 @@
   import PixelSpan from '$lib/sprites/PixelSpan.svelte';
   import { pieceStyle, roadPatterns } from '$lib/sprites/pieces';
   import { mapPortVertices } from './portVertices';
-  import { BOARD_RADIUS, boardDimensions, boardViewBox, constrainPan, zoomAt } from './viewport';
+  import { BOARD_RADIUS, NO_INSETS, boardDimensions, boardViewBox, constrainPan, safeCenter, zoomAt, type Insets } from './viewport';
   import HexTile from './HexTile.svelte';
   import { stepLoops } from './stepLoops';
 
-  let { view, mode, onVertex, onEdge, onHex, production, built, highlightedPlayerId }: {
+  let { view, mode, onVertex, onEdge, onHex, production, built, highlightedPlayerId, insets = NO_INSETS }: {
     view: GameView;
     mode: 'idle' | 'settlement' | 'road' | 'city' | 'robber';
     onVertex: (vertexId: VertexId) => void;
@@ -22,6 +22,8 @@
     production: GameEvent | null;
     built: GameEvent | null;
     highlightedPlayerId: PlayerId | null;
+    /** Space taken by the floating UI. The island is framed inside what is left. */
+    insets?: Insets;
   } = $props();
 
   const settings = getSettings();
@@ -58,24 +60,26 @@
   }
 
   const dimensions = boardDimensions(Object.values(map.vertices));
-  const { width: boardWidth, height: boardHeight } = dimensions;
-  const waveWidth = boardWidth + 124;
-  const waveHeight = boardHeight - 8;
+  const mapName = $derived(BOARD_MAPS[view.config.mapId ?? defaultBoardMap(view.config.playerCount)].name.toUpperCase());
   let frame: HTMLElement;
   let viewportSize = $state<DOMRectReadOnly>();
   let zoom = $state(1);
   let pan = $state({ x: 0, y: 0 });
-  const viewBox = $derived(boardViewBox(dimensions, viewportSize, zoom, pan));
+  let explored = $state(false);
+  const viewBox = $derived(boardViewBox(dimensions, viewportSize, zoom, pan, insets));
   const pointers = new Map<number, { x: number; y: number }>();
   let gestureMoved = false;
 
   function constrain(x: number, y: number, atZoom: number) {
     if (!frame) return;
+    explored = true;
     pan = constrainPan({ x, y }, { width: frame.clientWidth, height: frame.clientHeight }, atZoom);
   }
 
-  function magnify(next: number, x = 0, y = 0) {
-    const magnified = zoomAt(zoom, next, pan, { x, y });
+  // The anchor is measured from the viewport centre; the island is centred in the free area instead.
+  function magnify(next: number, x = safeCenter(insets).x, y = safeCenter(insets).y) {
+    const center = safeCenter(insets);
+    const magnified = zoomAt(zoom, next, pan, { x: x - center.x, y: y - center.y });
     constrain(magnified.pan.x, magnified.pan.y, magnified.zoom);
     zoom = magnified.zoom;
   }
@@ -152,12 +156,16 @@
     return { x: x * radius + dx / length * 43, y: y * radius + dy / length * 43 };
   }
 
-  const waves = Array.from({ length: 108 }, (_, i) => ({
-    x: ((i * 167 + 38) % waveWidth) - waveWidth / 2,
-    y: ((i * 83 + 18) % waveHeight) - waveHeight / 2,
-    opacity: i % 3 ? .32 : .55,
-  }));
-  const currents = [0, 1, 2].map((phase) => waves.filter((_, index) => index % 3 === phase));
+  // The sea fills any screen shape, so waves and the chart grid are repeating patterns.
+  const SEA = 12_000;
+  const WAVE_TILE = { width: 560, height: 420 };
+  const currents = [0, 1, 2].map((phase) => Array.from({ length: 13 }, (_, i) => ({
+    x: ((i * 3 + phase) * 167 + 38) % (WAVE_TILE.width - 26),
+    y: ((i * 3 + phase) * 83 + 18) % (WAVE_TILE.height - 6),
+    opacity: i % 3 ? .3 : .5,
+  })));
+  // Depth contours around the coast, widest and deepest first.
+  const shallows = [[188, 7], [128, 14], [74, 24]] as const;
   const leaves = Array.from({ length: 12 }, (_, i) => ({ x: (i * 89 % 710) - 355, y: (i * 67 % 510) - 255 }));
 
   // Stand the robber just behind the number token so the blocked number stays readable.
@@ -173,7 +181,7 @@
   });
 </script>
 
-<div class="board-frame" class:evening={settings.evening}>
+<div class="board-frame" class:evening={settings.evening} style={`--inset-right:${insets.right}px;--inset-bottom:${insets.bottom}px`}>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (Focus the map to pan with the arrow keys.) -->
   <div class="viewport" role="group" aria-label="Pannable map. Use arrow keys to pan and Home to recenter."
     tabindex="0" onkeydown={onMapKey} bind:this={frame} bind:contentRect={viewportSize} use:attachWheel onpointerdown={start}
@@ -184,21 +192,33 @@
         <polygon id="hex-shape" points={hexShape} />
         <clipPath id="terrain-cut"><use href="#hex-shape" /></clipPath>
         <pattern id="map-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-          <path d="M0 0h40M0 0v40" stroke="var(--px-foam)" stroke-opacity=".13" stroke-dasharray="2 3" />
+          <path d="M0 0h40M0 0v40" stroke="var(--px-foam)" stroke-opacity=".1" stroke-dasharray="2 3" />
         </pattern>
-      </defs>
-      <g aria-hidden="true" pointer-events="none">
         {#each currents as current, phase (phase)}
-          <g class="waves" style:animation-delay={`${-phase * 2.4}s`}>
+          <pattern id={`sea-${phase}`} width={WAVE_TILE.width} height={WAVE_TILE.height} patternUnits="userSpaceOnUse">
             {#each current as wave, i (i)}
               <path d="M0 2h8V0h9v2h9v2h-10V2H9v2H0Z" fill="var(--px-foam)"
                 shape-rendering="crispEdges" opacity={wave.opacity} transform={`translate(${wave.x} ${wave.y})`} />
             {/each}
+          </pattern>
+        {/each}
+      </defs>
+      <g aria-hidden="true" pointer-events="none">
+        {#each shallows as [width, mix] (width)}
+          {#each map.hexes as hex (hex.id)}
+            <use href="#hex-shape" transform={`translate(${hex.x * radius} ${hex.y * radius})`} stroke-width={width}
+              style={`--mix:${mix}%`} class="shallow" />
+          {/each}
+        {/each}
+      </g>
+      <g aria-hidden="true" pointer-events="none">
+        {#each currents as _, phase (phase)}
+          <g class="waves" style:animation-delay={`${-phase * 2.4}s`}>
+            <rect x={-SEA / 2} y={-SEA / 2} width={SEA} height={SEA} fill={`url(#sea-${phase})`} />
           </g>
         {/each}
       </g>
-      <rect x={-(boardWidth + 94) / 2} y={-(boardHeight - 36) / 2} width={boardWidth + 94} height={boardHeight - 36}
-        fill="url(#map-grid)" pointer-events="none" />
+      <rect x={-SEA / 2} y={-SEA / 2} width={SEA} height={SEA} fill="url(#map-grid)" pointer-events="none" />
       <g aria-hidden="true" pointer-events="none">
         {#each map.hexes as hex (hex.id)}
           <use href="#hex-shape" transform={`translate(${hex.x * radius} ${hex.y * radius + 5})`}
@@ -350,22 +370,27 @@
     </svg>
   </div>
 
-  <div class="compass" aria-hidden="true"><span>N</span><PixelSprite name="compass" scale={2} /></div>
-  <div class="map-caption" aria-hidden="true">CATAN <b>·</b> ISLAND CHART</div>
-  <div class="map-tools" aria-label="Map zoom controls">
-    <button class="btn" type="button" aria-label="Zoom out" disabled={zoom <= 1} onclick={() => magnify(zoom / 1.3)}>−</button>
-    <button class="btn" type="button" aria-label="Recenter board" title="Recenter board" onclick={reset}><PixelSprite name="compass" scale={1.2} /></button>
-    <button class="btn" type="button" aria-label="Zoom in" disabled={zoom >= 3.5} onclick={() => magnify(zoom * 1.3)}>+</button>
+  <div class="map-tools">
+    <div class="map-caption" aria-hidden="true">
+      <span>{mapName} · {view.config.playerCount} SETTLERS</span>
+      {#if !explored}<small class="mouse-hint">Scroll to zoom, drag to move</small><small class="touch-hint">Pinch to zoom, drag to move</small>{/if}
+    </div>
+    <div class="zoom plate" role="group" aria-label="Map zoom controls">
+      <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onclick={() => magnify(zoom / 1.3)}>−</button>
+      <button type="button" aria-label="Recenter board" title="Recenter board" onclick={reset}><PixelSprite name="compass" scale={1.4} /></button>
+      <button type="button" aria-label="Zoom in" disabled={zoom >= 3.5} onclick={() => magnify(zoom * 1.3)}>+</button>
+    </div>
   </div>
 </div>
 
 <style>
-  .board-frame { position: relative; isolation: isolate; min-width: 0; overflow: hidden; background: var(--px-ocean); }
-  .board-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 2px var(--px-ink), inset 0 0 0 4px #90b7a122, inset 0 0 45px 5px #102b35a3; }
-  .viewport { touch-action: none; overflow: hidden; cursor: grab; background: var(--px-ocean); }
+  .board-frame { --sea: color-mix(in srgb, var(--px-deep) 62%, var(--px-ocean)); position: absolute; inset: 0; isolation: isolate; overflow: hidden; background: var(--sea); }
+  .viewport { position: absolute; inset: 0; touch-action: none; overflow: hidden; cursor: grab; }
   .viewport:active { cursor: grabbing; }
   .viewport:focus-visible { outline-offset: -6px; }
-  .board-svg { display: block; width: 100%; height: clamp(358px, calc(100svh / var(--interface-zoom) - 410px), 740px); user-select: none; }
+  .board-svg { display: block; width: 100%; height: 100%; user-select: none; }
+  .shallow { fill: none; stroke: color-mix(in srgb, var(--px-foam) var(--mix), var(--sea)); stroke-linejoin: miter; }
+  .evening { background: #17323a; }
   .evening .board-svg { filter: sepia(.26) hue-rotate(329deg) brightness(.82); }
   .waves { animation: tide 7.2s steps(18, end) infinite; }
   @keyframes tide {
@@ -404,21 +429,32 @@
   @keyframes smoke-out { to { translate: 0 -18px; opacity: 0; } }
   .ambient rect { animation: leaves 4.8s steps(6, end) infinite; }
   @keyframes leaves { 0%, 100% { opacity: 0; } 25%, 70% { opacity: .8; } to { transform: translate(24px, -28px); } }
-  .compass { position: absolute; top: 16px; right: 16px; display: grid; justify-items: center; gap: 3px; color: var(--px-gold); font: 700 10px var(--font-label); pointer-events: none; }
-  .map-caption { position: absolute; bottom: 16px; left: 16px; color: var(--px-ivory); font: 700 9px var(--font-label); letter-spacing: .16em; pointer-events: none; }
-  .map-caption b { color: var(--px-gold); }
-  .map-tools { position: absolute; right: 12px; bottom: 12px; z-index: var(--z-controls); display: flex; gap: 4px; }
-  .map-tools button { padding: 0; width: 36px; min-height: 34px; }
-  :global([data-motion='reduced']) .ambient, :global([data-motion='reduced']) .harvest-icon, :global([data-motion='reduced']) .build-smoke { display: none; }
+  .map-tools { position: absolute; right: 16px; bottom: calc(var(--inset-bottom) + 30px); z-index: var(--z-controls); display: flex; align-items: center; gap: 12px; pointer-events: none; }
+  .map-caption { display: grid; justify-items: end; text-align: right; gap: 3px; color: var(--px-ivory); font: 700 10px var(--font-label); letter-spacing: .12em; text-shadow: 0 1px var(--px-ink), 0 0 3px var(--sea); }
+  .map-caption span { white-space: nowrap; }
+  .map-caption small { max-width: 128px; text-wrap: balance; color: var(--px-foam); font: 600 11px var(--font-body); letter-spacing: 0; }
+  .zoom { display: flex; pointer-events: auto; }
+  .zoom button { display: grid; place-items: center; width: 38px; height: 36px; color: var(--text); font: 800 18px/1 var(--font-label); }
+  .zoom button + button { border-left: 2px solid var(--px-ink); }
+  .zoom button:hover:not(:disabled) { background: var(--panel-3); }
+  .touch-hint { display: none; }
+  @media (pointer: coarse) {
+    .mouse-hint { display: none; }
+    .touch-hint { display: block; }
+    .zoom button { width: 44px; height: 42px; }
+  }
+  /* Global rules already stop the animations; these hide what only exists to move. */
+  :global([data-motion='reduced']) :is(.ambient, .harvest-icon, .build-smoke) { display: none; }
   :global([data-motion='reduced']) .harvest-light { opacity: .3; }
   @media (prefers-reduced-motion: reduce) {
     .ambient, .harvest-icon, .build-smoke { display: none; }
     .harvest-light { opacity: .3; }
   }
-  @media (max-width: 600px) {
-    .board-frame { padding-bottom: 18px; }
-    .board-svg { height: clamp(320px, calc(96vw / var(--interface-zoom)), 468px); }
-    .map-tools button { width: 40px; min-height: 40px; }
-    .compass { top: 10px; right: 10px; }
+  @media (max-width: 1040px) {
+    .map-tools { right: 10px; bottom: calc(var(--inset-bottom) + 26px); }
+  }
+  /* The smallest phones have no spare sea for a label. */
+  @media (max-width: 350px) {
+    .map-caption { display: none; }
   }
 </style>

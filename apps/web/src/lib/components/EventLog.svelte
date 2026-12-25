@@ -49,7 +49,7 @@
       {@const development = developmentFromEvent(event, view.viewerId)}
       {@const icon = development ? devCards[development].art : icons[event.type]}
       {@const produced = producedResources(event)}
-      <div class="entry">
+      <div class="entry" class:major={event.type === 'turnStarted'}>
         <span class="entry-icon">
           <PixelSprite name={icon ?? 'sparkle'} scale={1.1} class={icon ? '' : 'journal-sparkle'} />
         </span>
@@ -76,8 +76,11 @@
   .journal-heading, h2 { display: flex; align-items: center; gap: 8px; }
   .journal-heading { justify-content: space-between; color: var(--px-bark); padding-bottom: 6px; border-bottom: 2px solid #51342755; }
   .journal-heading span { padding: 1px 5px; background: #5134271a; font: 750 10px var(--font-label); font-variant-numeric: tabular-nums; }
-  .entries { min-height: 124px; max-height: 244px; overflow: auto; scrollbar-color: var(--px-wood) var(--px-paper); }
+  .entries { min-height: 0; height: var(--log-height, 232px); overflow: auto; scrollbar-color: var(--px-wood) var(--px-paper); }
   .entry { display: flex; align-items: center; gap: 7px; padding: 6px 0; border-bottom: 1px dashed #51342744; font-size: var(--small); line-height: 1.4; }
+  .entry:last-child { border-bottom: 0; animation: ink var(--dur-3) var(--step-4); }
+  @keyframes ink { from { opacity: 0; translate: 0 8px; } }
+  .major { font-weight: 800; background: #51342714; }
   .entry-icon { display: grid; place-items: center; flex: 0 0 18px; }
   .produced { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
   .entry :global(.journal-sparkle) {

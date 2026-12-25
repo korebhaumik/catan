@@ -88,6 +88,15 @@ button, a, input, select, summary { touch-action: manipulation; }
 }
 .divider { height: 0; border: 0; border-top: 2px solid var(--line-soft); margin: 0; }
 
+/* Floating game UI: a flat plate with notched pixel corners, drawn with four offset shadows. */
+.plate {
+  --plate: var(--panel);
+  --plate-edge: 0 -2px 0 var(--px-ink), 0 2px 0 var(--px-ink), -2px 0 0 var(--px-ink), 2px 0 0 var(--px-ink);
+  --plate-drop: 0 7px 0 #07121766;
+  background: var(--plate);
+  box-shadow: inset 0 0 0 1px #ffffff14, var(--plate-edge), var(--plate-drop);
+}
+
 /* ---------- Buttons ---------- */
 .btn {
   --button-face: var(--panel-3);
