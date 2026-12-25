@@ -151,6 +151,7 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 - Use `TopBar` on every screen except the game table, which floats the same controls over the map: CATAN wordmark left, context chips centre, actions right. Exits read "Home" (to `/`) or "Leave room".
 - Preserve button default/primary/hover/pressed/disabled/`aria-pressed` states in `app.css`: disabled opacity `.56`, primary gold with ink text, keyboard focus 2px gold outline. Preserve explicit selected outlines for cards/portraits.
 - Show parchment tooltips on hover or focus-within, with 5px/8px padding, 168px/48vw maximum width and no pointer interception; retain the coarse-pointer hover restriction.
+- Build settings as flat hairline-separated rows in `SettingsButton.svelte` (name, short note where the name is not self-evident, control on the right); the volume slider plays a sample on release.
 - Use native modal dialogs with focus restoration; keep mandatory dialogs non-dismissible when no `onClose` is supplied (`PixelModal.svelte`).
 - Preserve lobby hero/setup proportions (1.75fr:1fr desktop, stacked at 800px), stable online artwork height, per-scene crop/fallback, and usable setup even if art fails.
 
