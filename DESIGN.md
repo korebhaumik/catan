@@ -154,7 +154,7 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 - Build settings as flat hairline-separated rows in `SettingsButton.svelte` (name, short note where the name is not self-evident, control on the right); the volume slider plays a sample on release. Keep `PauseDialog.svelte` compact: step and frozen clock in the header, then votes, resume, and settings.
 - Evening mode is a rose dusk on the board, map preview and lobby picture; panels keep their normal colours. The sea fades from rose at the top to navy in flat pixel bands (`--evening-sea`) with stepped glints; terrain turns dusty rose, olive and moss (`--evening-land`), while grain uses its own `--evening-grain` so it never reads as brick. Buildings cast long shadows southward (`Board.svelte`). Never tint pieces, number tokens, port signs or hand cards; do not add glows around buildings.
 - Use native modal dialogs with focus restoration; keep mandatory dialogs non-dismissible when no `onClose` is supplied (`PixelModal.svelte`).
-- Preserve lobby hero/setup proportions (1.75fr:1fr desktop, stacked at 800px), stable online artwork height, per-scene crop/fallback, and usable setup even if art fails.
+- Preserve lobby hero/setup proportions (1.75fr:1fr desktop, stacked at 800px) and the matching timber frames. Shade the hero only behind the wordmark and caption so each scene keeps its own colors. On desktop, share spare window height above and below the panels. Keep stable online artwork height, per-scene crop/fallback, and usable setup even if art fails.
 
 ## Typography and icon clarity
 

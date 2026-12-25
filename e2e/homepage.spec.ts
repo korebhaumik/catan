@@ -12,7 +12,7 @@ for (const width of [1440, 1000]) {
     const panel = page.locator('.setup-panel');
     const home = await hero.boundingBox();
     expect((await panel.boundingBox())?.height).toBe(home?.height);
-    expect(await hero.evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(width === 1440 ? 536 : 584);
+    expect(await hero.evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(width === 1440 ? 584 : 624);
     await page.getByRole('link', { name: /Play online/ }).click();
     await expect(page.getByRole('status')).toHaveText('Connecting…');
     const connecting = await hero.boundingBox();
@@ -26,6 +26,24 @@ for (const width of [1440, 1000]) {
     expect(await panel.boundingBox()).toEqual(pendingPanel);
     const local = (await page.getByRole('link', { name: 'Play locally' }).boundingBox())!;
     expect(local.y + local.height).toBeLessThan(pendingPanel!.y + pendingPanel!.height - 6);
+  });
+}
+
+for (const scale of ['standard', 'large', 'extra-large']) {
+  test(`the hero keeps its size into multiplayer with ${scale} text`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('catan.ui', JSON.stringify({ scale: value })), scale);
+    const height = async (path: string) => {
+      await page.goto(path);
+      await expect(page.locator(`[data-scale="${scale}"]`)).toHaveCount(1);
+      const [hero, panel] = await Promise.all(['.hero', '.setup-panel'].map((selector) =>
+        page.locator(selector).evaluate((element) => (element as HTMLElement).offsetHeight)));
+      expect(panel).toBe(hero);
+      return hero;
+    };
+    for (const width of [1440, 1150, 1000]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await height('/online')).toBe(await height('/'));
+    }
   });
 }
 

@@ -26,14 +26,14 @@
 <style>
   fieldset { min-width: 0; }
   legend { margin-bottom: 6px; }
-  .portraits { display: grid; grid-template-columns: repeat(6, minmax(0, 52px)); gap: 6px; }
+  .portraits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .portrait {
     position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 3px; overflow: hidden;
     background: var(--surface-sunk); border: 2px solid var(--px-ink);
     box-shadow: inset 0 0 0 1px var(--line-soft), inset 0 -3px 0 color-mix(in srgb, var(--portrait-color) 45%, transparent), var(--shadow-1);
     transition: transform var(--dur-1) var(--step-2), box-shadow var(--dur-1) var(--step-2);
   }
-  .portrait :global(.pixel-sprite) { max-width: 100%; height: auto; }
+  .portrait :global(.pixel-sprite) { width: 100%; height: auto; }
   .portrait:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line), inset 0 -3px 0 var(--portrait-color), var(--shadow-1); }
   .portrait[aria-pressed='true'] {
     background: var(--panel-3);
