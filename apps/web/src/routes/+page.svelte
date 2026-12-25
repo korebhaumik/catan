@@ -78,17 +78,17 @@
 
 <style>
   h2 { margin-top: 8px; }
-  .intro { color: var(--muted); margin: 4px 0 14px; }
-  form { display: flex; flex-direction: column; gap: 14px; flex: 1; }
-  .group { display: grid; gap: 12px; padding-bottom: 14px; border-bottom: 2px solid var(--line-soft); }
+  .intro { color: var(--muted); margin: 4px 0 20px; }
+  form { display: flex; flex-direction: column; gap: 20px; flex: 1; }
+  .group { display: grid; gap: 18px; padding-bottom: 20px; border-bottom: 2px solid var(--line-soft); }
   .table-row { grid-template-columns: auto minmax(0, 1fr); align-items: end; }
   .table-row :global(.options-button) { height: var(--control-h); min-height: 0; }
   .field { display: grid; gap: 6px; }
-  input { width: 100%; }
-  .launch { display: grid; gap: 8px; margin-top: auto; }
+  .field input { width: 100%; min-height: 46px; }
+  .launch { display: grid; gap: 10px; margin-top: auto; }
   .launch > :global(.btn) { min-height: 44px; }
-  .launch > :global(.btn-lg) { min-height: 50px; }
-  @media (max-width: 420px) {
+  .launch > :global(.btn-lg) { min-height: 58px; font-size: calc(var(--body) * 1.1); }
+  @media (max-width: 420px), (800px < width <= 1080px) {
     .table-row { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
