@@ -30,6 +30,11 @@
   --px-hex-shroud: #1d1229;
   --px-arcane: #9a63c9;
   --px-arcane-glow: #d7a8ff;
+  /* Soft halo that lifts buildings off the terrain. */
+  --piece-halo: color-mix(in srgb, var(--px-ivory) 80%, transparent);
+  --piece-glow: drop-shadow(0 0 1.25px var(--piece-halo)) drop-shadow(0 0 4.5px var(--piece-halo));
+  /* His blocked tile is already dark, so the same halo would look far brighter around him. */
+  --robber-glow: drop-shadow(0 0 1px color-mix(in srgb, var(--px-ivory) 40%, transparent)) drop-shadow(0 0 3px color-mix(in srgb, var(--px-ivory) 30%, transparent));
   /* Evening: rose light on a navy sea. The land filter gives dusty rose, olive and moss; grain keeps more of its gold. */
   --evening-land: sepia(.26) hue-rotate(329deg) brightness(.86);
   --evening-grain: sepia(.2) hue-rotate(350deg) saturate(1.05) brightness(.96);
