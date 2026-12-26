@@ -398,8 +398,8 @@
           <span class="crest plate"><PixelSprite name="ship" scale={1.6} /></span><PixelWord text="CATAN" />
         </a>
         <div class="table-tags">
-          {#if roomCode}<span class="chip">Room {roomCode}</span>{/if}
-          {#if spectating}<span class="chip spectator-chip"><PixelIcon name="eye" size={14} /> Spectating</span>{/if}
+          {#if roomCode}<span class="chip">Room {roomCode}</span>{:else}<span class="table-name" aria-hidden="true"><PixelWord text="CATAN" /></span>{/if}
+          {#if spectating}<span class="chip spectator-chip"><PixelIcon name="eye" size={14} /> <span>Spectating</span></span>{/if}
           <span class="chip chip-accent" class:paused><i class="chip-dot"></i>{paused ? 'Paused' : phaseLabel}</span>
         </div>
       </div>
@@ -619,6 +619,7 @@
   .header-icons { justify-self: end; display: flex; align-items: center; gap: 8px; min-height: 48px; }
   .table-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .spectator-chip { display: inline-flex; align-items: center; gap: 4px; }
+  .table-name { display: none; }
   .table-tags .paused { color: var(--px-coral); border-color: var(--px-clay); }
 
   .now { display: flex; align-items: stretch; gap: 12px; min-width: 0; min-height: 50px; }
@@ -689,11 +690,25 @@
   @media (max-width: 1040px) {
     .table {
       gap: 9px; grid-template: 'top' auto 'strip' auto 'stage' minmax(0, 1fr) 'ledger' auto 'dock' auto / minmax(0, 1fr);
-      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
     }
     .top { grid-template-columns: minmax(0, 1fr) auto; gap: 9px 10px; align-items: center; }
     .now { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
     .lead, .header-icons { min-height: 0; }
+    /* The ship, the table and its status share one nameplate, underlined in the active settler's color. */
+    .lead {
+      align-self: stretch; justify-self: start; gap: 0; min-width: 0; background: var(--panel);
+      box-shadow: inset 0 0 0 1px #ffffff14, inset 0 -3px 0 var(--px-piece), 0 -2px 0 var(--px-ink), 0 2px 0 var(--px-ink), -2px 0 0 var(--px-ink), 2px 0 0 var(--px-ink), 0 7px 0 #07121766;
+    }
+    .brand { align-self: stretch; }
+    .brand > :global(.pixel-word) { display: none; }
+    .crest { height: auto; align-self: stretch; margin-bottom: 3px; background: var(--surface-sunk); box-shadow: none; }
+    .table-tags { gap: 5px 8px; min-width: 0; padding: 0 16px 3px 11px; }
+    .table-tags .chip { padding: 0; border: 0; background: none; line-height: 1; letter-spacing: .06em; }
+    .table-tags .chip-accent { flex-basis: 100%; white-space: nowrap; }
+    .table-tags .chip-dot { display: none; }
+    .table-name { display: block; flex-basis: 100%; color: var(--px-foam); }
+    .table-name > :global(.pixel-word) { display: block; height: 9px; }
     .left { display: contents; }
     .settlers, .desk { display: none; }
     .left > :global(.ledger) { grid-area: ledger; position: relative; z-index: var(--z-controls); justify-self: center; width: 100%; max-width: 640px; }
@@ -718,8 +733,13 @@
     .review-bar { justify-self: stretch; padding-inline: 8px; }
     .review-bar :global(.btn) { padding-inline: 9px; }
     .header-icons { gap: 6px; }
-    .brand > :global(.pixel-word) { display: none; }
+    .lead { justify-self: stretch; container-type: inline-size; }
+    .table-tags .chip-accent { white-space: normal; font-size: min(var(--fs-label), 3.9vw); }
+    .table-tags { padding-inline: 10px 6px; }
+    .spectator-chip > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
+  /* Large text on a narrow phone: the status needs both lines. */
+  @container (max-width: 11em) { .table-name { display: none; } }
   /* Landscape phones: one slim row above and one below. */
   @media (max-height: 520px) {
     .top { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -731,6 +751,8 @@
   }
   @media (max-height: 520px) and (max-width: 1040px) {
     .table { grid-template: 'top' auto 'stage' minmax(0, 1fr) 'dock' auto / minmax(0, 1fr); gap: 6px; }
+    /* The turn banner shares this row and can be taller than the buttons. */
+    .lead { align-self: center; height: 44px; }
     .narrow-bar { grid-area: stage; align-self: start; justify-content: space-between; pointer-events: none; }
     .narrow-bar > :global(*) { align-self: flex-start; }
     .narrow-bar > :global(.btn-icon) { height: 44px; }
