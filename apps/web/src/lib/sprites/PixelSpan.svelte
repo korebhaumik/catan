@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { spanArt, type Point, type SpanKind } from './pieces';
+  import { spanArt, type Joins, type Point, type SpanKind } from './pieces';
 
-  let { a, b, kind, placing = false, patterned = false, pattern = '' }: {
-    a: Point; b: Point; kind: SpanKind; placing?: boolean; patterned?: boolean; pattern?: string;
+  let { a, b, kind, placing = false, patterned = false, pattern = '', joins }: {
+    a: Point; b: Point; kind: SpanKind; placing?: boolean; patterned?: boolean; pattern?: string; joins?: Joins;
   } = $props();
   const ax = $derived(a.x);
   const ay = $derived(a.y);
   const bx = $derived(b.x);
   const by = $derived(b.y);
-  const art = $derived(spanArt({ x: ax, y: ay }, { x: bx, y: by }, kind));
+  const art = $derived(spanArt({ x: ax, y: ay }, { x: bx, y: by }, kind, joins));
 </script>
 
 <g aria-hidden="true" pointer-events="none">
