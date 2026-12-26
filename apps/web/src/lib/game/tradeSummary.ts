@@ -1,8 +1,9 @@
-import { hasResources, isTradeResponder, type GameView, type PublicPlayer, type TradeOffer } from '@catan/game-engine';
+import { canBackOffer, isTradeResponder, type GameView, type PublicPlayer, type TradeOffer } from '@catan/game-engine';
 
 export type TradeTone = 'waiting' | 'accepted' | 'declined' | 'unable' | 'answer';
 
 export interface TradeSummary {
+  viewerId: string | null;
   own: boolean;
   proposer: PublicPlayer | undefined;
   responders: PublicPlayer[];
@@ -26,13 +27,15 @@ export function summarizeTrade(view: GameView, trade: TradeOffer): TradeSummary 
   const partners = responders.filter((player) => view.legal.commands.some((command) =>
     command.type === 'confirmTrade' && command.offerId === trade.id && command.partnerId === player.id));
   const canRespond = view.phase.kind === 'turn' && responders.some((player) => player.id === view.viewerId);
-  const unpayable = own && !!view.me && !hasResources(view.me.resources, trade.offer);
+  const unpayable = own && !!view.me && !canBackOffer(view.me.resources, trade.offer, trade.any);
   const accepted = responders.filter((player) => trade.responses[player.id] === 'accepted').length;
 
   function status(): TradeSummary['status'] {
     if (own) {
       if (unpayable) return { label: 'Can’t pay', tone: 'unable' };
       if (partners.length) return { label: `${partners.length} accepted`, tone: 'accepted' };
+      // Somebody accepted, but asked for a card the viewer does not hold.
+      if (accepted) return { label: 'Can’t pay', tone: 'unable' };
       return responders.length && responders.every((player) => trade.responses[player.id] === 'declined')
         ? { label: 'Declined', tone: 'declined' } : { label: 'Waiting', tone: 'waiting' };
     }
@@ -44,7 +47,7 @@ export function summarizeTrade(view: GameView, trade: TradeOffer): TradeSummary 
 
   const needsViewer = own ? partners.length > 0 : canRespond && response === undefined;
   return {
-    own, responders, partners, canRespond, response, unpayable,
+    viewerId: view.viewerId, own, responders, partners, canRespond, response, unpayable,
     proposer: view.players.find((player) => player.id === trade.proposer),
     needsViewer,
     status: status(),

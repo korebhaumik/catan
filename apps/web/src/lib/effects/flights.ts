@@ -92,8 +92,10 @@ export function planFlights(events: readonly GameEvent[], before: GameView, afte
       case 'tradeCompleted': {
         const trade = before.trades.find(({ id }) => id === event.data?.tradeId);
         if (!trade) break;
-        sendAll(trade.offer, (resource) => hold(trade.proposer, resource), (resource) => hold(actor, resource));
-        sendAll(trade.request, (resource) => hold(actor, resource), (resource) => hold(trade.proposer, resource));
+        // The event names the cards that really moved; the offer may have left some of them open.
+        const { offer = trade.offer, request = trade.request } = (event.data ?? {}) as { offer?: ResourceMap; request?: ResourceMap };
+        sendAll(offer, (resource) => hold(trade.proposer, resource), (resource) => hold(actor, resource));
+        sendAll(request, (resource) => hold(actor, resource), (resource) => hold(trade.proposer, resource));
         break;
       }
       case 'maritimeTrade': {

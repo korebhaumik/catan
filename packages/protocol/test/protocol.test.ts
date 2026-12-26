@@ -70,6 +70,24 @@ describe('protocol validation', () => {
     }
   });
 
+  it('carries "any card" offers and the cards named for them', () => {
+    const none = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+    const offer = { type: 'offerTrade', offer: { ...none, wood: 1 }, request: none, any: { side: 'request', count: 1 } };
+    const choice = { ...none, ore: 1 };
+    for (const command of [
+      offer,
+      { type: 'respondTrade', offerId: 'trade-1', accept: true, choice },
+      { type: 'confirmTrade', offerId: 'trade-1', partnerId: 'p2', choice },
+    ]) {
+      const message = { type: 'command', commandId: 'c1', command };
+      expect(parseClientMessage(JSON.stringify(message))).toEqual(message);
+    }
+    for (const any of [{ side: 'both', count: 1 }, { side: 'offer', count: 0 }, { side: 'offer', count: 1.5 }, { side: 'offer', count: 100 }, { side: 'offer' }]) {
+      expect(gameCommandSchema.safeParse({ ...offer, any }).success).toBe(false);
+    }
+    expect(gameCommandSchema.safeParse({ type: 'respondTrade', offerId: 't', accept: true, choice: { ore: 1 } }).success).toBe(false);
+  });
+
   it('rejects malformed commands and client messages', () => {
     expect(gameCommandSchema.safeParse({ type: 'rollDice' }).success).toBe(true);
     expect(gameCommandSchema.safeParse({ type: 'rollDice', dice: [1, 2] }).success).toBe(true);

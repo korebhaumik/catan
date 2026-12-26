@@ -127,8 +127,9 @@ export function summarizeMatch(state: GameState): MatchStats {
         if (trade) {
           const proposer = players[trade.proposer]!;
           proposer.trades.players += 1;
-          addGains(proposer, trade.request);
-          addGains(stats, trade.offer);
+          // The event carries the cards that moved; the offer may have left some of them open.
+          addGains(proposer, (data?.request as ResourceMap | undefined) ?? trade.request);
+          addGains(stats, (data?.offer as ResourceMap | undefined) ?? trade.offer);
           offers.delete(tradeId);
         }
         break;

@@ -1,6 +1,6 @@
-import type { GameState, PlayerId, Resource, ResourceMap, TradeOffer } from '../model/types';
+import type { AnyCards, GameState, PlayerId, Resource, ResourceMap, TradeOffer } from '../model/types';
 import { RESOURCES } from '../model/types';
-import { addResources, canAfford, resourceTotal, subtractResources } from '../model/resources';
+import { addResources, canAfford, hasResources, resourceTotal, subtractResources } from '../model/resources';
 import { bestBankRatio } from './placement';
 import { RuleError } from '../model/errors';
 
@@ -33,8 +33,12 @@ export function isTradeResponder(
     (trade.proposer === state.turn.playerId || playerId === state.turn.playerId);
 }
 
-export function validateTradeMaps(offer: ResourceMap, request: ResourceMap): void {
-  if (resourceTotal(offer) === 0 || resourceTotal(request) === 0) {
+export function validateTradeMaps(offer: ResourceMap, request: ResourceMap, any?: AnyCards): void {
+  if (any && (!Number.isInteger(any.count) || any.count < 1)) {
+    throw new RuleError('TRADE_INVALID', 'Trade amounts must be non-negative integers');
+  }
+  const anyOn = (side: AnyCards['side']) => any?.side === side ? any.count : 0;
+  if (resourceTotal(offer) + anyOn('offer') === 0 || resourceTotal(request) + anyOn('request') === 0) {
     throw new RuleError('TRADE_INVALID', 'A trade must give and receive at least one resource');
   }
   for (const resource of RESOURCES) {
@@ -46,6 +50,39 @@ export function validateTradeMaps(offer: ResourceMap, request: ResourceMap): voi
       throw new RuleError('TRADE_INVALID', 'The same resource cannot be both offered and requested');
     }
   }
+}
+
+/** The concrete cards of a deal once `choice` stands in for its "any" cards. */
+export function tradeTerms(
+  trade: Pick<TradeOffer, 'offer' | 'request' | 'any'>,
+  choice?: ResourceMap,
+): { offer: ResourceMap; request: ResourceMap } {
+  const terms = { offer: { ...trade.offer }, request: { ...trade.request } };
+  if (trade.any && choice) addResources(terms[trade.any.side], choice);
+  return terms;
+}
+
+/** Whether a hand could back an offer, counting "any" cards against what is left of it. */
+export function canBackOffer(hand: ResourceMap, offer: ResourceMap, any?: AnyCards): boolean {
+  return hasResources(hand, offer) &&
+    resourceTotal(hand) >= resourceTotal(offer) + (any?.side === 'offer' ? any.count : 0);
+}
+
+/** Check the cards an answer names and return the deal it would make. */
+export function chosenTerms(trade: TradeOffer, choice?: ResourceMap): { offer: ResourceMap; request: ResourceMap } {
+  if (!trade.any) {
+    if (choice) throw new RuleError('TRADE_INVALID', 'This offer already names its cards');
+    return tradeTerms(trade);
+  }
+  if (!choice || resourceTotal(choice) !== trade.any.count) {
+    throw new RuleError('TRADE_INVALID', `Name ${trade.any.count} ${trade.any.count === 1 ? 'card' : 'cards'} for this offer`);
+  }
+  if (RESOURCES.some((resource) => !Number.isInteger(choice[resource]) || choice[resource] < 0)) {
+    throw new RuleError('TRADE_INVALID', 'Trade amounts must be non-negative integers');
+  }
+  const terms = tradeTerms(trade, choice);
+  validateTradeMaps(terms.offer, terms.request);
+  return terms;
 }
 
 export function executeBankTrade(

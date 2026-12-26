@@ -682,6 +682,78 @@ xwbdbdbdwx
 xywwwwwwyx
 xxxxxxxxxx
 `);
+// "Any card" beside the small resource icons.
+const anyCard = bitmap(`
+..xxxxxx..
+.xniiiiyx.
+xniiyiiiyx
+xyyyxxiiyx
+xxxxxniiyx
+...xniiyx.
+...xiiyx..
+...xyyyx..
+...xxxxx..
+...xniyx..
+...xyyyx..
+...xxxxx..
+`);
+/** The big "?" on the any-card face: ivory, lit from the top left like the resource art. */
+const questionMark = bitmap(`
+.......xxxxxxxxx.......
+.....xxxnnnnnyaxxx.....
+....xxnniiiiiiyyaxx....
+...xxniiiiiiiiiiyaxx...
+..xxniiiiiiiiiiiiyaxx..
+.xxniiiiiiyyyiiiiiyaxx.
+.xniiiiiiyaaayiiiiiyax.
+.xniiiiiyaxxxayiiiiyax.
+xxniiiiyaxx.xxaiiiiyaxx
+xyyyyyyaxx...xxniiiiyax
+xaaaaaaax.....xniiiiyax
+xxxxxxxxx.....xniiiiyax
+.............xxniiiiyax
+............xxniiiiyaxx
+............xaiiiiiyax.
+........xxxxxxniiiiyax.
+........xnnnnniiiiyaxx.
+........xniiiiiyyyaxx..
+........xniiiiiaaaxx...
+........xniiiyaxxxx....
+........xniiiyax.......
+........xyyyyyax.......
+........xaaaaaxx.......
+........xxxxxxx........
+........xxxxxxx........
+........xnnnyaxx.......
+........xniiiyax.......
+........xniiiyax.......
+........xniiiyax.......
+........xyyyyyax.......
+........xaaaaaxx.......
+........xxxxxxx........
+`);
+/** "Any card" at the size of the resource faces, with their sky, field and ground in all five colors. */
+function anyCardFaceArt() {
+  const art = sheet(54, 42);
+  const bands = [['l', 'g', 'f'], ['o', 'r', 'b'], ['m', 'l', 'g'], ['y', 'a', 'w'], ['z', 's', 'd']];
+  for (let y = 0; y < 42; y++) {
+    const band = y < 9 ? 0 : y < 34 ? 1 : 2;
+    // The stripes lean, so they read as a fan of cards rather than a flag.
+    const lean = 5 - Math.floor(y / 4);
+    bands.forEach((colors, index) => {
+      const left = index === 0 ? 0 : index * 11 + lean;
+      art.rect(left, y, 54 - left, 1, colors[band]!);
+    });
+  }
+  // The same loose flecks as the resource fields.
+  for (const [x, y, color] of [[4, 14, 'l'], [9, 27, 'l'], [2, 31, 'l'], [16, 12, 'o'], [13, 24, 'o'], [41, 13, 'y'],
+    [43, 29, 'y'], [51, 16, 'z'], [47, 24, 'z'], [51, 31, 'z']] as const) art.rect(x, y, 2, 1, color);
+  art.rect(17, 36, 21, 2, 'x');
+  art.rect(20, 38, 15, 1, 'x');
+  art.stamp(questionMark, 16, 5);
+  return art.rows();
+}
+const anyCardFace = anyCardFaceArt();
 const devBack = bitmap(`
 xxxxxxxxxx
 xzkkkkkkzx
@@ -839,7 +911,7 @@ const source = {
   devMonopoly: bitmap(developmentGrids.devMonopoly.icon),
   devVictory: bitmap(developmentGrids.devVictory.icon),
   wood, brick, sheep: wool, wheat: grain, ore, settlement, city, road, robber, ship, dock, harborDeck, harborShip, mooring,
-  crown, knight, monopoly, hourglass, pause, resume, back, devBack, sparkle, smoke, compass, menu, book, army, longestRoad,
+  crown, knight, monopoly, hourglass, pause, resume, back, anyCard, anyCardFace, devBack, sparkle, smoke, compass, menu, book, army, longestRoad,
   pine, oak, peak, cactus, kiln, clay, skull, wheatPlant: wheat, rock, sheepAnimal: sheep,
   avatar0: avatar('r', 'c', 'j', 0), avatar1: avatar('v', 'e', 't', 1),
   avatar2: avatar('k', 'n', 'j', 2), avatar3: avatar('o', 'y', 'w', 3),

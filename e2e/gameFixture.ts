@@ -5,7 +5,7 @@ import type { PauseView } from '../packages/protocol/src/index';
 // Drive the real remote session with deterministic engine state, without test hooks in the app.
 export function fixtureGame(): GameState {
   const state = createGame({
-    gameId: 'browser-fixture', seed: 'browser-fixture', config: { hideBankCounts: false, maxOpenTrades: MAX_OPEN_TRADES },
+    gameId: 'browser-fixture', seed: 'browser-fixture', config: { hideBankCounts: false, maxOpenTrades: MAX_OPEN_TRADES, anyCardTrades: true },
     players: [
       { id: 'human', name: 'Player', color: 'red' },
       { id: 'ada', name: 'Ada', color: 'teal', isBot: true },

@@ -1,10 +1,10 @@
-import type { GameCommand, GameState, PlayerId, Resource, ResourceMap } from '../model/types';
+import type { GameCommand, GameState, PlayerId, Resource, ResourceMap, TradeOffer } from '../model/types';
 import { RESOURCES } from '../model/types';
-import { emptyResources, resourceTotal } from '../model/resources';
+import { canAfford, emptyResources, resourceTotal } from '../model/resources';
 import { getLegalCommands, getPlayableDevCardIds } from '../engine/legal';
 import { bestBankRatio, getRoadCandidates, getSettlementCandidates } from '../rules/placement';
 import { discardAmountForHand } from '../rules/production';
-import { isTradeResponder } from '../rules/trade';
+import { isTradeResponder, tradeTerms } from '../rules/trade';
 import { calculatePublicVictoryPoints, calculateVictoryPoints } from '../rules/scoring';
 import { createRng, nextFloat } from '../rng';
 import {
@@ -98,6 +98,31 @@ export function chooseBotDiscard(
   return discard;
 }
 
+/** Name the cards for a "?" one at a time: take what the plan needs most, give what it needs least. */
+function chooseTradeCards(
+  trade: TradeOffer,
+  hand: ResourceMap,
+  delay: (hand: ResourceMap) => number,
+  random: RandomFn,
+): ResourceMap | undefined {
+  if (!trade.any) return undefined;
+  const receiving = trade.any.side === 'offer';
+  const after = { ...hand };
+  for (const r of RESOURCES) after[r] += trade.offer[r] - trade.request[r];
+  const choice = emptyResources();
+  for (let i = 0; i < trade.any.count; i += 1) {
+    const resource = best(
+      RESOURCES.filter((r) => receiving ? trade.request[r] === 0 : trade.offer[r] === 0 && after[r] > 0),
+      (r) => -delay({ ...after, [r]: after[r] + (receiving ? 1 : -1) }) + (receiving ? 0 : after[r] * 1e-3),
+      random,
+    );
+    if (!resource) return undefined;
+    after[resource] += receiving ? 1 : -1;
+    choice[resource] += 1;
+  }
+  return choice;
+}
+
 export function chooseBotCommand(
   state: GameState,
   playerId: PlayerId,
@@ -188,17 +213,19 @@ export function chooseBotCommand(
   const trade = state.trades.find((candidate) =>
     isTradeResponder(state, candidate, playerId) && !candidate.responses[playerId]);
   if (trade) {
-    const answer = (accept: boolean) => commands.find((c) =>
-      c.type === 'respondTrade' && c.offerId === trade.id && c.accept === accept) ?? null;
-    const accept = answer(true);
+    const choice = chooseTradeCards(trade, player.resources, delay, tie);
+    const terms = tradeTerms(trade, choice);
+    const payable = (!trade.any || choice !== undefined) && canAfford(player.resources, terms.request);
     const hand = { ...player.resources };
-    for (const r of RESOURCES) hand[r] += trade.offer[r] - trade.request[r];
+    for (const r of RESOURCES) hand[r] += terms.offer[r] - terms.request[r];
     // Demand progress toward our plan and avoid feeding a player on the verge of winning.
     const helps =
       delay(hand) < delay(player.resources) &&
       calculatePublicVictoryPoints(state, trade.proposer) < state.config.victoryPoints - 2 &&
-      resourceTotal(trade.offer) >= resourceTotal(trade.request);
-    return accept && helps ? accept : answer(false);
+      resourceTotal(terms.offer) >= resourceTotal(terms.request);
+    return payable && helps
+      ? { type: 'respondTrade', offerId: trade.id, accept: true, ...(choice ? { choice } : {}) }
+      : { type: 'respondTrade', offerId: trade.id, accept: false };
   }
   if (state.phase.playerId !== playerId) return null;
   if (state.turn.freeRoads > 0) {

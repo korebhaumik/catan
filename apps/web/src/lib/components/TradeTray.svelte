@@ -1,18 +1,19 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { RESOURCES, type GameView, type ResourceMap } from '@catan/game-engine';
+  import type { GameView, ResourceMap } from '@catan/game-engine';
   import { nextOpenTrade, summarizeTrade, type OpenTrade } from '$lib/game/tradeSummary';
   import PixelIcon from '$lib/ui/PixelIcon.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
-  import { resourceLabels, tableAvatar } from '$lib/ui/presentation';
+  import { tableAvatar } from '$lib/ui/presentation';
   import ActiveTrade from './ActiveTrade.svelte';
+  import TradeCards from './TradeCards.svelte';
 
   let { view, hidden = $bindable(), onRespond, onConfirm, onCancel }: {
     view: GameView;
     /** Offers this viewer put away. Only their screen changes; the table still sees the offer. */
     hidden: string[];
-    onRespond: (offerId: string, accept: boolean) => void;
-    onConfirm: (offerId: string, partnerId: string) => void;
+    onRespond: (offerId: string, accept: boolean, choice?: ResourceMap) => void;
+    onConfirm: (offerId: string, partnerId: string, choice?: ResourceMap) => void;
     onCancel: (offerId: string) => void;
   } = $props();
 
@@ -58,14 +59,6 @@
   }
 </script>
 
-{#snippet cards(resources: ResourceMap)}
-  {#each RESOURCES.filter((resource) => resources[resource] > 0) as resource (resource)}
-    <span class="card" title={`${resources[resource]} ${resourceLabels[resource]}`}>
-      <b>{resources[resource]}</b><PixelSprite name={resource} scale={1.3} label={resourceLabels[resource]} />
-    </span>
-  {/each}
-{/snippet}
-
 <aside class="tray plate" class:folded={!offers.length} aria-label={all.length === 1 ? 'Active trade' : 'Active trades'} bind:this={tray}>
   {#each offers as { trade, summary } (trade.id)}
     {@const expanded = open.id === trade.id}
@@ -77,8 +70,8 @@
         <!-- Opened offers list every answer below. -->
         <span class={`state ${summary.status.tone}`}>{expanded ? '' : summary.status.label}</span>
         <span class="deal">
-          <span class="sr-only">Gives</span>{@render cards(trade.offer)}
-          <span class="for" aria-hidden="true"></span><span class="sr-only">for</span>{@render cards(trade.request)}
+          <span class="sr-only">Gives</span><TradeCards resources={trade.offer} any={trade.any?.side === 'offer' ? trade.any.count : 0} />
+          <span class="for" aria-hidden="true"></span><span class="sr-only">for</span><TradeCards resources={trade.request} any={trade.any?.side === 'request' ? trade.any.count : 0} />
         </span>
         <span class="chevron" aria-hidden="true"></span>
       </button>
@@ -87,8 +80,7 @@
           title="Hide this offer" onclick={() => hide(trade.id)}><PixelIcon name="eyeOff" size={16} /></button>
       {/if}
       {#if expanded}
-        <div class="body" id={`${uid}-${trade.id}`}><ActiveTrade {trade} {summary} {onRespond} {onConfirm} {onCancel} onHide={() => hide(trade.id)}
-          canAccept={view.legal.commands.some((command) => command.type === 'respondTrade' && command.offerId === trade.id && command.accept)} /></div>
+        <div class="body" id={`${uid}-${trade.id}`}><ActiveTrade {trade} {summary} {onRespond} {onConfirm} {onCancel} onHide={() => hide(trade.id)} hand={view.me?.resources} /></div>
       {/if}
     </section>
   {/each}
@@ -119,7 +111,6 @@
   .declined, .unable { color: var(--danger); }
   .answer { color: var(--px-gold); }
   .deal { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
-  .card { display: inline-flex; align-items: center; gap: 3px; font-size: var(--small); }
   .for { width: 9px; height: 10px; margin: 0 2px; background: var(--muted); clip-path: polygon(0 35%, 50% 35%, 50% 0, 100% 50%, 50% 100%, 50% 65%, 0 65%); }
   .chevron { grid-column: 4; grid-row: 1 / 3; width: 10px; height: 6px; background: var(--muted); clip-path: polygon(0 0, 100% 0, 50% 100%); rotate: -90deg; }
   [aria-expanded='true'] .chevron { rotate: 0deg; }
