@@ -3,6 +3,9 @@
 A pixel-art Catan-style game for **3–6 players**, built for the browser. Settle the island,
 trade resources, and race for victory against bots or friends online.
 
+> **Unofficial fan project.** Not affiliated with, endorsed by, or sponsored by CATAN GmbH or
+> CATAN Studio. CATAN is a trademark of its respective owner.
+
 ![A four-player game showing the island, roads, settlements, resource cards, and player standings](docs/screenshots/gameplay.png)
 
 ## Play your way
@@ -61,3 +64,10 @@ Install Playwright's Chromium browser before the first browser test: `pnpm exec 
 
 See [deployment and configuration](docs/deployment.md), [architecture and testing](docs/architecture.md),
 and [bot benchmark results](packages/game-engine/bench/README.md) for more detail.
+
+## License
+
+The source code is available under the [MIT License](LICENSE). The license does **not** cover the
+artwork: every image file in this repository, including the PNG sprites, portraits, scenes, app
+icons, and screenshots, is excluded, and no permission to reuse those images is granted. The MIT
+License also grants no rights to the CATAN name or trademarks.
