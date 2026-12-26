@@ -3,13 +3,14 @@
   import type { TradeSummary, TradeTone } from '$lib/game/tradeSummary';
   import PixelButton from '$lib/ui/PixelButton.svelte';
 
-  let { trade, summary, canAccept, onRespond, onConfirm, onCancel }: {
+  let { trade, summary, canAccept, onRespond, onConfirm, onCancel, onHide }: {
     trade: TradeOffer;
     summary: TradeSummary;
     canAccept: boolean;
     onRespond: (offerId: string, accept: boolean) => void;
     onConfirm: (offerId: string, partnerId: string) => void;
     onCancel: (offerId: string) => void;
+    onHide: () => void;
   } = $props();
 
   function status(playerId: string): { label: string; tone: TradeTone } {
@@ -49,8 +50,12 @@
     <p class="muted hint">Waiting for {summary.proposer?.name ?? 'the proposer'} to confirm.</p>
   {/if}
   <div class="actions">
-    <PixelButton primary disabled={!canAccept || summary.response === 'accepted'} onclick={() => onRespond(trade.id, true)}>Accept</PixelButton>
-    <PixelButton disabled={summary.response === 'declined'} onclick={() => onRespond(trade.id, false)}>Decline</PixelButton>
+    <PixelButton primary={summary.response !== 'declined'} disabled={!canAccept || summary.response === 'accepted'} onclick={() => onRespond(trade.id, true)}>Accept</PixelButton>
+    {#if summary.response === 'declined'}
+      <PixelButton primary onclick={onHide}>Hide</PixelButton>
+    {:else}
+      <PixelButton onclick={() => onRespond(trade.id, false)}>Decline</PixelButton>
+    {/if}
   </div>
 {/if}
 
