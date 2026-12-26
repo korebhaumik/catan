@@ -11,7 +11,7 @@
 
 <g style={pieceStyle(color)} aria-hidden="true" pointer-events="none">
   <g class:placing class:city>
-    <PixelSprite name={kind} scale={1.7} x={city ? -25 : -17} y={city ? -36 : -26} />
+    <g class:glow={!ghost}><PixelSprite name={kind} scale={1.7} x={city ? -25 : -17} y={city ? -36 : -26} /></g>
     {#if patterned}<path d={pieceMarks[color]} fill="var(--px-ink)" transform={city ? 'translate(-8 -12)' : 'translate(0 -15)'} />{/if}
     {#if !ghost}
       <path class="smoke" d="M0 1h2V0h3v2h2v3H1V4H0Z" fill="var(--px-foam)" transform={city ? 'translate(-20 -20)' : 'translate(8 -30)'} />
@@ -28,6 +28,8 @@
 </g>
 
 <style>
+  /* Only the still sprite is filtered, so the smoke and window animations never redraw the blur. */
+  .glow { filter: var(--piece-glow); }
   .placing { animation: drop 460ms steps(4, end) both; }
   .placing.city { animation: upgrade 520ms steps(9, end) both; }
   .smoke { animation: chimney 1.6s steps(4, end) infinite; }
@@ -35,7 +37,8 @@
   .sparkles { animation: chimney .6s 380ms steps(4, end) both; }
   .sparkles.late { animation-delay: 560ms; }
   @keyframes drop { from { translate: 0 -64px; opacity: 0; } 48% { translate: 0 0; opacity: 1; } 70% { translate: 0 -10px; } to { translate: 0 0; } }
-  @keyframes upgrade { from { clip-path: inset(100% 0 0) fill-box; } to { clip-path: inset(0) fill-box; } }
+  /* The negative insets leave room for the glow. */
+  @keyframes upgrade { from { clip-path: inset(100% -16px -16px) fill-box; } to { clip-path: inset(-16px) fill-box; } }
   @keyframes chimney { from { opacity: .65; } to { translate: 3px -8px; opacity: 0; } }
   @keyframes flicker { 70%, 100% { opacity: .25; } }
   :global([data-motion='reduced']) :is(.placing, .smoke, .window, .flag-tip, .sparkles) { animation: none; }

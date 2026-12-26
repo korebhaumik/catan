@@ -459,7 +459,7 @@
   .robber-spot:is(:hover, :focus-visible) use { fill: #f5ce7044; stroke-width: 6; stroke-dasharray: none; }
   .robber-spot use { animation: pixel-pulse 1.2s steps(2, end) infinite; }
   .robber, .harvest-light, .ambient { pointer-events: none; }
-  :global(.robber-idle) { animation: pixel-bob .8s steps(2, end) infinite; }
+  :global(.robber-idle) { filter: var(--robber-glow); animation: pixel-bob .8s steps(2, end) infinite; }
   /* The robber strides across the island in three bounds and lands with a violet shock. */
   .stride { animation: robber-stride 660ms steps(15, end) both; }
   .hop { animation: robber-bound 660ms steps(3, end) both; }
