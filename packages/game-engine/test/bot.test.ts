@@ -292,20 +292,21 @@ describe('competitive bot scenarios', () => {
     const state = network();
     state.board.buildings.A = { playerId: 'p0', kind: 'settlement' };
     turn(state, { wood: 1, wheat: 2, ore: 2 });
-    state.trade = {
+    const trade = {
       id: 'offer',
       proposer: 'p1',
       responses: {},
       offer: { ...emptyResources(), ore: 1 },
       request: { ...emptyResources(), wood: 1 },
     };
+    state.trades = [trade];
     state.players[1]!.resources.ore = 1;
     expect(legal(state)).toEqual({
       type: 'respondTrade',
       offerId: 'offer',
       accept: true,
     });
-    state.trade.offer = { ...emptyResources(), sheep: 1 };
+    trade.offer = { ...emptyResources(), sheep: 1 };
     state.players[1]!.resources.sheep = 1;
     expect(legal(state)).toEqual({
       type: 'respondTrade',

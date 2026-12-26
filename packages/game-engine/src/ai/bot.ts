@@ -4,6 +4,7 @@ import { emptyResources, resourceTotal } from '../model/resources';
 import { getLegalCommands, getPlayableDevCardIds } from '../engine/legal';
 import { bestBankRatio, getRoadCandidates, getSettlementCandidates } from '../rules/placement';
 import { discardAmountForHand } from '../rules/production';
+import { isTradeResponder } from '../rules/trade';
 import { calculatePublicVictoryPoints, calculateVictoryPoints } from '../rules/scoring';
 import { createRng, nextFloat } from '../rng';
 import {
@@ -182,9 +183,14 @@ export function chooseBotCommand(
   const production = playerProduction(state, playerId);
   const delay = (hand: ResourceMap) =>
     goal ? waitCost(state, playerId, hand, goal.cost, production) : 0;
-  const trade = state.trade;
-  if (trade && trade.proposer !== playerId && !trade.responses[playerId]) {
-    const accept = commands.find((c) => c.type === 'respondTrade' && c.accept);
+  // Answer one offer at a time. A completed trade reopens this bot's other acceptances, so each
+  // answer is judged against the hand it would really pay from.
+  const trade = state.trades.find((candidate) =>
+    isTradeResponder(state, candidate, playerId) && !candidate.responses[playerId]);
+  if (trade) {
+    const answer = (accept: boolean) => commands.find((c) =>
+      c.type === 'respondTrade' && c.offerId === trade.id && c.accept === accept) ?? null;
+    const accept = answer(true);
     const hand = { ...player.resources };
     for (const r of RESOURCES) hand[r] += trade.offer[r] - trade.request[r];
     // Demand progress toward our plan and avoid feeding a player on the verge of winning.
@@ -192,9 +198,7 @@ export function chooseBotCommand(
       delay(hand) < delay(player.resources) &&
       calculatePublicVictoryPoints(state, trade.proposer) < state.config.victoryPoints - 2 &&
       resourceTotal(trade.offer) >= resourceTotal(trade.request);
-    return accept && helps
-      ? accept
-      : (commands.find((c) => c.type === 'respondTrade' && !c.accept) ?? null);
+    return accept && helps ? accept : answer(false);
   }
   if (state.phase.playerId !== playerId) return null;
   if (state.turn.freeRoads > 0) {

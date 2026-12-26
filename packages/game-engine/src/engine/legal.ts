@@ -71,10 +71,14 @@ export function getLegalCommands(state: GameState, playerId: PlayerId): GameComm
     return commands;
   }
 
-  if (state.phase.kind === 'turn' && state.trade && isTradeResponder(state, playerId)) {
-    commands.push({ type: 'respondTrade', offerId: state.trade.id, accept: false });
-    if (canExecuteDomesticTrade(state, state.trade.offer, state.trade.request, state.trade.proposer, playerId)) {
-      commands.push({ type: 'respondTrade', offerId: state.trade.id, accept: true });
+  if (state.phase.kind === 'turn') {
+    for (const trade of state.trades) {
+      if (!isTradeResponder(state, trade, playerId)) continue;
+      commands.push({ type: 'respondTrade', offerId: trade.id, accept: false });
+      // Only the responder's own hand matters here. Whether the proposer can still pay stays private.
+      if (canAfford(player.resources, trade.request)) {
+        commands.push({ type: 'respondTrade', offerId: trade.id, accept: true });
+      }
     }
   }
 
@@ -151,15 +155,16 @@ export function getLegalCommands(state: GameState, playerId: PlayerId): GameComm
 }
 
 function pushProposerTradeCommands(state: GameState, playerId: PlayerId, commands: GameCommand[]): void {
-  const trade = state.trade;
-  if (!trade || trade.proposer !== playerId) return;
-  for (const player of state.players) {
-    if (trade.responses[player.id] === 'accepted' && isTradeResponder(state, player.id) &&
-      canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, player.id)) {
-      commands.push({ type: 'confirmTrade', offerId: trade.id, partnerId: player.id });
+  for (const trade of state.trades) {
+    if (trade.proposer !== playerId) continue;
+    for (const player of state.players) {
+      if (trade.responses[player.id] === 'accepted' && isTradeResponder(state, trade, player.id) &&
+        canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, player.id)) {
+        commands.push({ type: 'confirmTrade', offerId: trade.id, partnerId: player.id });
+      }
     }
+    commands.push({ type: 'cancelTrade', offerId: trade.id });
   }
-  commands.push({ type: 'cancelTrade', offerId: trade.id });
 }
 
 export function getLegalHints(state: GameState, viewerId: PlayerId | null): LegalHints {
@@ -225,7 +230,7 @@ export function getLegalHints(state: GameState, viewerId: PlayerId | null): Lega
     emptyHints.playableDevCardIds = getPlayableDevCardIds(state, viewerId);
   }
 
-  if (state.phase.kind === 'turn' && isTradeResponder(state, viewerId)) {
+  if (state.phase.kind === 'turn' && state.trades.some((trade) => isTradeResponder(state, trade, viewerId))) {
     emptyHints.canRespondToTrade = true;
   }
 

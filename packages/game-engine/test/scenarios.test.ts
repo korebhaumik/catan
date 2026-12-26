@@ -143,13 +143,13 @@ it('trades with the sixth seat while conserving the larger resource supply', () 
   const offered = applyCommand(state, 'p0', {
     type: 'offerTrade', offer: { ...emptyOffer(), wood: 1 }, request: { ...emptyOffer(), ore: 1 },
   });
-  if (!offered.ok || !offered.state.trade) throw new Error('Trade could not be offered');
+  if (!offered.ok || !offered.state.trades[0]) throw new Error('Trade could not be offered');
   const accepted = applyCommand(offered.state, 'p5', {
-    type: 'respondTrade', offerId: offered.state.trade.id, accept: true,
+    type: 'respondTrade', offerId: offered.state.trades[0].id, accept: true,
   });
   if (!accepted.ok) throw new Error(accepted.error.message);
   const confirmed = applyCommand(accepted.state, 'p0', {
-    type: 'confirmTrade', offerId: offered.state.trade.id, partnerId: 'p5',
+    type: 'confirmTrade', offerId: offered.state.trades[0].id, partnerId: 'p5',
   });
   if (!confirmed.ok) throw new Error(confirmed.error.message);
   expect(confirmed.state.players[0]?.resources).toEqual({ ...emptyOffer(), ore: 1 });
@@ -500,7 +500,7 @@ describe('trade and port scenarios', () => {
     expect(offered.ok).toBe(true);
     if (!offered.ok) return;
     state = structuredClone(offered.state);
-    const tradeId = state.trade?.id;
+    const tradeId = state.trades[0]?.id;
     expect(tradeId).toBeTruthy();
 
     const ownResponse = applyCommand(state, 'p0', {
@@ -518,8 +518,8 @@ describe('trade and port scenarios', () => {
     expect(declined.ok).toBe(true);
     if (!declined.ok) return;
     state = structuredClone(declined.state);
-    expect(state.trade?.responses.p1).toBe('declined');
-    expect(state.trade).not.toBeNull();
+    expect(state.trades[0]?.responses.p1).toBe('declined');
+    expect(state.trades).toHaveLength(1);
 
     const rejected = applyCommand(state, 'p2', {
       type: 'respondTrade',
@@ -527,14 +527,14 @@ describe('trade and port scenarios', () => {
       accept: false,
     });
     expect(rejected.ok).toBe(true);
-    if (rejected.ok) expect(rejected.state.trade).toBeNull();
+    if (rejected.ok) expect(rejected.state.trades).toEqual([]);
 
     const cancelled = applyCommand(state, 'p0', {
       type: 'cancelTrade',
       offerId: tradeId as string,
     });
     expect(cancelled.ok).toBe(true);
-    if (cancelled.ok) expect(cancelled.state.trade).toBeNull();
+    if (cancelled.ok) expect(cancelled.state.trades).toEqual([]);
 
     const accepted = applyCommand(
       structuredClone(offered.state),
@@ -545,7 +545,7 @@ describe('trade and port scenarios', () => {
     // Accepting only marks the responder as willing; no cards move yet.
     expect(accepted.state.players[0]?.resources.wood).toBe(2);
     expect(accepted.state.players[1]?.resources.ore).toBe(2);
-    expect(accepted.state.trade?.responses.p1).toBe('accepted');
+    expect(accepted.state.trades[0]?.responses.p1).toBe('accepted');
     const confirm = { type: 'confirmTrade', offerId: tradeId as string, partnerId: 'p1' } as const;
     expect(getLegalCommands(accepted.state, 'p0')).toContainEqual(confirm);
     expect(applyCommand(accepted.state, 'p1', confirm).ok).toBe(false);
@@ -556,7 +556,7 @@ describe('trade and port scenarios', () => {
     expect(confirmed.state.players[0]?.resources.ore).toBe(1);
     expect(confirmed.state.players[1]?.resources.wood).toBe(1);
     expect(confirmed.state.players[1]?.resources.ore).toBe(1);
-    expect(confirmed.state.trade).toBeNull();
+    expect(confirmed.state.trades).toEqual([]);
     expect(confirmed.events.map((event) => event.type)).toContain('tradeCompleted');
   });
 
@@ -570,8 +570,8 @@ describe('trade and port scenarios', () => {
     const offered = applyCommand(state, 'p0', {
       type: 'offerTrade', offer: { ...emptyOffer(), wood: 1 }, request: { ...emptyOffer(), ore: 1 },
     });
-    if (!offered.ok || !offered.state.trade) throw new Error('Trade could not be offered');
-    const offerId = offered.state.trade.id;
+    if (!offered.ok || !offered.state.trades[0]) throw new Error('Trade could not be offered');
+    const offerId = offered.state.trades[0].id;
     const respond = (from: GameState, playerId: string, accept: boolean) => {
       const result = applyCommand(from, playerId, { type: 'respondTrade', offerId, accept });
       if (!result.ok) throw new Error(result.error.message);
@@ -580,7 +580,7 @@ describe('trade and port scenarios', () => {
     let current = respond(offered.state, 'p1', true);
     current = respond(current, 'p2', true);
     current = respond(current, 'p3', false);
-    expect(current.trade).not.toBeNull();
+    expect(current.trades).toHaveLength(1);
 
     const confirms = getLegalCommands(current, 'p0').filter((command) => command.type === 'confirmTrade');
     expect(confirms).toEqual([
@@ -599,7 +599,7 @@ describe('trade and port scenarios', () => {
     expect(confirmed.state.players[0]?.resources.ore).toBe(1);
     expect(confirmed.state.players[1]?.resources.ore).toBe(1);
     expect(confirmed.state.players[2]?.resources.wood).toBe(1);
-    expect(confirmed.state.trade).toBeNull();
+    expect(confirmed.state.trades).toEqual([]);
 
     // An accepter who can no longer pay is rejected at confirmation time.
     const broke = structuredClone(current);
@@ -637,8 +637,8 @@ describe('trade and port scenarios', () => {
     expect(applyCommand(disabled, 'p0', command).ok).toBe(false);
 
     const offered = applyCommand(state, 'p0', command);
-    if (!offered.ok || !offered.state.trade) throw new Error('Expected a trade offer');
-    const offerId = offered.state.trade.id;
+    if (!offered.ok || !offered.state.trades[0]) throw new Error('Expected a trade offer');
+    const offerId = offered.state.trades[0].id;
     const accept = { type: 'respondTrade', offerId, accept: true } as const;
     expect(getLegalCommands(offered.state, 'p2')).not.toContainEqual(accept);
     expect(applyCommand(offered.state, 'p2', accept).ok).toBe(false);
@@ -647,18 +647,18 @@ describe('trade and port scenarios', () => {
 
     const decline = applyCommand(offered.state, 'p1', { ...accept, accept: false });
     if (!decline.ok) throw new Error('Expected the bot to be able to decline');
-    expect(decline.state.trade).toBeNull();
+    expect(decline.state.trades).toEqual([]);
     expect(chooseBotCommand(decline.state, 'p1')?.type).toBe('endTurn');
     expect(getLegalCommands(offered.state, 'p0')).toContainEqual({ type: 'cancelTrade', offerId });
 
     const accepted = applyCommand(offered.state, 'p1', accept);
     if (!accepted.ok) throw new Error('Expected the bot to be able to accept');
-    expect(accepted.state.trade?.responses.p1).toBe('accepted');
+    expect(accepted.state.trades[0]?.responses.p1).toBe('accepted');
     const confirmed = applyCommand(accepted.state, 'p0', { type: 'confirmTrade', offerId, partnerId: 'p1' });
     if (!confirmed.ok) throw new Error(confirmed.error.message);
     expect(confirmed.state.players[0]?.resources.ore).toBe(1);
     expect(confirmed.state.players[1]?.resources.wood).toBe(1);
     expect(confirmed.state.turn.playerId).toBe('p1');
-    expect(confirmed.state.trade).toBeNull();
+    expect(confirmed.state.trades).toEqual([]);
   });
 });

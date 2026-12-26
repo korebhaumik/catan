@@ -23,6 +23,13 @@
 - **Rule choices.** Active domestic trade offers are cleared when a 7 is rolled, and trade responses
   are only legal during the `turn` phase. Both are deliberate simplifications documented in the
   engine tests.
+- **Open trades.** `GameState.trades` holds every open offer. Current games let each player keep
+  three (`maxOpenTrades`); older replays, which lack the setting, keep one offer for the whole table.
+  Answers, confirmations and cancellations name an offer, and ended offers are refused. Several offers
+  may promise the same cards. When one completes, the others stay open and only their proposer is told
+  that the cards are gone. An acceptance is dropped whenever that player's hand changes, so it always
+  matches the hand it was made from; the rule never looks at what they can still pay. The view also
+  sends the oldest offer as `trade` for browser tabs loaded before `trades` existed.
 - **Core rules covered.** Setup snake order and starting resources, dice production and bank
   scarcity, roads/settlements/cities, robber, discard, steal, friendly robber, maritime and domestic
   trade, development cards, largest army, longest road (including cuts), victory points and

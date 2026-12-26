@@ -112,9 +112,9 @@ describe('card flights', () => {
     const state = game();
     give(state, 'me', { wood: 1 });
     give(state, 'ada', { ore: 1 });
-    state.trade = { id: 't', proposer: 'me', offer: { ...NONE, wood: 1 }, request: { ...NONE, ore: 1 }, responses: {} };
+    state.trades = [{ id: 't', proposer: 'me', offer: { ...NONE, wood: 1 }, request: { ...NONE, ore: 1 }, responses: {} }];
     expect(play(state, 'me', 'ada', { type: 'respondTrade', offerId: 't', accept: true })).toEqual([]);
-    state.trade.responses.ada = 'accepted';
+    state.trades[0]!.responses.ada = 'accepted';
     expect(play(state, 'me', 'me', { type: 'confirmTrade', offerId: 't', partnerId: 'ada' })).toMatchObject([
       { face: 'wood', from: 'hand:wood', to: 'player:ada' },
       { face: 'ore', from: 'player:ada', to: 'hand:ore' },

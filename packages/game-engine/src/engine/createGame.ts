@@ -85,7 +85,7 @@ export function createGame(options: CreateGameOptions): GameState {
       step: 'settlement',
       lastSettlement: null,
     },
-    trade: null,
+    trades: [],
     awards: { longestRoad: null, largestArmy: null },
     winnerId: null,
     lastDice: null,

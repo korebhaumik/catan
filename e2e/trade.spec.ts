@@ -122,7 +122,7 @@ test('settler offers step between giving and getting and show the deal before se
   await expect(dialog.locator('.side li')).toHaveText(['1', '1']);
   await submit.click();
   await expect(dialog).toBeHidden();
-  expect(game.state().trade).toMatchObject({ offer: { sheep: 1, wheat: 0 }, request: { ore: 1 } });
+  expect(game.state().trades).toMatchObject([{ offer: { sheep: 1, wheat: 0 }, request: { ore: 1 } }]);
 });
 
 test('the bank opens on an exchange the hand can pay for', async ({ page }) => {

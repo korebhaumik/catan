@@ -31,7 +31,7 @@
   import PlayerStrip from './PlayerStrip.svelte';
   import Hand from './Hand.svelte';
   import TradePanel from './TradePanel.svelte';
-  import ActiveTrade from './ActiveTrade.svelte';
+  import TradeTray from './TradeTray.svelte';
   import EventLog from './EventLog.svelte';
   import DiscardModal from './DiscardModal.svelte';
   import GameOverModal from './GameOverModal.svelte';
@@ -53,7 +53,6 @@
   let mode = $state<'idle' | 'settlement' | 'road' | 'city' | 'robber'>('idle');
   let devModal = $state<'yearOfPlenty' | 'monopoly' | null>(null);
   let tradeOpen = $state(false);
-  let tradePopup: HTMLElement | undefined = $state();
   let deskOpen = $state(true);
   let drawer = $state<'settlers' | 'journal' | null>(null);
   let highlightedPlayerId = $state<PlayerId | null>(null);
@@ -137,8 +136,17 @@
     devModal = null;
   });
   $effect(() => {
-    if (forced || view?.trade) tradeOpen = false;
-    if (forced) drawer = null;
+    if (!forced) return;
+    tradeOpen = false;
+    drawer = null;
+  });
+  // Sending an offer closes the harbor; a rejected one leaves it open with the error.
+  // An offer that ends must not close a draft of the next one.
+  let ownTrades: string[] = [];
+  $effect(() => {
+    const ids = view?.trades.filter((trade) => trade.proposer === view.viewerId).map(({ id }) => id) ?? [];
+    if (ids.some((id) => !ownTrades.includes(id))) tradeOpen = false;
+    ownTrades = ids;
   });
 
   let seenGame: string | undefined;
@@ -480,13 +488,11 @@
             {#if view.bank}<BankInventory bank={view.bank} devCardsRemaining={view.devCardsRemaining} />{/if}
           {/if}
         </aside>
-        {#if view.trade && !forced}
-          <aside class="trade-popup plate" aria-label="Active trade" tabindex="-1" bind:this={tradePopup}>
-            <ActiveTrade {view} trade={view.trade}
-              onRespond={(offerId, accept) => session.send({ type: 'respondTrade', offerId, accept })}
-              onConfirm={(offerId, partnerId) => session.send({ type: 'confirmTrade', offerId, partnerId })}
-              onCancel={(offerId) => session.send({ type: 'cancelTrade', offerId })} />
-          </aside>
+        {#if view.trades.length && !forced}
+          <TradeTray {view}
+            onRespond={(offerId, accept) => session.send({ type: 'respondTrade', offerId, accept })}
+            onConfirm={(offerId, partnerId) => session.send({ type: 'confirmTrade', offerId, partnerId })}
+            onCancel={(offerId) => session.send({ type: 'cancelTrade', offerId })} />
         {/if}
       </div>
 
@@ -498,10 +504,7 @@
             onEndTurn={() => session.send({ type: 'endTurn' })}
             onBuild={(kind) => mode = mode === kind ? 'idle' : kind}
             onBuyDev={() => session.send({ type: 'buyDevCard' })}
-            onTrade={() => {
-              if (view.trade) tradePopup?.focus();
-              else tradeOpen = true;
-            }} />
+            onTrade={() => tradeOpen = true} />
         </div>
       {/if}
     </main>
@@ -541,7 +544,7 @@
     </PixelModal>
   {/if}
 
-  {#if tradeOpen && !forced && !view.trade}
+  {#if tradeOpen && !forced}
     <PixelModal title="Trade harbor" icon="ship" onClose={() => tradeOpen = false}>
       {#snippet actions()}
         {#if session.turnDeadline != null}<TurnClock step={clockStep} deadline={session.turnDeadline} />{/if}
@@ -605,7 +608,7 @@
   /* Its children sit directly on the table grid, over the map. Empty space between them stays draggable. */
   main { display: contents; }
   .top, .stage, .left, .right, .dock, .narrow-bar, .review-bar { position: relative; z-index: var(--z-controls); pointer-events: none; }
-  .top > *, .left > :global(*), .right > *, .dock > :global(*), .narrow-bar > :global(*), .review-bar > :global(*), .notice { pointer-events: auto; }
+  .top > *, .left > :global(*), .right > :global(*), .dock > :global(*), .narrow-bar > :global(*), .review-bar > :global(*), .notice { pointer-events: auto; }
 
   .rim { position: absolute; inset: 0; z-index: 3; pointer-events: none; box-shadow: inset 0 0 0 4px var(--px-ink), inset 0 0 0 8px var(--px-piece); animation: rim-in 480ms steps(6, end); }
   .rim.mine { box-shadow: inset 0 0 0 4px var(--px-ink), inset 0 0 0 8px var(--px-gold), inset 0 0 70px 0 #f5ce7033; }
@@ -660,8 +663,6 @@
   .desk-toggle:hover { --plate: var(--panel-3); }
   .chevron { margin-left: auto; width: 10px; height: 6px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); }
   [aria-expanded='false'] .chevron { rotate: -90deg; }
-  .trade-popup { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 12px; --plate: var(--panel-2); animation: hail 420ms steps(7, end); }
-  @keyframes hail { from { translate: 60px 0; opacity: 0; } 60% { translate: -8px 0; opacity: 1; } }
 
   .dock { grid-area: dock; display: flex; flex-wrap: wrap-reverse; align-items: flex-end; justify-content: space-between; gap: 14px 24px; min-width: 0; }
   /* Spans the side rails too, so it lines up with the map, which is centered on the window. */

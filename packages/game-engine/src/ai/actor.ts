@@ -4,9 +4,9 @@ import { isTradeResponder } from '../rules/trade';
 // Select an actor without scheduling it or consuming the game RNG. Both local
 // and online sessions own their timers and call the same bot policy afterwards.
 export function nextBotActor(
-  state: Pick<GameState, 'phase' | 'players' | 'trade' | 'turn'>,
+  state: Pick<GameState, 'phase' | 'players' | 'trades' | 'turn'>,
 ): PlayerId | null {
-  const { phase, players, trade } = state;
+  const { phase, players, trades } = state;
   switch (phase.kind) {
     case 'gameOver':
       return null;
@@ -22,9 +22,9 @@ export function nextBotActor(
       return player?.isBot ? player.id : null;
     }
     case 'turn': {
-      if (trade) {
+      for (const trade of trades) {
         const responder = players.find((player) =>
-          player.isBot && isTradeResponder(state, player.id) && trade.responses[player.id] === undefined,
+          player.isBot && isTradeResponder(state, trade, player.id) && trade.responses[player.id] === undefined,
         );
         if (responder) return responder.id;
       }

@@ -91,7 +91,7 @@ function chooseMonopolyResource(state: GameState, playerId: PlayerId): Resource 
 }
 
 function chooseTradeResponse(state: GameState, playerId: PlayerId): GameCommand | null {
-  const trade = state.trade;
+  const trade = state.trades[0];
   if (!trade || trade.proposer === playerId) return null;
   const commands = getLegalCommands(state, playerId);
   const accept = commands.find(
@@ -149,7 +149,7 @@ export function chooseBotCommand(
 
   if (state.phase.kind !== 'turn') return null;
 
-  if (state.trade && state.trade.proposer !== playerId && !state.trade.responses[playerId]) {
+  if (state.trades[0] && state.trades[0].proposer !== playerId && !state.trades[0].responses[playerId]) {
     const response = chooseTradeResponse(state, playerId);
     if (response) return response;
   }

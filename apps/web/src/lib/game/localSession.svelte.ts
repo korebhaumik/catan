@@ -6,6 +6,7 @@ import {
   DEFAULT_ROLL_SECONDS,
   DEFAULT_TABLE_SIZE,
   expiredTurnMove,
+  MAX_OPEN_TRADES,
   nextBotActor,
   nextTurnClock,
   PORTRAIT_COLORS,
@@ -161,6 +162,7 @@ export class LocalGameSession implements GameSession {
         ...(this.setup.mapId ? { mapId: this.setup.mapId } : {}),
         allowOffersToActiveBot: true,
         closeDeclinedTrades: true,
+        maxOpenTrades: MAX_OPEN_TRADES,
       },
       players: [
         { id: this.humanId, name: humanName, color },

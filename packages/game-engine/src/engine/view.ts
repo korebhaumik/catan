@@ -85,7 +85,8 @@ export function toView(state: GameState, viewerId: PlayerId | null, options: Vie
     turn: state.turn,
     turnNumber: state.turnNumber,
     phase: state.phase,
-    trade: state.trade,
+    trades: state.trades,
+    trade: state.trades[0] ?? null,
     awards: state.awards,
     lastDice: state.lastDice,
     log: (options.logLimit === undefined ? state.log : state.log.slice(-options.logLimit))
