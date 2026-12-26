@@ -663,7 +663,8 @@
   @keyframes hail { from { translate: 60px 0; opacity: 0; } 60% { translate: -8px 0; opacity: 1; } }
 
   .dock { grid-area: dock; display: flex; flex-wrap: wrap-reverse; align-items: flex-end; justify-content: space-between; gap: 14px 24px; min-width: 0; }
-  .review-bar { grid-area: dock; justify-self: center; display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 10px 14px; }
+  /* Spans the side rails too, so it lines up with the map, which is centered on the window. */
+  .review-bar { grid-area: dock; grid-column: 1 / -1; justify-self: center; display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 10px 14px; }
   .review-summary { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .review-summary > div { min-width: 0; }
   .review-summary strong, .review-summary span { display: block; line-height: 1.3; overflow-wrap: anywhere; }

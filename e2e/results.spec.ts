@@ -76,6 +76,9 @@ test('final results show match stats and can be reopened after reviewing the rea
   await expect(board).toHaveAttribute('viewBox', zoomed!);
 
   await page.setViewportSize({ width: 1280, height: 900 });
+  const bar = (await page.locator('.review-bar').boundingBox())!;
+  expect(Math.abs(bar.x + bar.width / 2 - 640)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: testInfo.outputPath('desktop-board-review.png'), animations: 'disabled' });
   await review.click();
   await results.getByRole('button', { name: 'Overview' }).click();
   await results.screenshot({ path: testInfo.outputPath('desktop-overview.png'), animations: 'disabled' });
