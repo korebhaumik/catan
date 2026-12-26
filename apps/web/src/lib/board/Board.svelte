@@ -53,6 +53,14 @@
     return { x: map.vertices[id].x * radius, y: map.vertices[id].y * radius };
   }
 
+  /** Where other roads lead from each end of this one, so the art can join them cleanly. */
+  function roadJoins(edgeId: EdgeId) {
+    const from = (vertexId: VertexId) => map.vertices[vertexId].edges
+      .filter((id) => id !== edgeId && board.roads[id])
+      .map((id) => position(map.edges[id].v1 === vertexId ? map.edges[id].v2 : map.edges[id].v1));
+    return { a: from(map.edges[edgeId].v1), b: from(map.edges[edgeId].v2) };
+  }
+
   const portVertices = new Set(map.ports.flatMap((port) => port.vertices));
 
   function activate(event: KeyboardEvent, action: () => void) {
@@ -287,7 +295,7 @@
             <line class="presence-road" x1={a.x} y1={a.y} x2={b.x} y2={b.y} aria-hidden="true" />
           {/if}
           <PixelSpan {a} {b} kind="road" placing={built?.data?.edgeId === edgeId}
-            patterned={settings.patterns} pattern={roadPatterns[color]} />
+            patterned={settings.patterns} pattern={roadPatterns[color]} joins={roadJoins(edgeId)} />
         </g>
       {/each}
 
@@ -371,7 +379,7 @@
           onclick={(event) => clicked(event, () => onEdge(edgeId))} onkeydown={(event) => activate(event, () => onEdge(edgeId))}>
           <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" stroke-width="26" />
           <line class="road-dots" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
-          <g class="road-preview"><PixelSpan {a} {b} kind="road" patterned={settings.patterns} pattern={roadPatterns[myColor]} /></g>
+          <g class="road-preview"><PixelSpan {a} {b} kind="road" patterned={settings.patterns} pattern={roadPatterns[myColor]} joins={roadJoins(edgeId)} /></g>
         </g>
       {/each}
 
