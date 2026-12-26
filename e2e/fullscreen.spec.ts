@@ -92,3 +92,31 @@ test('port signs show the card they trade and stay readable on a phone', async (
   await expect(any).toHaveCount(4);
   await expect(any.locator('image')).toHaveCount(0);
 });
+
+test.describe('phone nameplate', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const scale of ['compact', 'extra-large']) {
+    test(`matches the buttons beside it and holds its text at ${scale} scale`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem('catan.ui', JSON.stringify({ scale: value })), scale);
+      await page.goto('/play?name=Player&seed=nameplate');
+      const plate = page.locator('.lead');
+      const button = page.locator('.header-icons .btn').first();
+      await expect(plate).toContainText('Setup / Round 1');
+      for (const [width, height] of [[320, 700], [390, 844], [844, 390]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(async () => {
+          const [a, b] = [(await plate.boundingBox())!, (await button.boundingBox())!];
+          return Math.max(Math.abs(a.height - b.height), Math.abs(a.y - b.y));
+        }).toBeLessThanOrEqual(1.5);
+        const spill = await plate.evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node.querySelector('.chip-accent')!);
+          const text = range.getBoundingClientRect(), box = node.getBoundingClientRect();
+          return Math.max(text.right - box.right, box.top - text.top, text.bottom - box.bottom);
+        });
+        expect(spill).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+});
