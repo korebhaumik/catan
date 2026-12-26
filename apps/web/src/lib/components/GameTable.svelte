@@ -53,6 +53,8 @@
   let mode = $state<'idle' | 'settlement' | 'road' | 'city' | 'robber'>('idle');
   let devModal = $state<'yearOfPlenty' | 'monopoly' | null>(null);
   let tradeOpen = $state(false);
+  // Kept here because the tray leaves the screen during the robber.
+  let hiddenTrades = $state.raw<string[]>([]);
   let deskOpen = $state(true);
   let drawer = $state<'settlers' | 'journal' | null>(null);
   let highlightedPlayerId = $state<PlayerId | null>(null);
@@ -489,7 +491,7 @@
           {/if}
         </aside>
         {#if view.trades.length && !forced}
-          <TradeTray {view}
+          <TradeTray {view} bind:hidden={hiddenTrades}
             onRespond={(offerId, accept) => session.send({ type: 'respondTrade', offerId, accept })}
             onConfirm={(offerId, partnerId) => session.send({ type: 'confirmTrade', offerId, partnerId })}
             onCancel={(offerId) => session.send({ type: 'cancelTrade', offerId })} />

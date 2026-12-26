@@ -42,10 +42,11 @@ export function summarizeTrade(view: GameView, trade: TradeOffer): TradeSummary 
     return { label: accepted ? `${accepted} accepted` : 'Waiting', tone: accepted ? 'accepted' : 'waiting' };
   }
 
+  const needsViewer = own ? partners.length > 0 : canRespond && response === undefined;
   return {
     own, responders, partners, canRespond, response, unpayable,
     proposer: view.players.find((player) => player.id === trade.proposer),
-    needsViewer: own ? partners.length > 0 : canRespond && response === undefined,
+    needsViewer,
     status: status(),
   };
 }
