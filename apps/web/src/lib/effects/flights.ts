@@ -90,8 +90,8 @@ export function planFlights(events: readonly GameEvent[], before: GameView, afte
       }
       // Cards move when the proposer picks a partner; the event belongs to that partner.
       case 'tradeCompleted': {
-        const trade = before.trade;
-        if (!trade || trade.id !== event.data?.tradeId) break;
+        const trade = before.trades.find(({ id }) => id === event.data?.tradeId);
+        if (!trade) break;
         sendAll(trade.offer, (resource) => hold(trade.proposer, resource), (resource) => hold(actor, resource));
         sendAll(trade.request, (resource) => hold(actor, resource), (resource) => hold(trade.proposer, resource));
         break;

@@ -71,7 +71,7 @@
     <div class="slot">
       <button type="button" class="tile plate" onclick={onTrade} title="Trade with players or at the harbor">
         <span class="art"><PixelSprite name="monopoly" scale={1.8} /></span>
-        <span class="label">Trade{view.trade ? ' •' : ''}</span>
+        <span class="label">Trade{#if view.trades.length}<span aria-hidden="true">{` · ${view.trades.length}`}</span>{/if}</span>
       </button>
     </div>
   </div>

@@ -44,6 +44,7 @@ import {
 import {
   canExecuteDomesticTrade,
   canOfferToActiveBot,
+  canOpenTrade,
   executeBankTrade,
   executeDomesticTrade,
   isTradeResponder,
@@ -112,6 +113,7 @@ function finishGame(state: GameState, winnerId: PlayerId): void {
   if (state.phase.kind === 'gameOver') return;
   state.winnerId = winnerId;
   state.phase = { kind: 'gameOver', winnerId };
+  state.trades = [];
   const winner = state.players.find((player) => player.id === winnerId);
   emit(state, 'gameWon', `${winner?.name ?? 'A player'} wins the game!`, winnerId, {
     winnerId,
@@ -285,7 +287,7 @@ function applyRollDice(state: GameState, actorId: PlayerId): void {
   });
 
   if (total === 7) {
-    state.trade = null;
+    state.trades = [];
     const pending: Record<PlayerId, number> = {};
     for (const candidate of state.players) {
       const amount = discardAmountForHand(state, candidate.id);
@@ -459,8 +461,16 @@ function applyOfferTrade(
     ruleError('WRONG_PHASE', 'You must roll before trading');
   }
   if (!state.config.allowDomesticTrade) ruleError('INVALID_COMMAND', 'Domestic trading is disabled');
-  if (state.trade) ruleError('TRADE_INVALID', 'There is already an active trade offer');
+  if (!canOpenTrade(state, actorId)) {
+    ruleError('TRADE_INVALID', state.config.maxOpenTrades === undefined
+      ? 'There is already an active trade offer'
+      : `You can have ${state.config.maxOpenTrades} open trade offers at a time`);
+  }
   validateTradeMaps(offer, request);
+  if (state.trades.some((open) => open.proposer === actorId &&
+    RESOURCES.every((resource) => open.offer[resource] === offer[resource] && open.request[resource] === request[resource]))) {
+    ruleError('TRADE_INVALID', 'You already have this offer open');
+  }
   if (!hasResources(player.resources, offer)) {
     ruleError('INSUFFICIENT_RESOURCES', 'You do not have the resources you offered');
   }
@@ -471,12 +481,37 @@ function applyOfferTrade(
     request: { ...request },
     responses: {},
   };
-  state.trade = trade;
+  state.trades.push(trade);
   emit(state, 'tradeOffered', `${player.name} offered a trade`, actorId, {
     tradeId: trade.id,
     offer,
     request,
   });
+}
+
+function findTrade(state: GameState, offerId: string): TradeOffer {
+  const trade = state.trades.find((candidate) => candidate.id === offerId);
+  if (!trade) ruleError('TRADE_INVALID', 'That trade offer is no longer active');
+  return trade;
+}
+
+function removeTrade(state: GameState, offerId: string): void {
+  state.trades = state.trades.filter((trade) => trade.id !== offerId);
+}
+
+/**
+ * Accepting is a promise made from the hand a player held at that moment. Once the hand changes, ask
+ * again. The rule never looks at what they can still pay, so it says nothing about hidden cards.
+ */
+function reopenAcceptances(before: GameState, state: GameState): void {
+  if (state.config.maxOpenTrades === undefined) return;
+  for (const player of state.players) {
+    const held = before.players.find((candidate) => candidate.id === player.id)?.resources;
+    if (held && RESOURCES.every((resource) => held[resource] === player.resources[resource])) continue;
+    for (const trade of state.trades) {
+      if (trade.responses[player.id] === 'accepted') delete trade.responses[player.id];
+    }
+  }
 }
 
 function applyRespondTrade(
@@ -486,17 +521,17 @@ function applyRespondTrade(
   accept: boolean,
 ): void {
   if (state.phase.kind !== 'turn') ruleError('WRONG_PHASE', 'Trades can only be answered during a turn');
-  const trade = state.trade;
-  if (!trade || trade.id !== offerId) ruleError('TRADE_INVALID', 'That trade offer is no longer active');
+  const trade = findTrade(state, offerId);
   if (trade.proposer === actorId) ruleError('TRADE_INVALID', 'You cannot respond to your own trade');
-  if (!isTradeResponder(state, actorId)) {
+  if (!isTradeResponder(state, trade, actorId)) {
     ruleError('TRADE_INVALID', 'Only the active player can respond to this offer');
   }
   const responder = getPlayer(state, actorId);
   if (accept) {
     // Accepting only marks the responder as willing; the proposer chooses a partner with confirmTrade.
-    if (!canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, actorId)) {
-      ruleError('TRADE_INVALID', 'One side can no longer afford the trade');
+    // Never report whether the proposer can still pay: that would reveal their hand.
+    if (!canAfford(responder.resources, trade.request)) {
+      ruleError('INSUFFICIENT_RESOURCES', 'You do not have the requested resources');
     }
     trade.responses[actorId] = 'accepted';
     emit(state, 'tradeAccepted', `${responder.name} accepted the trade`, actorId, {
@@ -508,9 +543,9 @@ function applyRespondTrade(
       tradeId: trade.id,
     });
     if (state.config.closeDeclinedTrades && state.players.every((player) =>
-      !isTradeResponder(state, player.id) || trade.responses[player.id] === 'declined',
+      !isTradeResponder(state, trade, player.id) || trade.responses[player.id] === 'declined',
     )) {
-      state.trade = null;
+      removeTrade(state, trade.id);
     }
   }
 }
@@ -522,17 +557,16 @@ function applyConfirmTrade(
   partnerId: PlayerId,
 ): void {
   if (state.phase.kind !== 'turn') ruleError('WRONG_PHASE', 'Trades can only be completed during a turn');
-  const trade = state.trade;
-  if (!trade || trade.id !== offerId) ruleError('TRADE_INVALID', 'That trade offer is no longer active');
+  const trade = findTrade(state, offerId);
   if (trade.proposer !== actorId) ruleError('TRADE_INVALID', 'Only the proposer can choose a trade partner');
-  if (!isTradeResponder(state, partnerId) || trade.responses[partnerId] !== 'accepted') {
+  if (!isTradeResponder(state, trade, partnerId) || trade.responses[partnerId] !== 'accepted') {
     ruleError('TRADE_INVALID', 'That player has not accepted this trade');
   }
   if (!canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, partnerId)) {
     ruleError('TRADE_INVALID', 'One side can no longer afford the trade');
   }
   executeDomesticTrade(state, trade.offer, trade.request, trade.proposer, partnerId);
-  state.trade = null;
+  removeTrade(state, trade.id);
   const proposer = getPlayer(state, actorId);
   const partner = getPlayer(state, partnerId);
   // The event belongs to the partner so match statistics credit both sides as before.
@@ -543,10 +577,9 @@ function applyConfirmTrade(
 }
 
 function applyCancelTrade(state: GameState, actorId: PlayerId, offerId: string): void {
-  const trade = state.trade;
-  if (!trade || trade.id !== offerId) ruleError('TRADE_INVALID', 'That trade offer is no longer active');
+  const trade = findTrade(state, offerId);
   if (trade.proposer !== actorId) ruleError('TRADE_INVALID', 'Only the proposer can cancel this trade');
-  state.trade = null;
+  removeTrade(state, trade.id);
   emit(state, 'tradeCancelled', 'The trade offer was cancelled', actorId, { tradeId: offerId });
 }
 
@@ -636,7 +669,7 @@ function applyEndTurn(state: GameState, actorId: PlayerId): void {
   if (!next) ruleError('INVALID_COMMAND', 'No next player');
   const previous = getPlayer(state, actorId);
   emit(state, 'turnEnded', `${previous.name} ended their turn`, actorId);
-  state.trade = null;
+  state.trades = [];
   state.turnNumber += 1;
   state.turn = {
     playerId: next.id,
@@ -736,6 +769,7 @@ export function applyCommand(
   try {
     const next = produce(state, (draft) => {
       applyCommandInternal(draft, actorId, command);
+      reopenAcceptances(state, draft);
       assertInvariants(draft);
     });
     return { ok: true, state: next, events: next.log.slice(eventStart) };

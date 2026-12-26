@@ -1,8 +1,18 @@
-import type { GameState, PlayerId, Resource, ResourceMap } from '../model/types';
+import type { GameState, PlayerId, Resource, ResourceMap, TradeOffer } from '../model/types';
 import { RESOURCES } from '../model/types';
 import { addResources, canAfford, resourceTotal, subtractResources } from '../model/resources';
 import { bestBankRatio } from './placement';
 import { RuleError } from '../model/errors';
+
+/** Open offers each player may have in games played now. */
+export const MAX_OPEN_TRADES = 3;
+
+/** Whether this player has room for another open offer. */
+export function canOpenTrade(state: Pick<GameState, 'trades' | 'config'>, playerId: PlayerId): boolean {
+  const limit = state.config.maxOpenTrades;
+  if (limit === undefined) return state.trades.length === 0;
+  return state.trades.filter((trade) => trade.proposer === playerId).length < limit;
+}
 
 export function canOfferToActiveBot(
   state: Pick<GameState, 'phase' | 'config'> & { players: readonly { id: PlayerId; isBot: boolean }[] },
@@ -15,11 +25,11 @@ export function canOfferToActiveBot(
 }
 
 export function isTradeResponder(
-  state: Pick<GameState, 'trade' | 'turn'>,
+  state: Pick<GameState, 'turn'>,
+  trade: Pick<TradeOffer, 'proposer'>,
   playerId: PlayerId,
 ): boolean {
-  const trade = state.trade;
-  return !!trade && trade.proposer !== playerId &&
+  return trade.proposer !== playerId &&
     (trade.proposer === state.turn.playerId || playerId === state.turn.playerId);
 }
 

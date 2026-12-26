@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { RESOURCES, canOfferToActiveBot, emptyResources, hasResources, type GameView, type Resource, type ResourceMap } from '@catan/game-engine';
+  import { RESOURCES, canOfferToActiveBot, canOpenTrade, emptyResources, hasResources, type GameView, type Resource, type ResourceMap } from '@catan/game-engine';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import { resourceFaces } from '$lib/sprites/resourceFaces';
   import { resourceLabels } from '$lib/ui/presentation';
@@ -17,14 +17,15 @@
   let offer = $state<ResourceMap>(emptyResources());
   let request = $state<ResourceMap>(emptyResources());
 
-  const trade = $derived(view.trade);
+  const ownOffers = $derived(view.trades.filter((trade) => trade.proposer === view.viewerId).length);
+  const roomForOffer = $derived(!!view.viewerId && canOpenTrade(view, view.viewerId));
   const hand = $derived(view.me?.resources ?? emptyResources());
   const canUseBank = $derived(view.phase.kind === 'turn' && view.turn.playerId === view.viewerId &&
     (view.turn.hasRolled || view.config.allowTradeBeforeRoll));
   const activeBot = $derived(canOfferToActiveBot(view, view.viewerId)
     ? view.players.find((player) => player.id === view.turn.playerId)
     : undefined);
-  const canOffer = $derived((canUseBank || activeBot) && view.config.allowDomesticTrade && !trade &&
+  const canOffer = $derived((canUseBank || activeBot) && view.config.allowDomesticTrade && roomForOffer &&
     RESOURCES.some((resource) => offer[resource] > 0) && RESOURCES.some((resource) => request[resource] > 0) &&
     hasResources(hand, offer));
 
@@ -37,7 +38,7 @@
   let give = $state<Resource>(untrack(() => RESOURCES.find((resource) => hand[resource] >= ratios[resource]) ?? 'wood'));
   let receive = $state<Resource>(untrack(() => give === 'wheat' ? 'ore' : 'wheat'));
   const bankRatio = $derived(ratios[give]);
-  const canExchange = $derived(canUseBank && !trade && give !== receive && hand[give] >= bankRatio &&
+  const canExchange = $derived(canUseBank && give !== receive && hand[give] >= bankRatio &&
     (view.bank?.[receive] ?? 1) > 0 &&
     (!view.turn.hasRolled || view.legal.commands.some((command) =>
       command.type === 'maritimeTrade' && command.give === give && command.receive === receive)));
@@ -140,6 +141,11 @@
       {@render side('You get', deal.get)}
     </div>
     {#if tab === 'players'}
+      {#if !roomForOffer}
+        <p class="muted">{ownOffers ? `You have ${ownOffers} open ${ownOffers === 1 ? 'offer' : 'offers'}. Cancel one to make another.` : 'Another offer is still open.'}</p>
+      {:else if ownOffers}
+        <p class="muted">{ownOffers} of {view.config.maxOpenTrades} offers open. The same cards can back several offers.</p>
+      {/if}
       <PixelButton primary disabled={!canOffer} onclick={submit}>Offer trade</PixelButton>
     {:else}
       {#if bankHint}<p class="muted">{bankHint}</p>{/if}

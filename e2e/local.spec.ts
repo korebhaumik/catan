@@ -266,7 +266,7 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await page.clock.runFor(750);
   await expect(page.getByText('Ada accepted the trade')).toBeVisible();
   // Accepting leaves the offer open until the proposer picks a partner.
-  await expect(popup.getByText('Accepted')).toBeVisible();
+  await expect(popup.getByText('Accepted', { exact: true })).toBeVisible();
   const beforeConfirmation = await voices();
   await popup.getByRole('button', { name: 'Trade with Ada' }).click();
   await expect(popup).toBeHidden();

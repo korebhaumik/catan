@@ -35,11 +35,11 @@ describe('shared bot actor selection', () => {
   it('answers an active human offer once per bot in seat order', () => {
     const state = makeGame();
     state.phase = { kind: 'turn', ...state.turn };
-    state.trade = { id: 'offer', proposer: 'human', offer: emptyResources(), request: emptyResources(), responses: {} };
+    state.trades = [{ id: 'offer', proposer: 'human', offer: emptyResources(), request: emptyResources(), responses: {} }];
     expect(nextBotActor(state)).toBe('bot1');
-    state.trade.responses.bot1 = 'declined';
+    state.trades[0]!.responses.bot1 = 'declined';
     expect(nextBotActor(state)).toBe('bot2');
-    state.trade.responses.bot2 = 'declined';
+    state.trades[0]!.responses.bot2 = 'declined';
     expect(nextBotActor(state)).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe('shared bot actor selection', () => {
     const state = makeGame();
     state.turn.playerId = 'bot2';
     state.phase = { kind: 'turn', ...state.turn };
-    state.trade = { id: 'offer', proposer: 'human', offer: emptyResources(), request: emptyResources(), responses: {} };
+    state.trades = [{ id: 'offer', proposer: 'human', offer: emptyResources(), request: emptyResources(), responses: {} }];
     expect(nextBotActor(state)).toBe('bot2');
   });
 });

@@ -98,6 +98,8 @@ export interface GameConfig {
   allowOffersToActiveBot?: boolean;
   // Older replay configs leave declined offers open until the proposer cancels.
   closeDeclinedTrades?: boolean;
+  // Open offers each player may have. Missing on older replays: one offer for the whole table.
+  maxOpenTrades?: number;
   allowTradeBeforeRoll: boolean;
   discardLimit: number;
 }
@@ -203,7 +205,8 @@ export interface GameState {
   turnNumber: number;
   turn: TurnState;
   phase: Phase;
-  trade: TradeOffer | null;
+  /** Open offers, oldest first. */
+  trades: TradeOffer[];
   awards: Awards;
   winnerId: PlayerId | null;
   lastDice: [number, number] | null;
@@ -383,7 +386,10 @@ export interface GameView {
   turn: TurnState;
   turnNumber: number;
   phase: Phase;
-  trade: TradeOffer | null;
+  /** Open offers, oldest first. */
+  trades: TradeOffer[];
+  /** The oldest open offer, for browser tabs that predate `trades`. */
+  trade?: TradeOffer | null;
   awards: Awards;
   lastDice: [number, number] | null;
   log: GameEvent[];

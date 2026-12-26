@@ -329,7 +329,9 @@ export class RemoteSession implements GameSession {
         const previousSeq = this.view?.seq ?? -1;
         const wasPaused = this.pause?.paused ?? false;
         if (this.view && this.view.gameId !== message.view.gameId) this.replay = null;
-        this.view = message.view;
+        // A server that predates several open offers sends only `trade`.
+        this.view = message.view.trades ? message.view
+          : { ...message.view, trades: message.view.trade ? [message.view.trade] : [] };
         this.turnDeadline = message.turnDeadline ?? null;
         this.pause = message.pause ?? null;
         if (message.view.seq > previousSeq || (this.pause?.paused ?? false) !== wasPaused) this.error = null;

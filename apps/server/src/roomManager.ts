@@ -8,6 +8,7 @@ import {
   DEFAULT_ROBBER_SECONDS,
   DEFAULT_ROLL_SECONDS,
   expiredTurnMove,
+  MAX_OPEN_TRADES,
   nextBotActor,
   nextTurnClock,
   PORTRAIT_COLORS,
@@ -565,7 +566,12 @@ export class RoomManager {
       gameId: `game-${randomUUID()}`,
       seed: `${Date.now()}-${randomUUID()}`,
       ...(room.boardSeed ? { boardSeed: room.boardSeed } : {}),
-      config: { ...room.config, allowOffersToActiveBot: true, closeDeclinedTrades: true },
+      config: {
+        ...room.config,
+        allowOffersToActiveBot: true,
+        closeDeclinedTrades: true,
+        maxOpenTrades: MAX_OPEN_TRADES,
+      },
       players: gamePlayers,
     });
     room.status = 'playing';
