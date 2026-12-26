@@ -14,7 +14,7 @@ import {
   getRoadCandidates,
   getSettlementCandidates,
 } from '../rules/placement';
-import { canExecuteDomesticTrade, isTradeResponder } from '../rules/trade';
+import { canExecuteDomesticTrade, isTradeResponder, tradeTerms } from '../rules/trade';
 
 export function getPlayableDevCardIds(state: GameState, playerId: PlayerId): string[] {
   if (state.phase.kind !== 'turn' || state.phase.playerId !== playerId) return [];
@@ -76,7 +76,8 @@ export function getLegalCommands(state: GameState, playerId: PlayerId): GameComm
       if (!isTradeResponder(state, trade, playerId)) continue;
       commands.push({ type: 'respondTrade', offerId: trade.id, accept: false });
       // Only the responder's own hand matters here. Whether the proposer can still pay stays private.
-      if (canAfford(player.resources, trade.request)) {
+      // An offer with "any" cards needs the responder to name them, so it is not listed as one move.
+      if (!trade.any && canAfford(player.resources, trade.request)) {
         commands.push({ type: 'respondTrade', offerId: trade.id, accept: true });
       }
     }
@@ -158,9 +159,11 @@ function pushProposerTradeCommands(state: GameState, playerId: PlayerId, command
   for (const trade of state.trades) {
     if (trade.proposer !== playerId) continue;
     for (const player of state.players) {
-      if (trade.responses[player.id] === 'accepted' && isTradeResponder(state, trade, player.id) &&
-        canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, player.id)) {
-        commands.push({ type: 'confirmTrade', offerId: trade.id, partnerId: player.id });
+      if (trade.responses[player.id] !== 'accepted' || !isTradeResponder(state, trade, player.id)) continue;
+      const choice = trade.choices?.[player.id];
+      const { offer, request } = tradeTerms(trade, choice);
+      if (canExecuteDomesticTrade(state, offer, request, trade.proposer, player.id)) {
+        commands.push({ type: 'confirmTrade', offerId: trade.id, partnerId: player.id, ...(choice ? { choice } : {}) });
       }
     }
     commands.push({ type: 'cancelTrade', offerId: trade.id });

@@ -492,8 +492,8 @@
         </aside>
         {#if view.trades.length && !forced}
           <TradeTray {view} bind:hidden={hiddenTrades}
-            onRespond={(offerId, accept) => session.send({ type: 'respondTrade', offerId, accept })}
-            onConfirm={(offerId, partnerId) => session.send({ type: 'confirmTrade', offerId, partnerId })}
+            onRespond={(offerId, accept, choice) => session.send({ type: 'respondTrade', offerId, accept, ...(choice ? { choice } : {}) })}
+            onConfirm={(offerId, partnerId, choice) => session.send({ type: 'confirmTrade', offerId, partnerId, ...(choice ? { choice } : {}) })}
             onCancel={(offerId) => session.send({ type: 'cancelTrade', offerId })} />
         {/if}
       </div>
@@ -557,7 +557,7 @@
       {/snippet}
       <TradePanel {view} error={session.error}
         onMaritimeTrade={(give, receive) => session.send({ type: 'maritimeTrade', give, receive })}
-        onOfferTrade={(offer, request) => session.send({ type: 'offerTrade', offer, request })} />
+        onOfferTrade={(offer, request, any) => session.send({ type: 'offerTrade', offer, request, ...(any ? { any } : {}) })} />
     </PixelModal>
   {/if}
 

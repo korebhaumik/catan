@@ -6,6 +6,8 @@ export const resourceLabels: Record<Resource, string> = {
   wood: 'Lumber', brick: 'Brick', sheep: 'Wool', wheat: 'Grain', ore: 'Ore',
 };
 
+export const anyCardLabel = 'Any card';
+
 export const awardLabels = {
   longestRoad: { name: 'Longest Road', icon: 'longestRoad' },
   largestArmy: { name: 'Largest Army', icon: 'army' },

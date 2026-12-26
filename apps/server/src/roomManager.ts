@@ -571,6 +571,7 @@ export class RoomManager {
         allowOffersToActiveBot: true,
         closeDeclinedTrades: true,
         maxOpenTrades: MAX_OPEN_TRADES,
+        anyCardTrades: true,
       },
       players: gamePlayers,
     });

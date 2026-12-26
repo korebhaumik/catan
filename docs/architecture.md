@@ -30,6 +30,11 @@
   that the cards are gone. An acceptance is dropped whenever that player's hand changes, so it always
   matches the hand it was made from; the rule never looks at what they can still pay. The view also
   sends the oldest offer as `trade` for browser tabs loaded before `trades` existed.
+- **"Any card" offers.** An offer can leave cards open on one side ("?"). Whoever accepts names them,
+  and the proposer sees each answer before confirming one, so the engine only ever moves concrete
+  cards that both sides agreed to. The confirmation repeats the named cards and is refused if they have
+  changed since. Named cards hint at a hand, so the view sends them only to that player and the
+  proposer; asking for a card the proposer lacks is allowed and is never reported back.
 - **Core rules covered.** Setup snake order and starting resources, dice production and bank
   scarcity, roads/settlements/cities, robber, discard, steal, friendly robber, maritime and domestic
   trade, development cards, largest army, longest road (including cuts), victory points and

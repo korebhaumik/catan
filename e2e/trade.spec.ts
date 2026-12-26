@@ -39,7 +39,7 @@ for (const ratio of [4, 3, 2]) {
     await expect(dialog.getByText(`You need ${ratio === 3 ? 3 : 4} Ore and hold 0.`)).toBeVisible();
     await giveLumber.click();
     await dialog.getByRole('button', { name: 'Settlers', exact: true }).click();
-    await expect(dialog.locator('.net')).toHaveText(['−1', '0', '0', '+1', '0']);
+    await expect(dialog.locator('.net')).toHaveText(['−1', '0', '0', '+1', '0', '0']);
     await expect(dialog.getByRole('button', { name: 'Offer trade' })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Bank & ports' }).click();
     await submit.click();
@@ -86,7 +86,7 @@ for (const width of [1440, 390, 320]) {
       await dialog.getByRole('button', { name: tab, exact: true }).click();
       const rows = await dialog.locator('.rows li').evaluateAll((items) => items.map((row) =>
         [...row.querySelectorAll('button')].map((button) => button.getBoundingClientRect().x)));
-      expect(rows).toHaveLength(5);
+      expect(rows).toHaveLength(tab === 'Settlers' ? 6 : 5);
       for (const row of rows) expect(row).toEqual(rows[0]);
       // Text must stay inside its own column, clear of the rate and the step buttons.
       const spills = await dialog.locator('.rows .about').evaluateAll((items) =>
@@ -117,9 +117,9 @@ test('settler offers step between giving and getting and show the deal before se
   await giveWool.click();
   await giveWool.click();
   await expect(giveWool).toBeDisabled();
-  await expect(dialog.locator('.net')).toHaveText(['0', '0', '−2', '0', '+1']);
+  await expect(dialog.locator('.net')).toHaveText(['0', '0', '−2', '0', '+1', '0']);
   await dialog.getByRole('button', { name: 'Give one less Wool' }).click();
-  await expect(dialog.locator('.side li')).toHaveText(['1', '1']);
+  await expect(dialog.locator('.side .card')).toHaveText(['1', '1']);
   await submit.click();
   await expect(dialog).toBeHidden();
   expect(game.state().trades).toMatchObject([{ offer: { sheep: 1, wheat: 0 }, request: { ore: 1 } }]);

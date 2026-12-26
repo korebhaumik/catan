@@ -157,6 +157,69 @@ test('a hidden offer of your own returns when somebody accepts it', async ({ pag
   expect(game.state().players[0]!.resources.ore).toBe(1);
 });
 
+for (const [label, width, height] of [['desktop', 1440, 1000], ['phone', 390, 844]] as const) {
+  test(`an offer for any card shows what each settler would give on ${label}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const state = fixtureGame();
+    give(state, 'human', { wood: 1 });
+    give(state, 'ada', { ore: 1 });
+    give(state, 'boris', { wheat: 1 });
+    const game = await serveGame(page, state);
+    await page.getByRole('button', { name: 'Trade', exact: true }).click();
+    const harbor = page.getByRole('dialog', { name: 'Trade harbor' });
+    await harbor.getByRole('button', { name: 'Give Lumber' }).click();
+    // The only card is spoken for, so there is nothing left to give as "?".
+    await expect(harbor.getByRole('button', { name: 'Give any card' })).toBeDisabled();
+    await harbor.getByRole('button', { name: 'Get any card' }).click();
+    await expect(harbor.getByText('Each settler names the card they would give.')).toBeVisible();
+    await harbor.screenshot({ path: `/tmp/catan-any-harbor-${label}.png`, animations: 'disabled' });
+    await harbor.getByRole('button', { name: 'Offer trade' }).click();
+    await expect(harbor).toBeHidden();
+
+    const none = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+    const offerId = game.state().trades[0]!.id;
+    act(game, 'ada', { type: 'respondTrade', offerId, accept: true, choice: { ...none, ore: 1 } });
+    act(game, 'boris', { type: 'respondTrade', offerId, accept: true, choice: { ...none, wheat: 1 } });
+    const tray = page.getByRole('complementary', { name: 'Active trade' });
+    const answers = tray.getByRole('list', { name: 'Trade responses' }).getByRole('listitem');
+    await expect(answers.filter({ hasText: 'Ada' }).getByRole('img', { name: 'Ore' })).toBeVisible();
+    await expect(answers.filter({ hasText: 'Boris' }).getByRole('img', { name: 'Grain' })).toBeVisible();
+    await page.screenshot({ path: `/tmp/catan-any-answers-${label}.png`, animations: 'disabled' });
+    await tray.getByRole('button', { name: 'Trade with Boris' }).click();
+    await expect(tray).toBeHidden();
+    expect(game.state().players[0]!.resources).toMatchObject({ wood: 0, wheat: 1, ore: 0 });
+  });
+
+  test(`answering an offer of any card names the wanted card on ${label}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const state = fixtureGame();
+    state.turn.playerId = 'ada';
+    state.phase = { kind: 'turn', ...state.turn };
+    give(state, 'human', { ore: 1 });
+    give(state, 'ada', { wood: 1, sheep: 1 });
+    const game = await serveGame(page, state);
+    const none = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+    act(game, 'ada', { type: 'offerTrade', offer: none, request: { ...none, ore: 1 }, any: { side: 'offer', count: 1 } });
+    const tray = page.getByRole('complementary', { name: 'Active trade' });
+    const accept = tray.getByRole('button', { name: 'Accept' });
+    await expect(accept).toBeDisabled();
+    // A deal cannot swap ore for ore. Whether Ada holds the others is not given away.
+    await expect(tray.getByRole('button', { name: 'Ore', exact: true })).toBeDisabled();
+    for (const name of ['Lumber', 'Brick', 'Wool', 'Grain']) await expect(tray.getByRole('button', { name, exact: true })).toBeEnabled();
+    await tray.getByRole('button', { name: 'Brick', exact: true }).click();
+    await page.screenshot({ path: `/tmp/catan-any-choose-${label}.png`, animations: 'disabled' });
+    await accept.click();
+    await expect(tray.getByText('Waiting for Ada to confirm.')).toBeVisible();
+    // Changing one's mind before Ada confirms.
+    await tray.getByRole('button', { name: 'Wool', exact: true }).click();
+    await tray.getByRole('button', { name: 'Change' }).click();
+    await expect(tray.getByText('Waiting for Ada to confirm.')).toBeVisible();
+    act(game, 'ada', { type: 'confirmTrade', offerId: game.state().trades[0]!.id, partnerId: 'human', choice: { ...none, sheep: 1 } });
+    await expect(tray).toBeHidden();
+    expect(game.state().players[0]!.resources).toMatchObject({ sheep: 1, ore: 0 });
+  });
+}
+
 test('an offer that ends leaves the draft of the next one alone', async ({ page }) => {
   const state = fixtureGame();
   state.config.closeDeclinedTrades = true;

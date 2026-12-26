@@ -1,24 +1,29 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { RESOURCES, canOfferToActiveBot, canOpenTrade, emptyResources, hasResources, type GameView, type Resource, type ResourceMap } from '@catan/game-engine';
+  import { RESOURCES, canBackOffer, canOfferToActiveBot, canOpenTrade, emptyResources, resourceTotal, type AnyCards, type GameView, type Resource, type ResourceMap } from '@catan/game-engine';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
+  import TradeCards from './TradeCards.svelte';
   import { resourceFaces } from '$lib/sprites/resourceFaces';
-  import { resourceLabels } from '$lib/ui/presentation';
+  import { anyCardLabel, resourceLabels } from '$lib/ui/presentation';
   import PixelButton from '$lib/ui/PixelButton.svelte';
 
   let { view, error, onMaritimeTrade, onOfferTrade }: {
     view: GameView;
     error: string | null;
     onMaritimeTrade: (give: Resource, receive: Resource) => void;
-    onOfferTrade: (offer: ResourceMap, request: ResourceMap) => void;
+    onOfferTrade: (offer: ResourceMap, request: ResourceMap, any?: AnyCards) => void;
   } = $props();
 
   let tab = $state<'players' | 'bank'>('players');
   let offer = $state<ResourceMap>(emptyResources());
   let request = $state<ResourceMap>(emptyResources());
+  /** Cards left open as "?": below zero to give, above zero to get. */
+  let anyNet = $state(0);
 
   const ownOffers = $derived(view.trades.filter((trade) => trade.proposer === view.viewerId).length);
   const roomForOffer = $derived(!!view.viewerId && canOpenTrade(view, view.viewerId));
+  const any = $derived<AnyCards | undefined>(anyNet === 0 ? undefined
+    : { side: anyNet < 0 ? 'offer' : 'request', count: Math.abs(anyNet) });
   const hand = $derived(view.me?.resources ?? emptyResources());
   const canUseBank = $derived(view.phase.kind === 'turn' && view.turn.playerId === view.viewerId &&
     (view.turn.hasRolled || view.config.allowTradeBeforeRoll));
@@ -26,8 +31,11 @@
     ? view.players.find((player) => player.id === view.turn.playerId)
     : undefined);
   const canOffer = $derived((canUseBank || activeBot) && view.config.allowDomesticTrade && roomForOffer &&
-    RESOURCES.some((resource) => offer[resource] > 0) && RESOURCES.some((resource) => request[resource] > 0) &&
-    hasResources(hand, offer));
+    resourceTotal(offer) + Math.max(0, -anyNet) > 0 && resourceTotal(request) + Math.max(0, anyNet) > 0 &&
+    canBackOffer(hand, offer, any));
+
+  /** Cards in hand that no part of the draft has claimed yet. */
+  const cardsLeft = $derived(resourceTotal(hand) - resourceTotal(offer) - Math.max(0, -anyNet));
 
   const activePorts = $derived(Object.values(view.board.ports).filter((port) =>
     port.vertices.some((vertex) => view.board.buildings[vertex]?.playerId === view.viewerId)));
@@ -60,26 +68,24 @@
   function step(resource: Resource, direction: 'give' | 'get') {
     const [target, opposite] = direction === 'give' ? [offer, request] : [request, offer];
     if (opposite[resource] > 0) opposite[resource] -= 1;
-    else if (target[resource] < (direction === 'give' ? hand[resource] : 99)) target[resource] += 1;
+    else if (target[resource] < (direction === 'give' ? Math.min(hand[resource], offer[resource] + cardsLeft) : 99)) target[resource] += 1;
   }
 
   function submit() {
-    onOfferTrade({ ...offer }, { ...request });
+    onOfferTrade({ ...offer }, { ...request }, any);
+    anyNet = 0;
     offer = emptyResources();
     request = emptyResources();
   }
 </script>
 
-{#snippet side(label: string, resources: ResourceMap)}
+{#snippet side(label: string, resources: ResourceMap, open: number)}
   <div class="side">
     <span>{label}</span>
-    <ul>
-      {#each RESOURCES.filter((resource) => resources[resource] > 0) as resource (resource)}
-        <li><b>{resources[resource]}</b><PixelSprite name={resource} scale={1.6} label={resourceLabels[resource]} /></li>
-      {:else}
-        <li class="nothing">Nothing yet</li>
-      {/each}
-    </ul>
+    <div class="cards">
+      {#if resourceTotal(resources) + open > 0}<TradeCards {resources} any={open} scale={1.6} />
+      {:else}<span class="nothing">Nothing yet</span>{/if}
+    </div>
   </div>
 {/snippet}
 
@@ -117,7 +123,7 @@
         <div class="stepper">
           {#if tab === 'players'}
             <button type="button" aria-label={request[resource] ? `Ask for one less ${name}` : `Give ${name}`}
-              disabled={!request[resource] && offer[resource] >= hand[resource]} onclick={() => step(resource, 'give')}>−</button>
+              disabled={!request[resource] && (offer[resource] >= hand[resource] || cardsLeft < 1)} onclick={() => step(resource, 'give')}>−</button>
           {:else}
             <button type="button" aria-label={`Give ${name}`} aria-pressed={give === resource}
               onclick={() => give = resource}>−</button>
@@ -133,18 +139,34 @@
         </div>
       </li>
     {/each}
+    {#if tab === 'players' && view.config.anyCardTrades}
+      <li data-resource="any">
+        <span class="any-face"><PixelSprite name="anyCard" scale={2.8} /></span>
+        <div class="about"><b>{anyCardLabel}</b><small>They pick it</small></div>
+        <div class="stepper">
+          <button type="button" aria-label={anyNet > 0 ? 'Ask for one less of any card' : 'Give any card'}
+            disabled={anyNet <= 0 && cardsLeft < 1} onclick={() => anyNet -= 1}>−</button>
+          <span class="net" class:giving={anyNet < 0} class:getting={anyNet > 0}>{anyNet > 0 ? `+${anyNet}` : anyNet < 0 ? `−${-anyNet}` : 0}</span>
+          <button type="button" aria-label={anyNet < 0 ? 'Give one less of any card' : 'Get any card'}
+            disabled={anyNet >= 99} onclick={() => anyNet += 1}>+</button>
+        </div>
+      </li>
+    {/if}
   </ul>
 
   <div class="deal">
     <div class="sides">
-      {@render side('You give', deal.give)}
-      {@render side('You get', deal.get)}
+      {@render side('You give', deal.give, tab === 'players' ? Math.max(0, -anyNet) : 0)}
+      {@render side('You get', deal.get, tab === 'players' ? Math.max(0, anyNet) : 0)}
     </div>
     {#if tab === 'players'}
       {#if !roomForOffer}
         <p class="muted">{ownOffers ? `You have ${ownOffers} open ${ownOffers === 1 ? 'offer' : 'offers'}. Cancel one to make another.` : 'Another offer is still open.'}</p>
       {:else if ownOffers}
         <p class="muted">{ownOffers} of {view.config.maxOpenTrades} offers open. The same cards can back several offers.</p>
+      {/if}
+      {#if anyNet && roomForOffer}
+        <p class="muted">{anyNet < 0 ? 'Each settler names the card they want from you.' : 'Each settler names the card they would give.'} You confirm it before anything moves.</p>
       {/if}
       <PixelButton primary disabled={!canOffer} onclick={submit}>Offer trade</PixelButton>
     {:else}
@@ -169,6 +191,7 @@
   .rows li { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
   .rows li + li { border-top: 1px solid var(--line-soft); }
   .rows img { flex: none; width: 48px; height: 38px; object-fit: cover; image-rendering: pixelated; border: 2px solid var(--px-ink); }
+  .any-face { flex: none; display: grid; place-items: center; width: 48px; height: 38px; }
   .about { display: grid; gap: 1px; flex: 1; min-width: 0; }
   .about b { font-size: var(--body); font-weight: 750; line-height: 1.25; }
   .about small { color: var(--muted); font-size: var(--small); line-height: 1.25; }
@@ -195,14 +218,14 @@
   .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .side { display: grid; align-content: start; gap: 4px; min-width: 0; }
   .side > span { color: var(--muted); font-size: var(--small); }
-  .side ul { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 26px; }
-  .side li { display: flex; align-items: center; gap: 5px; font-size: var(--body); }
+  .side .cards { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 26px; }
+  .side .cards > :global(.card) { font-size: var(--body); }
   .side .nothing { color: var(--faint); font-size: var(--small); }
 
   @media (max-width: 430px) {
     /* The rate moves under the picture so names and counts keep their width. */
     .rows li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 9px; }
-    .rows img { width: 40px; height: 34px; }
+    .rows img, .any-face { width: 40px; height: 34px; }
     .about, .stepper { grid-row: 1 / span 2; }
     .about { grid-column: 2; }
     .stepper { grid-column: 3; }

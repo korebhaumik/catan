@@ -1,6 +1,7 @@
 import { produce } from 'immer';
 import { assertInvariants } from './invariants';
 import type {
+  AnyCards,
   GameCommand,
   GameEvent,
   GameEventType,
@@ -42,9 +43,11 @@ import {
   stealRandomResource,
 } from '../rules/production';
 import {
+  canBackOffer,
   canExecuteDomesticTrade,
   canOfferToActiveBot,
   canOpenTrade,
+  chosenTerms,
   executeBankTrade,
   executeDomesticTrade,
   isTradeResponder,
@@ -455,6 +458,7 @@ function applyOfferTrade(
   actorId: PlayerId,
   offer: ResourceMap,
   request: ResourceMap,
+  any?: AnyCards,
 ): void {
   const player = canOfferToActiveBot(state, actorId) ? getPlayer(state, actorId) : requireTurn(state, actorId);
   if (!state.turn.hasRolled && !state.config.allowTradeBeforeRoll) {
@@ -466,12 +470,14 @@ function applyOfferTrade(
       ? 'There is already an active trade offer'
       : `You can have ${state.config.maxOpenTrades} open trade offers at a time`);
   }
-  validateTradeMaps(offer, request);
+  if (any && !state.config.anyCardTrades) ruleError('TRADE_INVALID', 'This game does not allow "any card" offers');
+  validateTradeMaps(offer, request, any);
   if (state.trades.some((open) => open.proposer === actorId &&
+    open.any?.side === any?.side && open.any?.count === any?.count &&
     RESOURCES.every((resource) => open.offer[resource] === offer[resource] && open.request[resource] === request[resource]))) {
     ruleError('TRADE_INVALID', 'You already have this offer open');
   }
-  if (!hasResources(player.resources, offer)) {
+  if (!canBackOffer(player.resources, offer, any)) {
     ruleError('INSUFFICIENT_RESOURCES', 'You do not have the resources you offered');
   }
   const trade: TradeOffer = {
@@ -480,12 +486,14 @@ function applyOfferTrade(
     offer: { ...offer },
     request: { ...request },
     responses: {},
+    ...(any ? { any: { ...any }, choices: {} } : {}),
   };
   state.trades.push(trade);
   emit(state, 'tradeOffered', `${player.name} offered a trade`, actorId, {
     tradeId: trade.id,
     offer,
     request,
+    ...(any ? { any } : {}),
   });
 }
 
@@ -509,7 +517,9 @@ function reopenAcceptances(before: GameState, state: GameState): void {
     const held = before.players.find((candidate) => candidate.id === player.id)?.resources;
     if (held && RESOURCES.every((resource) => held[resource] === player.resources[resource])) continue;
     for (const trade of state.trades) {
-      if (trade.responses[player.id] === 'accepted') delete trade.responses[player.id];
+      if (trade.responses[player.id] !== 'accepted') continue;
+      delete trade.responses[player.id];
+      delete trade.choices?.[player.id];
     }
   }
 }
@@ -519,6 +529,7 @@ function applyRespondTrade(
   actorId: PlayerId,
   offerId: string,
   accept: boolean,
+  choice?: ResourceMap,
 ): void {
   if (state.phase.kind !== 'turn') ruleError('WRONG_PHASE', 'Trades can only be answered during a turn');
   const trade = findTrade(state, offerId);
@@ -530,15 +541,17 @@ function applyRespondTrade(
   if (accept) {
     // Accepting only marks the responder as willing; the proposer chooses a partner with confirmTrade.
     // Never report whether the proposer can still pay: that would reveal their hand.
-    if (!canAfford(responder.resources, trade.request)) {
+    if (!canAfford(responder.resources, chosenTerms(trade, choice).request)) {
       ruleError('INSUFFICIENT_RESOURCES', 'You do not have the requested resources');
     }
+    if (choice && trade.choices) trade.choices[actorId] = { ...choice };
     trade.responses[actorId] = 'accepted';
     emit(state, 'tradeAccepted', `${responder.name} accepted the trade`, actorId, {
       tradeId: trade.id,
     });
   } else {
     trade.responses[actorId] = 'declined';
+    delete trade.choices?.[actorId];
     emit(state, 'tradeDeclined', `${responder.name} declined the trade`, actorId, {
       tradeId: trade.id,
     });
@@ -555,6 +568,7 @@ function applyConfirmTrade(
   actorId: PlayerId,
   offerId: string,
   partnerId: PlayerId,
+  choice?: ResourceMap,
 ): void {
   if (state.phase.kind !== 'turn') ruleError('WRONG_PHASE', 'Trades can only be completed during a turn');
   const trade = findTrade(state, offerId);
@@ -562,10 +576,16 @@ function applyConfirmTrade(
   if (!isTradeResponder(state, trade, partnerId) || trade.responses[partnerId] !== 'accepted') {
     ruleError('TRADE_INVALID', 'That player has not accepted this trade');
   }
-  if (!canExecuteDomesticTrade(state, trade.offer, trade.request, trade.proposer, partnerId)) {
+  // The proposer confirms the cards they were shown, not whatever the partner named since.
+  const named = trade.choices?.[partnerId];
+  if (named && !(choice && RESOURCES.every((resource) => choice[resource] === named[resource]))) {
+    ruleError('TRADE_INVALID', 'The cards in this trade have changed');
+  }
+  const terms = chosenTerms(trade, choice);
+  if (!canExecuteDomesticTrade(state, terms.offer, terms.request, trade.proposer, partnerId)) {
     ruleError('TRADE_INVALID', 'One side can no longer afford the trade');
   }
-  executeDomesticTrade(state, trade.offer, trade.request, trade.proposer, partnerId);
+  executeDomesticTrade(state, terms.offer, terms.request, trade.proposer, partnerId);
   removeTrade(state, trade.id);
   const proposer = getPlayer(state, actorId);
   const partner = getPlayer(state, partnerId);
@@ -573,6 +593,7 @@ function applyConfirmTrade(
   emit(state, 'tradeCompleted', `${proposer.name} traded with ${partner.name}`, partnerId, {
     tradeId: trade.id,
     proposerId: actorId,
+    ...terms,
   });
 }
 
@@ -727,13 +748,13 @@ function applyCommandInternal(state: GameState, actorId: PlayerId, command: Game
       applyMaritimeTrade(state, actorId, command.give, command.receive);
       return;
     case 'offerTrade':
-      applyOfferTrade(state, actorId, command.offer, command.request);
+      applyOfferTrade(state, actorId, command.offer, command.request, command.any);
       return;
     case 'respondTrade':
-      applyRespondTrade(state, actorId, command.offerId, command.accept);
+      applyRespondTrade(state, actorId, command.offerId, command.accept, command.choice);
       return;
     case 'confirmTrade':
-      applyConfirmTrade(state, actorId, command.offerId, command.partnerId);
+      applyConfirmTrade(state, actorId, command.offerId, command.partnerId, command.choice);
       return;
     case 'cancelTrade':
       applyCancelTrade(state, actorId, command.offerId);

@@ -122,6 +122,37 @@ describe('multiplayer bot trade window', () => {
     }
   });
 
+  it('has a bot answer several open offers, one with any card, and replays the game', async () => {
+    await startGame();
+    await waitForTradeWindow();
+    const botId = view().turn.playerId;
+    const none = engine.emptyResources();
+    const give = engine.RESOURCES.find((resource) => view().me!.resources[resource] > 0)!;
+    const wanted = engine.RESOURCES.filter((resource) => resource !== give);
+    const turnNumber = view().turnNumber;
+    command({ type: 'offerTrade', offer: { ...none, [give]: 1 }, request: { ...none, [wanted[0]!]: 1 } });
+    command({ type: 'offerTrade', offer: { ...none, [give]: 1 }, request: { ...none, [wanted[1]!]: 1 } });
+    command({ type: 'offerTrade', offer: { ...none, [give]: 1 }, request: none, any: { side: 'request', count: 1 } });
+    const ids = view().trades.map(({ id }) => id);
+    expect(ids).toHaveLength(engine.MAX_OPEN_TRADES);
+    await vi.advanceTimersByTimeAsync(450 * 4);
+    const answered = view().log.filter((event) => event.playerId === botId &&
+      (event.type === 'tradeAccepted' || event.type === 'tradeDeclined')).map((event) => event.data?.tradeId);
+    expect(ids.every((id) => answered.includes(id))).toBe(true);
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(view().turnNumber).toBeGreaterThan(turnNumber);
+    expect(view().trades).toEqual([]);
+
+    const room = [...manager['rooms'].values()][0]!;
+    const { seed, config, players } = room.game!;
+    const replayed = engine.replayCommands(engine.createReplayGame({
+      gameId: room.game!.gameId, seed, boardSeed: 'bot-timing-board', config,
+      players: players.map(({ id, name, color, isBot }) => ({ id, name, color, isBot })),
+    }), room.commands);
+    expect(replayed.error).toBeNull();
+    expect(replayed.state.players.map(({ resources }) => resources)).toEqual(room.game!.players.map(({ resources }) => resources));
+  });
+
   it('enforces a shorter turn deadline with the same time remaining after a pause', async () => {
     await startGame(2);
     await waitForTradeWindow();

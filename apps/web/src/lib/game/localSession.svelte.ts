@@ -163,6 +163,7 @@ export class LocalGameSession implements GameSession {
         allowOffersToActiveBot: true,
         closeDeclinedTrades: true,
         maxOpenTrades: MAX_OPEN_TRADES,
+        anyCardTrades: true,
       },
       players: [
         { id: this.humanId, name: humanName, color },

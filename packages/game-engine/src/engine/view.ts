@@ -5,6 +5,7 @@ import type {
   PlayerId,
   PublicPlayer,
   ResourceMap,
+  TradeOffer,
 } from '../model/types';
 import { resourceTotal } from '../model/resources';
 import {
@@ -35,6 +36,13 @@ function publicPlayer(state: GameState, playerId: PlayerId): PublicPlayer {
     knightsPlayed: player.knightsPlayed,
     connected: player.connected,
   };
+}
+
+/** The cards somebody names for a "?" hint at their hand, so only they and the proposer see them. */
+function visibleTrade(trade: TradeOffer, viewerId: PlayerId | null): TradeOffer {
+  if (!trade.choices || trade.proposer === viewerId) return trade;
+  const own = viewerId ? trade.choices[viewerId] : undefined;
+  return { ...trade, choices: viewerId && own ? { [viewerId]: own } : {} };
 }
 
 function redactEvent(event: GameEvent, viewerId: PlayerId | null): GameEvent {
@@ -85,8 +93,8 @@ export function toView(state: GameState, viewerId: PlayerId | null, options: Vie
     turn: state.turn,
     turnNumber: state.turnNumber,
     phase: state.phase,
-    trades: state.trades,
-    trade: state.trades[0] ?? null,
+    trades: state.trades.map((trade) => visibleTrade(trade, viewerId)),
+    trade: state.trades.find((trade) => !trade.any) ?? null,
     awards: state.awards,
     lastDice: state.lastDice,
     log: (options.logLimit === undefined ? state.log : state.log.slice(-options.logLimit))

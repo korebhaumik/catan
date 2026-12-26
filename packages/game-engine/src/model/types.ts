@@ -100,6 +100,8 @@ export interface GameConfig {
   closeDeclinedTrades?: boolean;
   // Open offers each player may have. Missing on older replays: one offer for the whole table.
   maxOpenTrades?: number;
+  // Offers may ask for or promise "any card". Missing on older replays.
+  anyCardTrades?: boolean;
   allowTradeBeforeRoll: boolean;
   discardLimit: number;
 }
@@ -174,12 +176,22 @@ export type Phase =
       winnerId: PlayerId;
     };
 
+/** Cards an offer leaves open ("?"). Whoever answers it names them; the proposer then confirms. */
+export interface AnyCards {
+  /** `offer`: the proposer gives them. `request`: the proposer receives them. */
+  side: 'offer' | 'request';
+  count: number;
+}
+
 export interface TradeOffer {
   id: string;
   proposer: PlayerId;
   offer: ResourceMap;
   request: ResourceMap;
   responses: Record<PlayerId, 'accepted' | 'declined'>;
+  any?: AnyCards;
+  /** Cards each accepting player named for `any`. Views show them only to that player and the proposer. */
+  choices?: Record<PlayerId, ResourceMap>;
 }
 
 export interface Awards {
@@ -296,9 +308,11 @@ export type GameCommand =
   | { type: 'playYearOfPlenty'; resources: [Resource, Resource] }
   | { type: 'playMonopoly'; resource: Resource }
   | { type: 'maritimeTrade'; give: Resource; receive: Resource }
-  | { type: 'offerTrade'; offer: ResourceMap; request: ResourceMap }
-  | { type: 'respondTrade'; offerId: string; accept: boolean }
-  | { type: 'confirmTrade'; offerId: string; partnerId: PlayerId }
+  | { type: 'offerTrade'; offer: ResourceMap; request: ResourceMap; any?: AnyCards | undefined }
+  /** `choice` names the cards for an offer with `any`. */
+  | { type: 'respondTrade'; offerId: string; accept: boolean; choice?: ResourceMap | undefined }
+  /** `choice` repeats the partner's cards, so a late change of mind cannot slip through. */
+  | { type: 'confirmTrade'; offerId: string; partnerId: PlayerId; choice?: ResourceMap | undefined }
   | { type: 'cancelTrade'; offerId: string }
   | { type: 'discard'; resources: Partial<ResourceMap> }
   | { type: 'moveRobber'; hexId: HexId }
