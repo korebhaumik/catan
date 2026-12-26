@@ -141,7 +141,7 @@
     {/each}
     {#if tab === 'players' && view.config.anyCardTrades}
       <li data-resource="any">
-        <span class="any-face"><PixelSprite name="anyCard" scale={2.8} /></span>
+        <span class="any-face"><PixelSprite name="anyCardFace" /></span>
         <div class="about"><b>{anyCardLabel}</b><small>They pick it</small></div>
         <div class="stepper">
           <button type="button" aria-label={anyNet > 0 ? 'Ask for one less of any card' : 'Give any card'}
@@ -191,7 +191,8 @@
   .rows li { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
   .rows li + li { border-top: 1px solid var(--line-soft); }
   .rows img { flex: none; width: 48px; height: 38px; object-fit: cover; image-rendering: pixelated; border: 2px solid var(--px-ink); }
-  .any-face { flex: none; display: grid; place-items: center; width: 48px; height: 38px; }
+  .any-face { flex: none; width: 48px; height: 38px; overflow: hidden; border: 2px solid var(--px-ink); }
+  .any-face :global(svg) { display: block; width: 100%; height: 100%; }
   .about { display: grid; gap: 1px; flex: 1; min-width: 0; }
   .about b { font-size: var(--body); font-weight: 750; line-height: 1.25; }
   .about small { color: var(--muted); font-size: var(--small); line-height: 1.25; }
