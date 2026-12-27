@@ -18,6 +18,23 @@ trade resources, and race for victory against bots or friends online.
 - **Make it your table.** Pick portraits, name bots, set turn limits and victory targets, and adjust sound, interface size, and motion.
 - **Take it offline.** Install the web app from an HTTPS site; after the first visit caches the game, start local bot games without a connection.
 
+## Two ways to see the island
+
+The same game in both views. Switch at any time with the island button beside the zoom controls, or in Settings.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/classic.png" alt="Classic view: a flat hex map with roads, settlements, ports, and the robber" /></td>
+    <td width="50%"><img src="docs/screenshots/isometric.png" alt="Isometric view of the same game, with raised terrain, forests, mountains, and ships at the docks" /></td>
+  </tr>
+  <tr>
+    <td align="center">Classic view</td>
+    <td align="center">Isometric view</td>
+  </tr>
+</table>
+
+## Set sail
+
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/lobby.png" alt="Game setup with island artwork, portrait choices, and local or online play" /></td>
