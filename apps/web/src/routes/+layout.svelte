@@ -20,7 +20,7 @@
     }
     try {
       const saved = JSON.parse(localStorage.getItem('catan.ui') ?? '{}');
-      for (const key of ['sound', 'ambience', 'reduced', 'patterns', 'particles', 'evening'] as const) {
+      for (const key of ['sound', 'ambience', 'reduced', 'patterns', 'particles', 'evening', 'isometric'] as const) {
         if (typeof saved[key] === 'boolean') settings[key] = saved[key];
       }
       if (typeof saved.volume === 'number' && saved.volume >= 0 && saved.volume <= 100) {

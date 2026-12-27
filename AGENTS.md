@@ -42,6 +42,7 @@
 │   │   ├── src/lib/
 │   │   │   ├── game/              # local/remote sessions and voyage options
 │   │   │   ├── board/             # SVG board, HexTile, port endpoint mapping
+│   │   │   │   └── iso/           # optional isometric view: projection, scene, WebGL sea
 │   │   │   ├── components/        # game table, lobby, HUD, hands, trades, dialogs
 │   │   │   ├── effects/           # card flights, dice toss, banners, count changes
 │   │   │   ├── ui/                # controls, tokens, settings, labels/tooltips
@@ -49,6 +50,7 @@
 │   │   │   └── audio/             # synthesized sounds, mixer, event cue mapping
 │   │   ├── src/app.css            # global theme, controls, motion/accessibility
 │   │   ├── src/service-worker.ts  # versioned public shell/build-asset cache
+│   │   ├── art/iso/               # voxel models and renderer for the isometric art
 │   │   └── static/                # manifest.webmanifest and PWA icons
 │   └── server/
 │       ├── src/                   # process entry, HTTP/WS server, RoomManager
@@ -112,6 +114,7 @@
 - Keep code sprites in `apps/web/src/lib/sprites/art.ts`, terrain generation in `terrain.ts`, small development icons in `developmentGrids.ts`, and PNGs in `portraits/`, `development/`, `scenes/`, or the existing wool reference path.
 - Use `PixelSprite`/`BuildingSprite`/`PixelSpan`/`HarborSprite`; preserve crisp edges, CSS swatches, dot transparency, and the existing caller-specified offsets. Read dimensions and animation timing in [DESIGN.md](DESIGN.md).
 - Import PNGs through TypeScript so Vite includes them in hashed build assets/offline caching. Put only public manifest/icons in `static` under the current cache policy.
+- Regenerate the isometric board art in `sprites/iso/` from `apps/web/art/iso` with `pnpm art:iso`; do not edit those PNGs or `frames.json` by hand.
 - Do not hand-edit generated `dist/`, `build/`, `.svelte-kit/`, test reports, lockfile resolutions, or benchmark `results.json`; regenerate with the owning command. Change dependencies through pnpm.
 - Do not hand-edit imported PNG binaries; re-export from source tooling. Record missing source/provenance before replacing artwork. Do not label editable code grids as generated: no generator is checked in.
 - Do not invent Aseprite/Tiled/TexturePacker settings, an atlas build command, or existing byte limits. **(proposed)** Document source/export settings and byte-size changes for each new raster; prefer existing dimensions and avoid enlarging assets without a visible need.
@@ -135,6 +138,7 @@ Run commands from the repository root:
 | Production offline/PWA suite    | `pnpm test:pwa`                                      |
 | Engine-only tests               | `pnpm --filter @catan/game-engine test`              |
 | Competitive benchmark           | `pnpm bench:bots` (overwrites `bench/results.json`)  |
+| Rebuild isometric board art     | `pnpm art:iso` (overwrites `sprites/iso/`)           |
 
 - Do not run `pnpm lint` or `pnpm format`: neither script exists. Prettier is installed, but no checked-in Prettier/ESLint config or Svelte formatter plugin exists.
 - **(proposed)** Check these Markdown guides with `pnpm exec prettier --check AGENTS.md DESIGN.md`; use `pnpm exec prettier --write AGENTS.md DESIGN.md` only to format them. Do not format the whole repository opportunistically.

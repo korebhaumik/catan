@@ -37,6 +37,10 @@ test('a clean visit enables offline local games and online room reconnect', asyn
   expect((await page.reload())?.fromServiceWorker()).toBe(true);
   await expect(board.locator('.hex-tile')).toHaveCount(30);
 
+  await page.getByRole('button', { name: 'Isometric view' }).click();
+  await expect(board).toHaveAttribute('data-view', 'isometric');
+  await expect(board.locator('.hex-tile')).toHaveCount(30);
+
   await page.goto('/online?name=OfflineSailor');
   const create = page.getByRole('button', { name: 'Create room' });
   await expect(page.getByRole('status')).toHaveText(/Online play requires an internet connection/);
@@ -68,6 +72,9 @@ test('a clean visit enables offline local games and online room reconnect', asyn
     };
   });
   expect(cached.urls.every((url) => !new URL(url).search)).toBe(true);
+  // Normal isometric pictures are stored for offline play. The large detailed ones are not.
+  expect(cached.urls.some((url) => /tile-forest-0-day\.[^/]+\.png$/.test(url))).toBe(true);
+  expect(cached.urls.filter((url) => url.includes('-sharp'))).toEqual([]);
   expect(cached.online).toBeTruthy();
   expect(cached.online).not.toContain('OfflineSailor');
   expect(cached.online).not.toContain(roomCode);
