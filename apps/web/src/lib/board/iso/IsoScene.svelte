@@ -9,6 +9,7 @@
   import IsoHarbor from './IsoHarbor.svelte';
   import IsoSprite from './IsoSprite.svelte';
   import IsoToken from './IsoToken.svelte';
+  import { picture } from './sharp.svelte';
   import { SCENE_SHIFT, SEA_DROP, TILT, dockPosition, harborSide, project, roadWay } from './projection';
   import { COTTAGE_CHIMNEY, MILL_AXLE, MILL_TILE, chimney, tileArt } from './scenery';
 
@@ -143,7 +144,7 @@
   });
 
   const faded = (owner: PlayerId) => highlightedPlayerId !== null && owner !== highlightedPlayerId;
-  const mill = $derived(isoArt('sails', time));
+  const mill = $derived(picture('sails', time));
   const builtAt = $derived.by(() => {
     const vertexId = built?.data?.vertexId, edgeId = built?.data?.edgeId;
     const edge = typeof edgeId === 'string' ? map.edges[edgeId] : undefined;

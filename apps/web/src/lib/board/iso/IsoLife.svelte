@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getSettings } from '$lib/ui/settings.svelte';
-  import { isoArt, type IsoArt } from './art';
+  import type { IsoArt } from './art';
+  import { picture } from './sharp.svelte';
 
   // Passing ships, gulls and clouds. They are plain elements moved by the compositor, so they glide
   // smoothly without making the board repaint. `sea` travels behind the island and `sky` above it.
@@ -43,7 +44,7 @@
   <div class="world" style={`transform:scale(${scale}) translate(${-(view[0] ?? 0)}px,${-(view[1] ?? 0)}px)`}>
     {#if layer === 'sea'}
       {#each ships as ship, i (i)}
-        {@const art = isoArt(ship.name, time)}
+        {@const art = picture(ship.name, time)}
         {#if art}
           <div class="sailing" style={`--x0:${ship.from[0]}px;--y0:${ship.from[1]}px;--x1:${ship.to[0]}px;--y1:${ship.to[1]}px;animation-duration:${ship.seconds}s;animation-delay:${ship.wait}s`}>
             <svg class="wake" class:turned={ship.name === 'ship-left'} width="64" height="40" viewBox="0 0 64 40" shape-rendering="crispEdges">
@@ -55,7 +56,7 @@
       {/each}
     {:else}
       {#each clouds as cloud, i (i)}
-        {@const art = isoArt(cloud.name, time)}
+        {@const art = picture(cloud.name, time)}
         {#if art}
           <div class="cloud" style={`--from:${-x - 420}px;--to:${x + 420}px;--y:${cloud.y}px;--size:${cloud.size};animation-duration:${cloud.seconds}s;animation-delay:${cloud.wait}s`}>
             <img src={art.href} alt="" draggable="false" style={box(art)} />

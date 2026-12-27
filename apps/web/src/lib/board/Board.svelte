@@ -119,12 +119,25 @@
   const dropOrder = new Map([...map.hexes].sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
     .map((hex, index) => [hex.id, index / map.hexes.length]));
   const mapName = $derived(BOARD_MAPS[view.config.mapId ?? defaultBoardMap(view.config.playerCount)].name.toUpperCase());
-  let frame: HTMLElement;
+  let frame = $state<HTMLElement>()!;
   let viewportSize = $state<DOMRectReadOnly>();
   let zoom = $state(1);
   let pan = $state({ x: 0, y: 0 });
   let explored = $state(false);
   const viewBox = $derived(boardViewBox(dimensions, viewportSize, zoom, pan, insets));
+  // Enlarged past what the normal isometric pictures hold, the map switches to a more detailed set.
+  const stretched = $derived.by(() => {
+    if (!isometric || !iso || !viewportSize || !frame) return false;
+    // Measured on screen, because the interface size setting scales the map too.
+    return iso.isStretched(frame.getBoundingClientRect().width * devicePixelRatio / Number(viewBox.split(' ')[2]));
+  });
+  const SHARPEN_DELAY_MS = 150;
+  $effect(() => {
+    if (!iso) return;
+    const view = iso, time = isoTime, wanted = stretched;
+    const timer = setTimeout(() => wanted ? void view.sharpenIsland(map.hexes, time) : view.soften(), SHARPEN_DELAY_MS);
+    return () => clearTimeout(timer);
+  });
   const pointers = new Map<number, { x: number; y: number }>();
   let gestureMoved = false;
 

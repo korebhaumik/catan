@@ -6,6 +6,8 @@ export interface IsoArt {
   left: number; top: number; width: number; height: number;
   /** Outline of the area in the owner's color, in picture pixels. */
   tint?: string;
+  /** Size of a tint pixel in board units, when it is not `ISO_PIXEL`. */
+  tintPixel?: number;
   /** Band around a building's walls and roof or a road's curbs, in picture pixels. */
   rim?: string;
 }
@@ -25,8 +27,8 @@ export const isoArt = (name: string, time: TimeOfDay): IsoArt | undefined => art
 
 const loaded = new Set<string>();
 /** Fetch and decode pictures before they are shown, so the island never appears half-drawn. */
-export async function preloadIsoArt(names: Iterable<string>, time: TimeOfDay): Promise<void> {
-  const wanted = [...new Set(names)].flatMap((name) => isoArt(name, time)?.href ?? []).filter((href) => !loaded.has(href));
+export async function preloadIsoArt(hrefs: Iterable<string>): Promise<void> {
+  const wanted = [...new Set(hrefs)].filter((href) => !loaded.has(href));
   await Promise.all(wanted.map(async (href) => {
     const image = new Image();
     image.src = href;

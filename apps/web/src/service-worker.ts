@@ -6,8 +6,9 @@ const worker = globalThis as unknown as ServiceWorkerGlobalScope;
 const cachePrefix = `catan-shell:${base}:`;
 const cacheName = cachePrefix + version;
 const pages = new Set(['/', '/play', '/online'].map((path) => base + path));
+// The detailed isometric pictures are large and only sharpen an enlarged map, so they are fetched when needed.
 const assets = new Set([
-  ...build,
+  ...build.filter((path) => !/-sharp\.[^/]+\.png$/.test(path)),
   ...files.filter((path) => path === `${base}/manifest.webmanifest` || path.startsWith(`${base}/icons/`)),
 ]);
 

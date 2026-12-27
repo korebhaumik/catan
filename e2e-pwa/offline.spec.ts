@@ -72,6 +72,9 @@ test('a clean visit enables offline local games and online room reconnect', asyn
     };
   });
   expect(cached.urls.every((url) => !new URL(url).search)).toBe(true);
+  // Normal isometric pictures are stored for offline play. The large detailed ones are not.
+  expect(cached.urls.some((url) => /tile-forest-0-day\.[^/]+\.png$/.test(url))).toBe(true);
+  expect(cached.urls.filter((url) => url.includes('-sharp'))).toEqual([]);
   expect(cached.online).toBeTruthy();
   expect(cached.online).not.toContain('OfflineSailor');
   expect(cached.online).not.toContain(roomCode);

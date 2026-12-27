@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BOARD_RADIUS } from '../viewport';
 import { isoArt } from './art';
 import { TILT, dockPosition, harborSide, isoDimensions, project, roadWay } from './projection';
+import { sharpArt } from './sharpArt';
 import { MILL_TILE, tileArt } from './scenery';
 
 const R = BOARD_RADIUS;
@@ -56,6 +57,16 @@ describe('baked art', () => {
 
   it.each(['day', 'evening'] as const)('has a picture and a placement for everything on the %s board', (time) => {
     expect([...tiles, ...pieces].filter((name) => !isoArt(name, time))).toEqual([]);
+  });
+
+  it('has a detailed version of every picture for zooming in, in the same place', () => {
+    for (const time of ['day', 'evening'] as const) {
+      for (const name of [...tiles, ...pieces]) {
+        const normal = isoArt(name, time)!, sharp = sharpArt.get(`${name}@${time}`);
+        expect(sharp, name).toMatchObject({ left: normal.left, top: normal.top, width: normal.width, height: normal.height });
+        expect(Boolean(sharp!.tint), name).toBe(Boolean(normal.tint));
+      }
+    }
   });
 
   it('marks the owner-colored area on every piece', () => {

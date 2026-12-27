@@ -129,6 +129,34 @@ test('the robber glows in his own color and only his tile is darkened', async ({
   expect(dark).toEqual([true]);
 });
 
+test('an enlarged map gets detailed pictures, and the normal ones return with the normal size', async ({ page }) => {
+  const fetched: string[] = [];
+  page.on('request', (request) => { if (request.url().includes('-sharp')) fetched.push(request.url()); });
+  await save(page, { isometric: true });
+  await serveGame(page, setupGame());
+  const sharp = board(page).locator('image[href*="-sharp"]');
+  await expect(board(page)).toHaveAttribute('data-view', 'isometric');
+  await page.waitForTimeout(400);
+  expect(fetched).toEqual([]);
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(sharp).not.toHaveCount(0);
+  await expect(board(page).locator('.hex-tile image:not([href*="-sharp"])')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Recenter board' }).click();
+  await expect(sharp).toHaveCount(0);
+});
+
+test('an enlarged map keeps the normal pictures when the detailed ones cannot be fetched', async ({ page }) => {
+  await page.route(/-sharp.*\.png/, (route) => route.abort());
+  await save(page, { isometric: true });
+  await serveGame(page, setupGame());
+  await expect(board(page)).toHaveAttribute('data-view', 'isometric');
+  const failed = page.waitForEvent('requestfailed');
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  await failed;
+  await expect(board(page).locator('.hex-tile image')).toHaveCount(19);
+  await expect(board(page).locator('image[href*="-sharp"]')).toHaveCount(0);
+});
+
 test('a building outline glows and dims, and holds still with reduced motion', async ({ page }) => {
   await save(page, { isometric: true });
   const state = fixtureGame();
