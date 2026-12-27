@@ -112,6 +112,8 @@
     | { kind: 'robber'; at: Point }
   );
 
+  /** How far in front of its corner a building stands when sorting. */
+  const BUILDING_DEPTH = 14;
   // Everything that stands on the ground, sorted from far to near.
   const standing = $derived.by(() => {
     const items: Standing[] = [];
@@ -126,7 +128,8 @@
       const { v1, v2 } = map.edges[id]!;
       const a = corner(v1), b = corner(v2);
       const at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      items.push({ kind: 'road', key: `road:${id}`, depth: at.y, id, owner, at, way: roadWay(a, b) });
+      // An upright road starts under the building on its far corner, so it is drawn just before that building.
+      items.push({ kind: 'road', key: `road:${id}`, depth: Math.min(at.y, Math.min(a.y, b.y) + BUILDING_DEPTH - 1), id, owner, at, way: roadWay(a, b) });
       for (const end of [v1, v2]) joints.set(end, [...joints.get(end) ?? [], owner]);
     }
     for (const [id, owners] of joints) {
@@ -134,7 +137,7 @@
       if (owner && !board.buildings[id]) items.push({ kind: 'joint', key: `joint:${id}`, depth: corner(id).y + 12, owner, at: corner(id) });
     }
     for (const [id, building] of Object.entries(board.buildings)) {
-      items.push({ kind: 'building', key: `building:${id}`, depth: corner(id).y + 14, id, building, at: corner(id) });
+      items.push({ kind: 'building', key: `building:${id}`, depth: corner(id).y + BUILDING_DEPTH, id, building, at: corner(id) });
     }
     if (robber) {
       const at = project(robber);
