@@ -2,7 +2,7 @@
   import { ISO_PIXEL, isoArt, type TimeOfDay } from './art';
 
   // One baked picture, placed by the point it stands on. Set `pieceStyle` on a parent to color owned pieces.
-  // `outlined` draws a building's light rim, which sets it off from busy ground.
+  // `outlined` draws a light rim, which sets a piece off from busy ground. A parent can recolor it with `--rim`.
   let { name, time, x = 0, y = 0, outlined = false }: { name: string; time: TimeOfDay; x?: number; y?: number; outlined?: boolean } = $props();
   const art = $derived(isoArt(name, time));
   const place = $derived(art && `translate(${x + art.left} ${y + art.top}) scale(${ISO_PIXEL})`);
@@ -19,7 +19,7 @@
 {/if}
 
 <style>
-  .rim { fill: var(--px-ivory); opacity: .72; animation: rim-glow 1.4s ease-in-out infinite alternate; animation-delay: var(--glow, 0ms); }
+  .rim { fill: var(--rim, var(--px-ivory)); opacity: .72; animation: rim-glow 1.4s ease-in-out infinite alternate; animation-delay: var(--glow, 0ms); }
   .rim-edge { fill: none; stroke: var(--px-ink); stroke-width: 3; opacity: .45; }
   /* A slow, even glow and dim, drawn about 30 times a second (`stepLoops.ts`). It never goes out.
      Global because `IsoScene` lights its road outlines with it too. */

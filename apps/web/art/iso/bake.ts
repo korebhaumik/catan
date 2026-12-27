@@ -116,7 +116,7 @@ function tile(name: string, time: Time): Output {
 const pieces: Record<string, () => { volume: Volume; frame?: Frame; shadow?: ((x: number, y: number) => boolean) | false; /** Level where the outlined shape starts. */ rim?: number }> = {
   settlement: () => ({ volume: settlement(), rim: 1 }),
   city: () => ({ volume: city(), rim: 1 }),
-  robber: () => ({ volume: robber() }),
+  robber: () => ({ volume: robber(), rim: 0 }),
   joint: () => ({ volume: joint(), rim: 0 }),
   'ship-left': () => ({ volume: ship(false, false) }),
   'ship-right': () => ({ volume: ship(true, false) }),

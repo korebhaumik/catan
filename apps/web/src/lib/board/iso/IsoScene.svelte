@@ -167,6 +167,7 @@
   <linearGradient id="harvest-beam" x1="0" y1="1" x2="0" y2="0">
     <stop offset="0" stop-color="#ffe08a" stop-opacity=".85" /><stop offset=".45" stop-color="#ffd36b" stop-opacity=".34" /><stop offset="1" stop-color="#ffd36b" stop-opacity="0" />
   </linearGradient>
+  <radialGradient id="robber-aura"><stop offset=".3" stop-color="#d7a8ff" stop-opacity=".28" /><stop offset="1" stop-color="#9a63c9" stop-opacity="0" /></radialGradient>
   <radialGradient id="robber-haze"><stop offset="0" stop-color="#9a63c9" stop-opacity=".75" /><stop offset="1" stop-color="#1d1229" stop-opacity="0" /></radialGradient>
 </defs>
 
@@ -261,7 +262,10 @@
         <ellipse class="haze" rx="46" ry="26" fill="url(#robber-haze)" />
         {#if robber.moved}<use class="robber-impact" href="#iso-hex" />{/if}
         <g class:stride={robber.moved} style={`--dx:${robber.dx}px;--dy:${robber.dy * TILT}px`}>
-          <g class:hop={robber.moved} class:guarding={robberBlocks}><g transform={seat(robberTile)}><g class="robber-idle" role="img" aria-label="Robber"><IsoSprite name="robber" {time} /></g></g></g>
+          <g class:hop={robber.moved} class:guarding={robberBlocks}><g transform={seat(robberTile)}>
+            <ellipse class="aura" data-quick-loop cy="-10" rx="32" ry="34" fill="url(#robber-aura)" />
+            <g class="robber-idle" role="img" aria-label="Robber"><IsoSprite name="robber" {time} outlined /></g>
+          </g></g>
         </g>
       </g>
     {/if}
@@ -347,7 +351,8 @@
   @keyframes rise { from { transform: translateY(84px); opacity: 0; } 45% { opacity: 1; } }
   @keyframes appear { from { opacity: 0; translate: 0 -10px; } }
 
-  .blocked .land { filter: saturate(.35) brightness(.6) hue-rotate(-12deg); }
+  /* Dark and purplish, but light enough to still tell the terrain. */
+  .blocked .land { filter: saturate(.4) sepia(.5) hue-rotate(222deg) brightness(.5); }
   .curse-edge { fill: none; stroke: var(--px-arcane); stroke-width: 2; opacity: .7; animation: ember 2.4s steps(3, end) infinite; pointer-events: none; }
   @keyframes ember { 50% { opacity: .25; } }
 
@@ -380,6 +385,9 @@
 
   .robber-idle { animation: lurk 1.6s steps(2, end) infinite; }
   @keyframes lurk { 50% { transform: translateY(-1.6px); } }
+  /* His own violet version of the glow around players' pieces. */
+  .robber { --rim: rgb(236 210 255 / .6); }
+  .aura { opacity: .6; animation: rim-glow 1.4s ease-in-out infinite alternate; }
   .haze { animation: ember 2.4s steps(3, end) infinite; }
   .stride { animation: stride 700ms steps(18, end) both; }
   .hop { animation: bound 700ms steps(18, end) both; }

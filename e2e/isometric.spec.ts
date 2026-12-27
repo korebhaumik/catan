@@ -110,6 +110,25 @@ test("a player's buildings and roads glow in unison, apart from other players", 
   expect(new Set(beats).size).toBe(2);
 });
 
+test('the robber glows in his own color and only his tile is darkened', async ({ page }) => {
+  await save(page, { isometric: true });
+  const state = fixtureGame();
+  const vertex = Object.values(state.board.vertices)[0]!;
+  state.board.buildings[vertex.id] = { playerId: 'human', kind: 'settlement' };
+  await serveGame(page, state);
+  const rim = board(page).locator('.robber .rim');
+  await expect(rim).toHaveCount(1);
+  const fill = (node: Element) => getComputedStyle(node).fill;
+  expect(await rim.evaluate(fill)).not.toBe(await board(page).locator('.building .rim').evaluate(fill));
+  const opacity = () => rim.evaluate((node) => getComputedStyle(node).opacity);
+  const first = await opacity();
+  await expect.poll(opacity).not.toBe(first);
+  const dark = await board(page).evaluate((svg) => Array.from(svg.querySelectorAll('.hex-tile'))
+    .filter((tile) => getComputedStyle(tile.querySelector('.land')!).filter !== 'none')
+    .map((tile) => tile.classList.contains('blocked')));
+  expect(dark).toEqual([true]);
+});
+
 test('a building outline glows and dims, and holds still with reduced motion', async ({ page }) => {
   await save(page, { isometric: true });
   const state = fixtureGame();
