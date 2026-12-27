@@ -67,6 +67,37 @@ test('the entrance plays once and never holds back a later building', async ({ p
   expect(await holder.evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
 });
 
+test('a building is drawn over every road that meets it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await save(page, { isometric: true });
+  const state = fixtureGame();
+  // One corner has its upright road toward the viewer, the other away from the viewer.
+  const inland = Object.values(state.board.vertices).filter((item) => item.edges.length === 3);
+  const upright = (item: typeof inland[number]) => item.edges.map((id) => state.board.edges[id]!)
+    .map((edge) => state.board.vertices[edge.v1 === item.id ? edge.v2 : edge.v1]!).find((end) => Math.abs(end.x - item.x) < .01)!;
+  const near = inland.find((item) => upright(item).y > item.y)!;
+  const far = inland.find((item) => upright(item).y < item.y && upright(item).id !== near.id
+    && !item.edges.some((id) => near.edges.includes(id)))!;
+  state.board.buildings = { [near.id]: { playerId: 'human', kind: 'settlement' }, [far.id]: { playerId: 'human', kind: 'city' } };
+  state.board.roads = Object.fromEntries([...near.edges, ...far.edges].map((id) => [id, 'human']));
+  await serveGame(page, state);
+  await expect(board(page).locator('.building')).toHaveCount(2);
+  // Document order is paint order. A road touches a building when their ground points are one road length apart at most.
+  const covered = await board(page).evaluate((svg) => {
+    const place = (node: Element) => {
+      const { e, f } = (node as SVGGraphicsElement).transform.baseVal.consolidate()!.matrix;
+      return { x: e, y: f };
+    };
+    const roads = Array.from(svg.querySelectorAll('.late image[href*="road-upright"]')).map((image) => image.closest('g[transform]')!);
+    return Array.from(svg.querySelectorAll('.building')).map((building) => {
+      const at = place(building.querySelector('g[transform]')!);
+      const touching = roads.filter((road) => Math.abs(place(road).x - at.x) < 1 && Math.abs(place(road).y - at.y) < 40);
+      return { touching: touching.length, over: touching.every((road) => Boolean(road.compareDocumentPosition(building) & Node.DOCUMENT_POSITION_FOLLOWING)) };
+    });
+  });
+  expect(covered).toEqual([{ touching: 1, over: true }, { touching: 1, over: true }]);
+});
+
 test('connected roads share one glowing outline per player', async ({ page }) => {
   await save(page, { isometric: true });
   const state = fixtureGame();
