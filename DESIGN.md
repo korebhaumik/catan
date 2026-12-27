@@ -5,7 +5,7 @@
 - Use this guide with [AGENTS.md](AGENTS.md). Treat **(proposed)** items as recommendations, not established tooling or standards.
 - Match the pixel-art medieval island/trading-table presentation visible in [gameplay](docs/screenshots/gameplay.png), [lobby](docs/screenshots/lobby.png), and [multiplayer](docs/screenshots/multiplayer.png).
 - Use warm parchment, timber frames, dark maritime panels, gold accents, stepped silhouettes, and small environmental details. Preserve the inviting voyage/exploration tone suggested by the ship, compass, castle, and “Captain’s desk” UI.
-- Distinguish the flat, pointy-top board with elevated cottage/city sprites from the scenic landscape illustrations in the lobby. Do not impose one isometric projection on both.
+- Distinguish the flat, pointy-top board with elevated cottage/city sprites from the scenic landscape illustrations in the lobby. Do not impose one isometric projection on both. The optional isometric board view has its own section below; the flat board stays the default.
 - Use the checked-in art as the reference. Do not attribute a named external game/artist inspiration beyond the repository's stated Catan-style gameplay; no art brief or reference provenance is checked in.
 - Preserve mixed rendering: code-defined pixel grids compiled into SVG paths plus imported PNG portraits/card faces/landscapes. Do not describe all art as a spritesheet.
 
@@ -120,7 +120,7 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 | Lobby scenery           | Rotate six scenes every 12s while visible and motion enabled; sea 7.2s/88 steps; wheat sway 3s/3 steps and ripple 5.8s/65 steps                                                   | `LobbyShell.svelte`, `IslandScene.svelte`                  |
 
 - Preserve OS `prefers-reduced-motion` and `[data-motion='reduced']`: disable transitions/animations; skip dice tumble delay; launch no flights, dice toss, or banners; hide board particles/dust; show production lighting statically at opacity `.3`.
-- Keep every infinite board loop on a shared 400ms step grid (step length and delays are multiples of 400ms). `board/stepLoops.ts` pauses every infinite board loop and advances it once per grid boundary, so the board restyles and repaints a few times a second. Running SVG loops otherwise restyle the whole board every frame and kept a throttled phone CPU ~80% busy while idle.
+- Keep every infinite board loop on a shared 400ms step grid (step length and delays are multiples of 400ms). `board/stepLoops.ts` pauses every infinite board loop and advances it once per grid boundary (loops on a `data-quick-loop` element move 30 times a second; keep those few and small), so the board restyles and repaints a few times a second. Running SVG loops otherwise restyle the whole board every frame and kept a throttled phone CPU ~80% busy while idle.
 - Do not conflate the particle checkbox with all motion: `settings.particles` gates board leaves; lobby particles currently follow motion suppression, not that checkbox.
 - Keep sprite changes stepped. Travel across the screen (`FlightLayer.svelte`) is the one exception: it is eased so a card stays easy to follow.
 - Plan card flights only from redacted `GameView` data in `effects/flights.ts`. Cards the viewer cannot see fly face down. Give any new source or destination a `data-anchor`; a flight without a visible anchor is skipped.
@@ -133,10 +133,33 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 - Keep preset row strings in odd-row offset form (`board/presets.ts`); convert them through engine topology. Do not treat screen pixels as stable hex IDs; preserve generated vertex/edge adjacency.
 - Keep the canonical classic topology at 19 hexes/54 vertices/72 edges/9 ports; support expanded 30-hex 5–6-player boards and varying custom map sizes (`engine.test.ts`, presets). Do not hardcode 19 for every map.
 - Preserve SVG draw order: waves/grid → coastline shadows → hex terrain/tokens → harvest light → harbors → roads → buildings → build smoke → robber → ambient leaves → robber/road/vertex input overlays.
-- Use DOM draw order, not entity z-depth sorting. Keep controls/notices/trade popup at `--z-controls:5`, dialogs at `--z-overlay:40`, and modal top-layer behavior.
+- Use DOM draw order, not entity z-depth sorting (the isometric view is the exception). Keep controls/notices/trade popup at `--z-controls:5`, dialogs at `--z-overlay:40`, and modal top-layer behavior.
 - Preserve legal vertex 28×28 transparent hit regions and road 26-unit transparent strokes. Show ghosts only on hover/focus; do not cover targets with decorative pointer events.
 - Keep pan/zoom in `Board.svelte`: zoom 1–3.5, drag/pinch/wheel, arrow-key pan and Home reset. Preserve CSS-zoom compensation and suppress clicks after a drag.
 - Keep `Board` keyed by game ID: its static geometry snapshot avoids local Immer-frozen topology/reactivity conflicts.
+
+## Isometric board view
+
+An optional view of the same board, switched with the block button beside the zoom controls or in Settings (`settings.isometric`, off by default). Code lives in `board/iso/`, pictures in `sprites/iso/`, and the art source in `apps/web/art/iso/`.
+
+- Keep rules, legal targets, events, pan/zoom and labels in `Board.svelte`; `IsoScene.svelte` only draws them. A new board feature needs both views, with the same ARIA labels and `data-anchor`s.
+- Project flat board points with `project` from `board/iso/projection.ts`: true isometric elevation (35.26°), so `y` shrinks by `√(1/3)` and `x` stays. Ground is 12 units above the sea.
+- Sort standing art from far to near by its ground point. Numbers are the exception: they are drawn over a building on the tile's near corner so every number stays readable. The robber stands beside a number.
+- Load the view on demand (`import('./iso')`) and show it only once its pictures are decoded; keep the flat map if they cannot be fetched.
+- Build tiles, pieces and scenery as voxel models (1.5 units per voxel) from `tokens.css` swatches. `bake.ts` path-traces them at 3 px per unit, once by day and once at dusk, into 256-color PNGs plus `frames.json` placements. Run `pnpm art:iso` for everything (about 30 seconds) or `pnpm art:iso city` for matching names; commit the output.
+- Draw the owner's color as a tint path under the baked light, so all colors share one picture. Keep the shape marks in pattern mode.
+- Set placed settlements and cities off from the busy ground with a thin, slightly see-through ivory rim and a faint ink edge (`outlined` on `IsoSprite.svelte`; the `rim` path in `frames.json`). The rim glows and dims smoothly over 2.8s, each building offset from the others, and holds still with reduced motion. It follows walls and roof only, never the shadow, and placement ghosts have none. Do not use the flat view's `--piece-glow` here: it is too faint on this terrain. Keep player-colored roofs off barns and other scenery.
+- The sea is a WebGL canvas behind the SVG (`sea.ts`) at about 10 frames a second in 1.5-unit pixels: it reads the coast from a distance texture for shallows and foam. Without WebGL the scene draws plain depth rings. Ships, clouds and gulls (`IsoLife.svelte`) follow the particles setting.
+- Reduced motion holds the sea still, hides sailing ships, clouds, gulls, smoke, dust and beams, and skips the entrance.
+- End the entrance once it has played (`arriving`). It delays everything standing on the island, so leaving it on would hide each new building for a second.
+
+| Trigger                 | Isometric mapping and timing                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| New game or view switch | Short tilt, then tiles rise from the sea centre-out (620ms each) and pieces settle on them by 1300ms                                    |
+| Resource production     | Tile hops twice, a shaft of light and motes rise 1.15s, producing buildings hop                                                         |
+| Build                   | Building falls 560ms and bounces, road 420ms; three rings in the builder's color and four puffs of dust                                 |
+| Robber                  | 700ms in three bounds, violet impact; stamps when his own number is rolled                                                              |
+| Idle                    | Mill sails 2.4s/6 frames, chimney smoke 1.6s, moored ships 3.2s, all on the shared 400ms grid; building rims 2.8s at 30 frames a second |
 
 ## UI composition and control states
 
@@ -155,7 +178,7 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 - Preserve button default/primary/hover/pressed/disabled/`aria-pressed` states in `app.css`: disabled opacity `.56`, primary gold with ink text, keyboard focus 2px gold outline. Preserve explicit selected outlines for cards/portraits.
 - Show parchment tooltips on hover or focus-within, with 5px/8px padding, 168px/48vw maximum width and no pointer interception; retain the coarse-pointer hover restriction.
 - Build settings as flat hairline-separated rows in `SettingsButton.svelte` (name, short note where the name is not self-evident, control on the right); the volume slider plays a sample on release. Keep `PauseDialog.svelte` compact: step and frozen clock in the header, then votes, resume, and settings.
-- Evening mode is a rose dusk on the board, map preview and lobby picture; panels keep their normal colours. The sea fades from rose at the top to navy in flat pixel bands (`--evening-sea`) with stepped glints; terrain turns dusty rose, olive and moss (`--evening-land`), while grain uses its own `--evening-grain` so it never reads as brick. Buildings cast long shadows southward (`Board.svelte`). Never tint pieces, number tokens, port signs or hand cards; do not add glows around buildings.
+- Evening mode is a rose dusk on the board, map preview and lobby picture; panels keep their normal colours. The sea fades from rose at the top to navy in flat pixel bands (`--evening-sea`) with stepped glints; terrain turns dusty rose, olive and moss (`--evening-land`), while grain uses its own `--evening-grain` so it never reads as brick. Buildings cast long shadows southward (`Board.svelte`). The isometric view bakes a second set of pictures lit by a low sun instead of using these filters. Never tint pieces, number tokens, port signs or hand cards; do not add glows around buildings.
 - Use native modal dialogs with focus restoration; keep mandatory dialogs non-dismissible when no `onClose` is supplied (`PixelModal.svelte`).
 - Preserve lobby hero/setup proportions (1.75fr:1fr desktop, stacked at 800px) and the matching timber frames. Shade the hero only behind the wordmark and caption so each scene keeps its own colors. On desktop, share spare window height above and below the panels. Keep stable online artwork height, per-scene crop/fallback, and usable setup even if art fails.
 
@@ -184,6 +207,7 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 - Use the actual code pipeline: `bitmap` splits letter rows; `sheet` stamps pixels; `compile` merges same-swatch horizontal runs into paths using `var(--px-...)`; `PixelSprite` renders crisp SVG or an imported image. Treat `.` as transparent.
 - Import PNGs through `art.ts`/`landscape.ts` using Vite; preserve `image-rendering: pixelated` and SVG `shape-rendering="crispEdges"`. Do not claim engine texture filtering/mipmap/compression settings exist.
 - Do not assume Aseprite, Tiled, TexturePacker, source PSDs, export presets, atlas packing, sprite trimming, or automated art-size checks: none is checked in. Treat original tools, PNG export settings, and raster provenance as unknown.
+- Regenerate `sprites/iso/` with `pnpm art:iso`; it is the one raster folder with checked-in sources (`apps/web/art/iso`).
 - Do not hand-edit imported PNG binaries or generated build assets. Edit code grids as source; re-export raster replacements from the owning art source, documenting unavailable originals.
 - Use observed sizing as reference, not a hard limit: portraits 144² (~32–38KB), development faces 180×126 (~21–35KB), landscapes 1024×572 (~188–300KB), wool 218×174 (~24KB). **(proposed)** Retain equivalent dimensions/transparent framing and document any size increase; no byte ceiling exists.
 - **(proposed)** Add a new raster as a descriptively named PNG in the matching existing folder; document its authoring source, export dimensions/transparency, intended logical viewBox, and source license/provenance in the change description. Do not create an atlas unless a concrete need justifies the pipeline.
@@ -197,4 +221,4 @@ Use CSS animations with stepped timing; do not introduce a global sprite FPS/sta
 - **Do:** add a recognizable stepped ore/tool silhouette with shared slate/stone/ivory highlights; **don't:** replace a HUD icon with a soft photographic thumbnail or smooth gradient badge.
 - **Do:** keep cottage/city player tint, ink outline and shape mark; **don't:** communicate ownership using an unmarked new hue alone.
 - **Do:** add a restrained stepped sparkle tied to an existing event and honor reduced motion; **don't:** add perpetual smooth zoom/rotation or let animation decide legal game state.
-- **Do:** keep landscape detail and sprite framing consistent with `scenes/archipelago.png`; **don't:** replace board terrain with full-resolution perspective landscape art that obscures tokens and hit targets.
+- **Do:** keep landscape detail and sprite framing consistent with `scenes/archipelago.png`; **don't:** replace board terrain with full-resolution perspective landscape art that obscures tokens and hit targets. Scenery in the isometric view follows the same rule: it may rise around a number, never over it.

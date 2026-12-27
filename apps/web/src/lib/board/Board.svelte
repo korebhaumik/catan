@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import type { EdgeId, GameEvent, GameView, HexId, PlayerColor, PlayerId, VertexId } from '@catan/game-engine';
   import { BOARD_MAPS, defaultBoardMap } from '@catan/game-engine';
-  import { getSettings } from '$lib/ui/settings.svelte';
+  import { getSettings, prefersReducedMotion } from '$lib/ui/settings.svelte';
   import PixelSprite from '$lib/sprites/PixelSprite.svelte';
   import BuildingSprite from '$lib/sprites/BuildingSprite.svelte';
   import HarborSprite from '$lib/sprites/HarborSprite.svelte';
@@ -70,9 +70,52 @@
     }
   }
 
-  const dimensions = boardDimensions(Object.values(map.vertices));
+  // The isometric view and its art load the first time they are needed. The flat map stays up until
+  // every picture is ready, and stays for good if they cannot be fetched.
+  type IsoView = typeof import('./iso');
+  let iso = $state.raw<IsoView>();
+  /** The light of the pictures on show. It follows the evening setting once the new ones are ready. */
+  let isoTime = $state<'day' | 'evening'>('day');
+  let isoFailed = $state(false);
+  let plainSea = $state(false);
+  const isometric = $derived(settings.isometric && iso !== undefined);
+  const lively = $derived(settings.particles && !prefersReducedMotion(settings));
+  // Someone who already prefers the isometric view waits briefly for it instead of seeing the flat map first.
+  const ISO_WAIT_MS = 2500;
+  let patient = $state(true);
+  const waiting = $derived(settings.isometric && !iso && !isoFailed && patient);
+  // The first view of a game keeps its own entrance; switching views later plays a short tilt.
+  let switched = $state(false);
+  const tilting = $derived(switched && isometric === settings.isometric);
+  $effect(() => {
+    if (!settings.isometric) { isoFailed = false; return; }
+    const time = settings.evening ? 'evening' : 'day';
+    let current = true;
+    const timer = setTimeout(() => patient = false, ISO_WAIT_MS);
+    void (async () => {
+      try {
+        const loaded = await import('./iso');
+        await loaded.prepareIsland(map.hexes, time);
+        if (current) { iso = loaded; isoTime = time; }
+      } catch (error) {
+        console.warn('Could not load the isometric view:', error);
+        if (current && !iso) isoFailed = true;
+      }
+    })();
+    return () => { current = false; clearTimeout(timer); };
+  });
+  function switchView() {
+    switched = true;
+    patient = false;
+    settings.isometric = !settings.isometric;
+    reset();
+  }
+
+  const flatDimensions = boardDimensions(Object.values(map.vertices));
+  const dimensions = $derived(isometric && iso ? iso.isoDimensions(Object.values(map.vertices)) : flatDimensions);
   // A new game assembles the island tile by tile, from the centre out. GameTable remounts the board per game.
-  const intro = untrack(() => view.seq === 0);
+  const opening = untrack(() => view.seq === 0);
+  const intro = $derived(opening && !switched);
   const dropOrder = new Map([...map.hexes].sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
     .map((hex, index) => [hex.id, index / map.hexes.length]));
   const mapName = $derived(BOARD_MAPS[view.config.mapId ?? defaultBoardMap(view.config.playerCount)].name.toUpperCase());
@@ -196,14 +239,27 @@
   });
 </script>
 
-<div class="board-frame" class:evening={settings.evening} style={`--inset-right:${insets.right}px;--inset-bottom:${insets.bottom}px`}>
-  {#if settings.evening}<div class="glitter" aria-hidden="true"></div>{/if}
+<div class="board-frame" class:evening={settings.evening} class:isometric style={`--inset-right:${insets.right}px;--inset-bottom:${insets.bottom}px`}>
+  {#if settings.evening && !isometric}<div class="glitter" aria-hidden="true"></div>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (Focus the map to pan with the arrow keys.) -->
   <div class="viewport" role="group" aria-label="Pannable map. Use arrow keys to pan and Home to recenter."
     tabindex="0" onkeydown={onMapKey} bind:this={frame} bind:contentRect={viewportSize} use:attachWheel onpointerdown={start}
     onpointermove={move} onpointerup={finish} onpointercancel={finish}
     onpointerleave={(event) => { if (!frame.hasPointerCapture(event.pointerId)) finish(event); }}>
-    <svg class="board-svg" {viewBox} role="group" aria-label="Catan board" use:stepLoops>
+    {#if isometric && iso && viewportSize && !plainSea}
+      <iso.Sea hexes={map.hexes} {viewBox} width={viewportSize.width} evening={settings.evening}
+        still={prefersReducedMotion(settings)} onFallback={() => plainSea = true} />
+    {/if}
+    {#if isometric && iso && viewportSize && lively}
+      <iso.IsoLife layer="sea" {viewBox} width={viewportSize.width} reach={dimensions} />
+    {/if}
+    {#if !waiting}
+    {#key isometric}
+    <svg class="board-svg" class:tilted={tilting} {viewBox} role="group" aria-label="Catan board" data-view={isometric ? 'isometric' : 'flat'} use:stepLoops>
+      {#if isometric && iso}
+        <iso.IsoScene time={isoTime} {map} {board} {players} {myColor} {mode} {vertices} {edges} {robberHexes} {position} {robber} {robberBlocks} {production} {rolledTiles}
+          {producing} {built} {highlightedPlayerId} {dropOrder} entrance={intro || switched} {plainSea} {clicked} {activate} {onVertex} {onEdge} {onHex} />
+      {:else}
       <defs>
         <polygon id="hex-shape" points={hexShape} />
         <clipPath id="terrain-cut"><use href="#hex-shape" /></clipPath>
@@ -395,7 +451,13 @@
         </g>
       {/each}
       </g>
+      {/if}
     </svg>
+    {/key}
+    {/if}
+    {#if isometric && iso && viewportSize && lively}
+      <iso.IsoLife layer="sky" {viewBox} width={viewportSize.width} reach={dimensions} />
+    {/if}
   </div>
 
   <div class="map-tools">
@@ -403,6 +465,10 @@
       <span>{mapName} · {view.config.playerCount} SETTLERS</span>
       {#if !explored}<small class="mouse-hint">Scroll to zoom, drag to move</small><small class="touch-hint">Pinch to zoom, drag to move</small>{/if}
     </div>
+    <button type="button" class="view-switch plate" aria-pressed={settings.isometric} aria-busy={settings.isometric && !iso && !isoFailed}
+      aria-label="Isometric view" title={settings.isometric ? 'Switch to the flat map' : 'Switch to the isometric view'} onclick={switchView}>
+      <PixelSprite name="isometric" scale={1.6} />
+    </button>
     <div class="zoom plate" role="group" aria-label="Map zoom controls">
       <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onclick={() => magnify(zoom / 1.3)}>−</button>
       <button type="button" aria-label="Recenter board" title="Recenter board" onclick={reset}><PixelSprite name="compass" scale={1.4} /></button>
@@ -416,7 +482,12 @@
   .viewport { position: absolute; inset: 0; touch-action: none; overflow: hidden; cursor: grab; }
   .viewport:active { cursor: grabbing; }
   .viewport:focus-visible { outline-offset: -6px; }
-  .board-svg { display: block; width: 100%; height: 100%; user-select: none; }
+  .board-svg { position: relative; display: block; width: 100%; height: 100%; user-select: none; }
+  /* Changing views swings the camera: down to the horizon, or back up overhead. */
+  .tilted { animation: look-down 460ms steps(14, end) backwards; }
+  .isometric .tilted { animation-name: look-across; }
+  @keyframes look-down { from { transform: scaleY(.58); opacity: .2; } }
+  @keyframes look-across { from { transform: scaleY(1.6); opacity: 0; } }
   .shallow { fill: none; stroke: color-mix(in srgb, var(--px-foam) var(--mix), var(--sea)); stroke-linejoin: miter; }
   /* Evening: the last rose light on the water, fading into navy with mossy shallows. */
   .evening {
@@ -493,6 +564,13 @@
   .map-caption { display: grid; justify-items: end; text-align: right; gap: 3px; color: var(--px-ivory); font: 700 10px var(--font-label); letter-spacing: .12em; text-shadow: 0 1px var(--px-ink), 0 0 3px var(--sea); }
   .map-caption span { white-space: nowrap; }
   .map-caption small { max-width: 128px; text-wrap: balance; color: var(--px-foam); font: 600 11px var(--font-body); letter-spacing: 0; }
+  .view-switch { display: grid; place-items: center; width: 40px; height: 36px; color: var(--text); pointer-events: auto; }
+  .view-switch:hover { background: var(--panel-3); }
+  .view-switch[aria-pressed='true'] { background: var(--px-bark); box-shadow: inset 0 0 0 2px var(--px-gold), var(--plate-edge), var(--plate-drop); }
+  .view-switch[aria-busy='true'] { animation: pixel-pulse .8s steps(2, end) infinite; }
+  /* Clouds and signs pass behind the caption, so its letters get a firm outline. */
+  .isometric .map-caption { text-shadow: 1px 0 var(--px-ink), -1px 0 var(--px-ink), 0 1px var(--px-ink), 0 -1px var(--px-ink), 1px 1px var(--px-ink), -1px -1px var(--px-ink), 0 0 4px var(--px-ink), 0 0 6px var(--px-ink); }
+  .isometric .map-caption small { color: var(--px-ivory); }
   .zoom { display: flex; pointer-events: auto; }
   .zoom button { display: grid; place-items: center; width: 38px; height: 36px; color: var(--text); font: 800 18px/1 var(--font-label); }
   .zoom button + button { border-left: 2px solid var(--px-ink); }
@@ -502,6 +580,7 @@
     .mouse-hint { display: none; }
     .touch-hint { display: block; }
     .zoom button { width: 44px; height: 42px; }
+    .view-switch { width: 46px; height: 42px; }
   }
   /* Global rules already stop the animations; these hide what only exists to move. */
   :global([data-motion='reduced']) :is(.ambient, .build-smoke, .build-ring, .robber-impact) { display: none; }

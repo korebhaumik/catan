@@ -28,7 +28,7 @@
   <PixelButton icon="menu" disabled={!ready} aria-label="Settings" title="Settings" onclick={() => open = true}>Settings</PixelButton>
 {/if}
 
-{#snippet toggle(key: 'ambience' | 'evening' | 'particles' | 'reduced' | 'patterns', name: string, note?: string, disabled = false)}
+{#snippet toggle(key: 'ambience' | 'evening' | 'isometric' | 'particles' | 'reduced' | 'patterns', name: string, note?: string, disabled = false)}
   <label class="row" class:disabled>
     <span class="about">
       <span class="name" id={`${id}-${key}`}>{name}</span>
@@ -67,6 +67,7 @@
           <option value="extra-large">Extra large</option>
         </select>
       </label>
+      {@render toggle('isometric', 'Isometric view', 'A living 3D island in place of the flat map')}
       {@render toggle('evening', 'Evening at sea', 'Rose light on the land and a deep navy sea')}
       {@render toggle('particles', 'Ambient particles', 'Drifting leaves and other small effects')}
     </section>

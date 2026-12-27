@@ -37,6 +37,10 @@ test('a clean visit enables offline local games and online room reconnect', asyn
   expect((await page.reload())?.fromServiceWorker()).toBe(true);
   await expect(board.locator('.hex-tile')).toHaveCount(30);
 
+  await page.getByRole('button', { name: 'Isometric view' }).click();
+  await expect(board).toHaveAttribute('data-view', 'isometric');
+  await expect(board.locator('.hex-tile')).toHaveCount(30);
+
   await page.goto('/online?name=OfflineSailor');
   const create = page.getByRole('button', { name: 'Create room' });
   await expect(page.getByRole('status')).toHaveText(/Online play requires an internet connection/);

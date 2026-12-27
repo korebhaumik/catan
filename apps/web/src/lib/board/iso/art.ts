@@ -1,0 +1,36 @@
+import placements from '$lib/sprites/iso/frames.json';
+
+export type TimeOfDay = 'day' | 'evening';
+export interface IsoArt {
+  href: string;
+  left: number; top: number; width: number; height: number;
+  /** Outline of the area in the owner's color, in picture pixels. */
+  tint?: string;
+  /** Band around a building's walls and roof, in picture pixels. */
+  rim?: string;
+}
+
+/** Baked pictures hold three pixels per board unit. */
+export const ISO_PIXEL = 1 / 3;
+
+const files = import.meta.glob<string>('$lib/sprites/iso/*.png', { eager: true, query: '?url', import: 'default' });
+const art = new Map<string, IsoArt>();
+for (const [path, href] of Object.entries(files)) {
+  const [, name, time] = path.match(/([^/]+)-(day|evening)\.png$/) ?? [];
+  const frame = (placements as Record<string, Omit<IsoArt, 'href'>>)[`${name}@${time}`];
+  if (frame) art.set(`${name}@${time}`, { ...frame, href });
+}
+
+export const isoArt = (name: string, time: TimeOfDay): IsoArt | undefined => art.get(`${name}@${time}`);
+
+const loaded = new Set<string>();
+/** Fetch and decode pictures before they are shown, so the island never appears half-drawn. */
+export async function preloadIsoArt(names: Iterable<string>, time: TimeOfDay): Promise<void> {
+  const wanted = [...new Set(names)].flatMap((name) => isoArt(name, time)?.href ?? []).filter((href) => !loaded.has(href));
+  await Promise.all(wanted.map(async (href) => {
+    const image = new Image();
+    image.src = href;
+    await image.decode();
+    loaded.add(href);
+  }));
+}

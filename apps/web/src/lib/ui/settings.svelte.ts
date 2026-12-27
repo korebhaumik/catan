@@ -12,6 +12,7 @@ export function createSettings() {
     scale: 'compact' as InterfaceScale,
     particles: true,
     evening: false,
+    isometric: false,
     portrait: 0,
   });
   setContext('catan-ui', settings);
