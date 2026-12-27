@@ -138,7 +138,7 @@
   });
   const robberTile = $derived(map.hexById[board.robberHex]);
   /** The robber stands beside a number, never over it, and in the middle of a tile without one. */
-  const seat = (hex: Hex | undefined) => hex && hex.token !== null ? 'translate(-28 6)' : 'translate(0 6)';
+  const seat = (hex: Hex | undefined) => hex && hex.token !== null ? 'translate(-34 8)' : 'translate(0 6)';
 </script>
 
 {#snippet smoke(x: number, y: number, late = 0)}

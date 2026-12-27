@@ -97,45 +97,108 @@ export function joint() {
   return volume;
 }
 
-/** The robber: a hooded figure in a sweeping cloak, with lit eyes, a dagger and a sack of stolen goods. */
+/**
+ * The robber: a hunched thief in a swept cloak, with lit eyes deep in his hood, a curved blade in one
+ * hand and a sack of stolen goods over his shoulder. Sculpted from rounded shapes in board units, on
+ * cubes slightly smaller than the scenery's: `x` runs to his left hand (screen right), `y` toward the viewer, `z` up.
+ */
 export function robber() {
-  const volume = new Volume(24, 46, 1.25), rand = random(41);
-  const cloak = mix(px('violet'), px('arcane'), .3), fold = mix(px('violet'), px('shadow'), .6), hem = px('arcane');
-  volume.stand(0, 0, (put) => {
-    // The cloak flares at the ground and narrows to the shoulders.
-    for (let k = 0; k < 15; k++) {
-      const t = k / 15, radius = 8.6 - 5.2 * t ** .72;
-      disc(put, k, radius, (i, j) => {
-        const turn = Math.atan2(j, i), pleat = Math.sin(turn * 9 + k * .12);
-        if (Math.hypot(i, j) > radius - .2 + pleat * .9 && k < 11) return null;
-        if (k < 1) return hem;
-        // The front hangs open over a dark tunic.
-        if (Math.abs(turn - Math.PI / 4) < .3 && k < 12) return vary(px('shadow'), rand, .05);
-        return vary(pleat > .15 ? cloak : fold, rand, .05);
-      });
+  const volume = new Volume(24, 42, 1.15), rand = random(41);
+  const cloth = mix(px('violet'), px('arcane'), .5), shade = mix(px('violet'), px('shadow'), .45);
+  const light = mix(px('arcane'), px('arcane-glow'), .35), dark = mix(px('shadow'), px('ink'), .5);
+  const burlap = mix(px('wood'), px('tan'), .6), leather = mix(px('bark'), px('wood'), .35);
+  type Point = [number, number, number];
+
+  /** Below 1 inside a rounded shape. */
+  const round = ([x, y, z]: Point, [cx, cy, cz]: Point, [rx, ry, rz]: Point) => Math.hypot((x - cx) / rx, (y - cy) / ry, (z - cz) / rz);
+  /** Distance to a limb between two joints, and how far along it the nearest point lies. */
+  const limb = ([x, y, z]: Point, a: Point, b: Point): [number, number] => {
+    const d: Point = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
+    return [Math.hypot(x - a[0] - d[0] * t, y - a[1] - d[1] * t, z - a[2] - d[2] * t), t];
+  };
+
+  const material = (at: Point): Paint | null => {
+    const [x, y, z] = at;
+    if (round(at, [10, 6.2, 12.4], [1.9, 1.9, 1.7]) < 1) return leather;
+
+    // Sleeves, with a bright cuff.
+    const [right, alongRight] = limb(at, [5.5, 1, 17], [9.6, 5.6, 12.6]);
+    if (right < 2 + alongRight * .7 && alongRight < .93) return alongRight > .8 ? light : vary(cloth, rand, .04);
+    if (round(at, [-5.6, 5.4, 18.4], [1.8, 1.7, 1.7]) < 1) return leather;
+    const [left, alongLeft] = limb(at, [-5.2, 1.5, 15], [-5.8, 5.2, 17.4]);
+    if (left < 2.4 && alongLeft < .8) return alongLeft > .55 ? light : vary(cloth, rand, .04);
+
+    // Sack: its neck is gripped at the shoulder and the load hangs behind.
+    const [neck, alongNeck] = limb(at, [-5.8, 4.6, 20], [-8.6, -.5, 18.5]);
+    if (neck < 1 + alongNeck * 2) return alongNeck < .3 ? px('gold') : vary(burlap, rand, .06);
+    const load = round(at, [-10, -2.2, 13], [6.6, 6.4, 7.4]);
+    if (load < 1) {
+      if (Math.abs(x + 11.5) < 1.9 && Math.abs(z - 12) < 1.9 && y > 0) return Math.max(Math.abs(x + 11.5), Math.abs(z - 12)) > 1.2 ? px('bark') : px('clay');
+      return vary(mix(burlap, px('bark'), Math.max(0, (11 - z) / 22)), rand, .07);
     }
-    // Shoulders, then a deep hood that ends in a point behind the head.
-    disc(put, 14, 5.2, () => vary(cloak, rand, .05));
-    disc(put, 15, 5.4, () => vary(cloak, rand, .05));
-    disc(put, 16, 4.6, () => vary(fold, rand, .05));
-    for (let k = 0; k < 11; k++) {
-      const radius = k < 6 ? 4.7 : 4.7 - (k - 5) * .82, lean = k < 6 ? 0 : -Math.floor((k - 5) / 2);
-      disc(put, 17 + k, radius, (i, j) => {
-        const face = i + j > 2.6 && Math.abs(i - j) < 4.6 && k > 0 && k < 6;
-        return face ? px('ink') : vary(k === 0 ? hem : cloak, rand, .05);
-      }, lean, lean);
+
+    // Hood: a deep cowl with a bright edge, and a tip that droops to one side.
+    const face = Math.hypot(x / 4.4, (z - 23.8) / 4.9);
+    const cowl = round(at, [0, .6, 25], [6.6, 6.6, 7.4]);
+    if (cowl < 1) {
+      if (y > 2 && face < 1) {
+        // Slanted eyes, set a little forward of the dark so daylight catches them.
+        const eye = Math.abs(x), slant = z - 23.2 - (eye - 2) * .75;
+        if (eye > .9 && eye < 3.3 && Math.abs(slant) < .6 && y < 4.9) return glow([255, 236, 140]);
+        return y > 4.2 ? null : px('ink');
+      }
+      if (y > 2 && face < 1.24) return light;
+      return vary(z > 28 ? mix(cloth, light, .3) : cloth, rand, .05);
     }
-    for (const [i, j] of [[4, 1], [4, 0], [1, 4], [0, 4]] as const) put(i, j, 20, glow([255, 222, 120]));
-    disc(put, 8, 5.6, (i, j) => Math.hypot(i, j) > 4.2 ? px('amber') : null);
-    box(put, [4, 3, 8], [1, 1, 1], px('gold'));
-    // Dagger held out on the right, sack on the left.
-    box(put, [6, 0, 10], [3, 2, 2], cloak);
-    box(put, [8, 1, 9], [1, 1, 3], px('bark'));
-    box(put, [7, 1, 12], [3, 1, 1], px('gold'));
-    box(put, [8, 1, 13], [1, 1, 7], px('snow'));
-    for (let k = 0; k < 9; k++) disc(put, k, 4.7 * Math.sin((k + 1.8) / 11 * Math.PI) + .3, () => vary(mix(px('wood'), px('tan'), .55), rand, .09), -5, 8);
-    box(put, [-5, 8, 9], [1, 1, 2], px('gold')); box(put, [-6, 8, 9], [3, 1, 1], px('gold'));
-  }, 0);
+    for (const [from, to, thick, thin] of [[[.4, -1.4, 29.4], [3.4, -3.2, 32], 4.2, 2.8], [[3.4, -3.2, 32], [8, -3.4, 29.6], 2.8, .9]] as [Point, Point, number, number][]) {
+      const [off, along] = limb(at, from, to);
+      if (off < thick + (thin - thick) * along) return vary(mix(cloth, light, .25), rand, .05);
+    }
+
+    // Short cape over the shoulders, edged in gold and closed with a clasp.
+    if (round(at, [0, 6, 17.8], [1.5, 1.6, 1.5]) < 1) return px('gold');
+    const cape = round(at, [0, .4, 15.2], [8, 6.6, 6]);
+    if (cape < 1 && z > 13.4) return z < 14.4 && cape > .84 ? px('amber') : vary(mix(cloth, shade, .25), rand, .05);
+
+    // Cloak: falls in deep folds, open at the front, its hem swept to one side.
+    const fall = Math.max(0, 1 - z / 15);
+    const cx = x + 2.4 * fall ** 2, cy = y + .8 * fall, turn = Math.atan2(cy, cx);
+    const fold = Math.sin(turn * 8 + z * .09);
+    const edge = Math.hypot(cx / (6.2 + 4.6 * fall ** 1.3), cy / (5.2 + 3.4 * fall ** 1.3)) / (1 + .1 * fold * fall);
+    const gap = 1.1 + 2.7 * fall;
+    if (edge < 1 && z < 15 && !(y > 0 && Math.abs(x) < gap)) {
+      if (edge < .78 && y > -1) return dark;
+      if (z < 1.5) return light;
+      if (y > 0 && Math.abs(x) < gap + .8) return light;
+      return vary(fold > .1 ? cloth : shade, rand, .05);
+    }
+
+    // Tunic, belt and boots in the opening.
+    if (z > 4.5 && z < 15 && round(at, [0, .4, z], [4.2, 4.6, 1]) < 1) {
+      if (Math.abs(z - 9.5) < .9) return Math.abs(x) < 1.1 ? px('gold') : px('wood');
+      return vary(dark, rand, .05);
+    }
+    for (const side of [-1.9, 1.9]) {
+      if (z <= 4.5 && Math.hypot(x - side, y - 1.6) < 1.5) return leather;
+      if (z < 1.9 && round(at, [side, 3.6, 0], [1.6, 3, 1.9]) < 1) return leather;
+    }
+    return null;
+  };
+
+  volume.columns((x, y, i, j) => {
+    for (let k = 0; k < volume.nz; k++) {
+      const paint = material([x, y, (k + .5) * volume.size]);
+      if (paint) volume.put(i, j, k, paint);
+    }
+  });
+  // The blade is too fine for rounded shapes, so it is set cube by cube: a gold guard, then a curve to the tip.
+  volume.stand(10.6, 6.8, (put) => {
+    box(put, [-1, 0, 0], [4, 1, 1], px('gold'));
+    for (const [k, from, wide] of [[1, 0, 2], [2, 0, 2], [3, 0, 2], [4, 1, 2], [5, 1, 2], [6, 2, 1], [7, 2, 1]] as const) {
+      box(put, [from, 0, k], [wide, 1, 1], (i) => i === wide - 1 ? px('snow') : [255, 255, 250]);
+    }
+  }, 13);
   return volume;
 }
 
