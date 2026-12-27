@@ -6,7 +6,7 @@ export interface IsoArt {
   left: number; top: number; width: number; height: number;
   /** Outline of the area in the owner's color, in picture pixels. */
   tint?: string;
-  /** Band around a building's walls and roof, in picture pixels. */
+  /** Band around a building's walls and roof or a road's curbs, in picture pixels. */
   rim?: string;
 }
 

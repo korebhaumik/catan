@@ -5,7 +5,7 @@
   import { pieceMarks, pieceStyle } from '$lib/sprites/pieces';
   import { getSettings } from '$lib/ui/settings.svelte';
   import { BOARD_RADIUS } from '../viewport';
-  import { isoArt, type TimeOfDay } from './art';
+  import { ISO_PIXEL, isoArt, type TimeOfDay } from './art';
   import IsoHarbor from './IsoHarbor.svelte';
   import IsoSprite from './IsoSprite.svelte';
   import IsoToken from './IsoToken.svelte';
@@ -66,8 +66,8 @@
 
   const center = (hex: Hex) => project({ x: hex.x * R, y: hex.y * R });
   const corner = (id: VertexId) => project(position(id));
-  /** Starts each building's glow at its own point, so the outlines never pulse together. */
-  const glow = ({ x, y }: Point) => `--glow:${-350 * (Math.abs(Math.round(x * 3 + y)) % 8)}ms`;
+  /** A player's buildings and roads glow in unison, each player at their own point in the cycle. */
+  const glow = (owner: PlayerId) => `--glow:${-450 * Math.max(0, [...players.keys()].indexOf(owner))}ms`;
   const color = (id: PlayerId) => players.get(id)?.color ?? 'red';
 
   // Far rows first, so nearer tiles overlap the ones behind.
@@ -87,6 +87,20 @@
       claim: building ? { color: color(building.playerId), kind: building.kind, placing: built?.data?.vertexId === claimed } : undefined,
     };
   }).sort((a, b) => a.at.y - b.at.y));
+
+  /** Each player's roads and joints, outlined together so no seam shows where two pieces meet. */
+  const networks = $derived.by(() => {
+    const byOwner = new Map<PlayerId, { key: string; rim: string; place: string; laid: boolean }[]>();
+    for (const item of standing) {
+      if (item.kind !== 'road' && item.kind !== 'joint') continue;
+      const art = isoArt(item.kind === 'road' ? `road-${item.way}` : 'joint', time);
+      if (!art?.rim) continue;
+      const place = `translate(${item.at.x + art.left} ${item.at.y + art.top}) scale(${ISO_PIXEL})`;
+      const laid = item.kind === 'road' && built?.data?.edgeId === item.id;
+      byOwner.set(item.owner, [...byOwner.get(item.owner) ?? [], { key: item.key, rim: art.rim, place, laid }]);
+    }
+    return [...byOwner];
+  });
 
   type Standing = { key: string; depth: number } & (
     | { kind: 'crown'; art: string; at: Point; order: number; hex: Hex }
@@ -184,6 +198,16 @@
     {/each}
   </g>
 
+  <!-- Under every road, so a neighbor covers the outline where they join. The group glows as one, or overlaps would show. -->
+  <g class="late" pointer-events="none" aria-hidden="true">
+    {#each networks as [owner, pieces] (owner)}
+      <g class="network" class:faded={faded(owner)}>
+        <g class="network-edge">{#each pieces as { key, rim, place, laid } (key)}<g class:laid><path d={rim} transform={place} /></g>{/each}</g>
+        <g class="network-rim" data-quick-loop style={glow(owner)}>{#each pieces as { key, rim, place, laid } (key)}<g class:laid><path d={rim} transform={place} /></g>{/each}</g>
+      </g>
+    {/each}
+  </g>
+
   {#each standing as item (item.key)}
     {#if item.kind === 'crown'}
       <g class="tile" style:--order={item.order} pointer-events="none">
@@ -215,7 +239,7 @@
       {@const city = building.kind === 'city'}
       <g class="late">
         <g class="building" class:faded={faded(building.playerId)} class:cheer={producing.has(item.id)}>
-          <g style={`${pieceStyle(color(building.playerId))};${glow(item.at)}`} transform={`translate(${item.at.x} ${item.at.y})`}>
+          <g style={`${pieceStyle(color(building.playerId))};${glow(building.playerId)}`} transform={`translate(${item.at.x} ${item.at.y})`}>
             <title>{players.get(building.playerId)?.name} · {building.kind}</title>
             {#if building.playerId === highlightedPlayerId}<ellipse class="presence" rx={city ? 27 : 19} ry={city ? 15.6 : 11} />{/if}
             {#key building.kind}
@@ -334,6 +358,9 @@
   .evening .puff { fill: #d9a9a2; }
   @keyframes drift { from { opacity: .8; } to { transform: translate(6px, -15px) scale(1.7); opacity: 0; } }
 
+  /* The same rim as on buildings (`IsoSprite.svelte`), one per road network. */
+  .network-rim { fill: var(--px-ivory); shape-rendering: crispEdges; opacity: .72; animation: rim-glow 1.4s ease-in-out infinite alternate; animation-delay: var(--glow, 0ms); }
+  .network-edge { fill: none; stroke: var(--px-ink); stroke-width: 3; opacity: .45; }
   .faded { opacity: .36; }
   .chosen { filter: brightness(1.18) drop-shadow(0 0 1.5px var(--px-ivory)); }
   .presence { fill: #fff0cc38; stroke: var(--px-ivory); stroke-width: 2.5; }

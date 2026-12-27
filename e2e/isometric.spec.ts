@@ -67,6 +67,49 @@ test('the entrance plays once and never holds back a later building', async ({ p
   expect(await holder.evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
 });
 
+test('connected roads share one glowing outline per player', async ({ page }) => {
+  await save(page, { isometric: true });
+  const state = fixtureGame();
+  const vertex = Object.values(state.board.vertices).find((item) => item.edges.length === 3)!;
+  state.board.roads[vertex.edges[0]!] = 'human';
+  state.board.roads[vertex.edges[1]!] = 'human';
+  state.board.roads[vertex.edges[2]!] = 'ada';
+  await serveGame(page, state);
+  const rims = board(page).locator('.network-rim');
+  await expect(rims).toHaveCount(2);
+  // Two roads and the joint between them, then the rival's single road.
+  await expect(rims.first().locator('path')).toHaveCount(3);
+  await expect(rims.last().locator('path')).toHaveCount(1);
+  const opacity = () => rims.first().evaluate((node) => getComputedStyle(node).opacity);
+  const first = await opacity();
+  await expect.poll(opacity).not.toBe(first);
+});
+
+test("a player's buildings and roads glow in unison, apart from other players", async ({ page }) => {
+  await save(page, { isometric: true });
+  const state = fixtureGame();
+  const three = Object.values(state.board.vertices).filter((item) => item.edges.length === 3);
+  const [mine, other, rival] = [three[0]!, three[8]!, three[16]!];
+  state.board.buildings[mine.id] = { playerId: 'human', kind: 'settlement' };
+  state.board.buildings[other.id] = { playerId: 'human', kind: 'city' };
+  state.board.roads[mine.edges[0]!] = 'human';
+  state.board.buildings[rival.id] = { playerId: 'ada', kind: 'settlement' };
+  state.board.roads[rival.edges[0]!] = 'ada';
+  await serveGame(page, state);
+  await expect(board(page).locator('.network-rim')).toHaveCount(2);
+  for (let sample = 0; sample < 3; sample++) {
+    // Read in one go: two houses and a road of one player, a house and a road of another.
+    const levels = await board(page).evaluate((svg) => Array.from(svg.querySelectorAll('.building .rim, .network-rim'))
+      .map((node) => getComputedStyle(node).opacity));
+    expect(levels).toHaveLength(5);
+    expect(new Set(levels).size).toBeLessThanOrEqual(2);
+    await page.waitForTimeout(350);
+  }
+  const beats = await board(page).evaluate((svg) => Array.from(svg.querySelectorAll('.building .rim, .network-rim'))
+    .map((node) => getComputedStyle(node).animationDelay));
+  expect(new Set(beats).size).toBe(2);
+});
+
 test('a building outline glows and dims, and holds still with reduced motion', async ({ page }) => {
   await save(page, { isometric: true });
   const state = fixtureGame();

@@ -19,8 +19,9 @@
 {/if}
 
 <style>
-  .rim { fill: var(--px-ivory); opacity: .72; animation: glow 1.4s ease-in-out infinite alternate; animation-delay: var(--glow, 0ms); }
+  .rim { fill: var(--px-ivory); opacity: .72; animation: rim-glow 1.4s ease-in-out infinite alternate; animation-delay: var(--glow, 0ms); }
   .rim-edge { fill: none; stroke: var(--px-ink); stroke-width: 3; opacity: .45; }
-  /* A slow, even glow and dim, drawn about 30 times a second (`stepLoops.ts`). It never goes out. */
-  @keyframes glow { from { opacity: .95; } to { opacity: .2; } }
+  /* A slow, even glow and dim, drawn about 30 times a second (`stepLoops.ts`). It never goes out.
+     Global because `IsoScene` lights its road outlines with it too. */
+  @keyframes -global-rim-glow { from { opacity: .95; } to { opacity: .2; } }
 </style>

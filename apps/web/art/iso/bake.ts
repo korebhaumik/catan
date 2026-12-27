@@ -16,13 +16,13 @@ const OUT = new URL('../../src/lib/sprites/iso/', import.meta.url);
 const LIGHTS = { day: DAY, evening: EVENING };
 type Time = keyof typeof LIGHTS;
 
-/** Placement in board units, measured from the point the art stands on. `tint` is the area in the owner's color, `rim` a band around the building. */
+/** Placement in board units, measured from the point the art stands on. `tint` is the area in the owner's color, `rim` a band around a building or road. */
 export interface Placed extends Frame { tint?: string; rim?: string }
 interface Job { name: string; time: Time }
 interface Output { files: { name: string; png: Uint8Array }[]; frames: Record<string, Placed> }
 
 const TILE_PIXELS = 3, PIECE_PIXELS = 3;
-/** Width in pixels of the light band that sets a building off from the land. */
+/** Width in pixels of the light band that sets buildings and roads off from the land. */
 const RIM = 3;
 // Lower this for a quick, slightly uneven draft: ISO_SAMPLES=40 pnpm art:iso city
 const SAMPLES = Number(process.env.ISO_SAMPLES ?? 220);
@@ -71,7 +71,7 @@ function runsOf(area: { width: number; height: number }, solid: (x: number, y: n
   return parts.join('');
 }
 
-/** The band just outside a building's walls and roof. Its ground and its shadow do not count. */
+/** The band just outside a building's walls and roof, or a road's curbs. Ground and shadows do not count. */
 function rimOf(picture: Picture, area: ReturnType<typeof crop>) {
   const body = (x: number, y: number) => {
     const px = x + area.x0, py = y + area.y0;
@@ -113,17 +113,17 @@ function tile(name: string, time: Time): Output {
   return out;
 }
 
-const pieces: Record<string, () => { volume: Volume; frame?: Frame; shadow?: ((x: number, y: number) => boolean) | false; rim?: boolean }> = {
-  settlement: () => ({ volume: settlement(), rim: true }),
-  city: () => ({ volume: city(), rim: true }),
+const pieces: Record<string, () => { volume: Volume; frame?: Frame; shadow?: ((x: number, y: number) => boolean) | false; /** Level where the outlined shape starts. */ rim?: number }> = {
+  settlement: () => ({ volume: settlement(), rim: 1 }),
+  city: () => ({ volume: city(), rim: 1 }),
   robber: () => ({ volume: robber() }),
-  joint: () => ({ volume: joint() }),
+  joint: () => ({ volume: joint(), rim: 0 }),
   'ship-left': () => ({ volume: ship(false, false) }),
   'ship-right': () => ({ volume: ship(true, false) }),
   'ship-left-owned': () => ({ volume: ship(false, true) }),
   'ship-right-owned': () => ({ volume: ship(true, true) }),
   ...Object.fromEntries([0, 1, 2].map((kind) => [`cloud-${kind}`, () => ({ volume: cloud(kind), shadow: false as const })])),
-  ...Object.fromEntries((Object.keys(ROADS) as (keyof typeof ROADS)[]).map((way) => [`road-${way}`, () => ({ volume: road(way) })])),
+  ...Object.fromEntries((Object.keys(ROADS) as (keyof typeof ROADS)[]).map((way) => [`road-${way}`, () => ({ volume: road(way), rim: 0 })])),
   ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((side) => [`harbor-${side}`, () => {
     const angle = side * Math.PI / 3;
     // Shadows fall on the sea only, not on the island.
@@ -136,8 +136,8 @@ function piece(name: string, time: Time): Output {
   const picture = render(spec.volume, LIGHTS[time], {
     frame: spec.frame ?? { left: -80, top: -80, width: 160, height: 120 },
     pixels: PIECE_PIXELS, samples: SAMPLES, shadow: spec.shadow === false ? undefined : spec.shadow ?? always,
-    // Buildings stand on one layer of ground.
-    ...(spec.rim ? { splitLevel: 1 } : {}),
+    // Buildings stand on one layer of ground, which stays outside their rim.
+    ...(spec.rim === undefined ? {} : { splitLevel: spec.rim }),
   });
   const { rgba, tint, tintLight } = picture;
   // Owner-colored pixels become light and shade over a flat shape, so any player color fits.
@@ -153,7 +153,7 @@ function piece(name: string, time: Time): Output {
   const owned = runsOf(area, (x, y) => tint[(y + area.y0) * picture.width + x + area.x0]! >= .5);
   return {
     files: [{ name: `${name}-${time}`, png: encodePng(cut(rgba, picture.width, area), area.width, area.height) }],
-    frames: { [name]: { ...area.frame, ...(owned ? { tint: owned } : {}), ...(spec.rim ? { rim: rimOf(picture, area) } : {}) } },
+    frames: { [name]: { ...area.frame, ...(owned ? { tint: owned } : {}), ...(spec.rim === undefined ? {} : { rim: rimOf(picture, area) }) } },
   };
 }
 
