@@ -6,6 +6,8 @@ trade resources, and race for victory against bots or friends online.
 > **Unofficial fan project.** Not affiliated with, endorsed by, or sponsored by CATAN GmbH or
 > CATAN Studio. CATAN is a trademark of its respective owner.
 
+<picture><img src="docs/media/catan-demo.avif" width="900" alt="Animated demo: an island rises from the sea tile by tile, a new map forms for every game, dice roll and tiles pay out, settlements and cities drop into place, trades go through at harbors and between rivals, the robber strikes on a seven, development cards land, the longest road lights up, the board flips between classic and isometric views, day turns to dusk, friends join an online room, and a player reaches ten points."></picture>
+
 ![A four-player game showing the island, roads, settlements, resource cards, and player standings](docs/screenshots/gameplay.png)
 
 ## Play your way
