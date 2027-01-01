@@ -6,7 +6,7 @@ trade resources, and race for victory against bots or friends online.
 > **Unofficial fan project.** Not affiliated with, endorsed by, or sponsored by CATAN GmbH or
 > CATAN Studio. CATAN is a trademark of its respective owner.
 
-![A four-player game showing the island, roads, settlements, resource cards, and player standings](docs/screenshots/gameplay.png)
+<picture><img src="docs/media/catan-demo.avif" width="900" alt="Animated demo: an island rises from the sea tile by tile, a new map forms for every game, dice roll and tiles pay out, settlements and cities drop into place, trades go through at harbors and between rivals, the robber strikes on a seven, development cards land, the longest road lights up, the board flips between classic and isometric views, day turns to dusk, friends join an online room, and a player reaches ten points."></picture>
 
 ## Play your way
 
@@ -30,19 +30,6 @@ The same game in both views. Switch at any time with the island button beside th
   <tr>
     <td align="center">Classic view</td>
     <td align="center">Isometric view</td>
-  </tr>
-</table>
-
-## Set sail
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/lobby.png" alt="Game setup with island artwork, portrait choices, and local or online play" /></td>
-    <td width="50%"><img src="docs/screenshots/multiplayer.png" alt="Online room with an invite code, human host, bots, and an open seat" /></td>
-  </tr>
-  <tr>
-    <td align="center">Choose your voyage</td>
-    <td align="center">Gather your crew</td>
   </tr>
 </table>
 
