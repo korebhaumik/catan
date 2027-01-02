@@ -59,6 +59,11 @@
     if (memberName) name = memberName;
   });
 
+  // Otherwise the dialog would reopen by itself in the next lobby.
+  $effect(() => {
+    if (room?.status !== 'lobby') optionsOpen = false;
+  });
+
   onMount(() => {
     const storedName = (() => {
       try {
@@ -206,13 +211,13 @@
         {:else if !spectating && !isHost}
           <PixelButton class="btn-ghost" disabled={!!connectionLabel} onclick={() => session?.setSpectating(true, portraitColor(settings.portrait))}>Just watch</PixelButton>
         {/if}
-        {#if isHost && room.players.length < roomCapacity}
-          <PixelButton icon="settlement" disabled={!!connectionLabel} onclick={() => session?.addBot()}>Add bot</PixelButton>
-        {/if}
         {#if isHost}
-          <PixelButton icon="compass" aria-haspopup="dialog" disabled={session?.connection !== 'online'}
-            onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
-          <PixelButton primary class="start" icon="ship" disabled={!!connectionLabel || !room.canStart} onclick={() => session?.startGame()}>Start game</PixelButton>
+          <PixelButton icon="settlement" disabled={!!connectionLabel || room.players.length >= roomCapacity} onclick={() => session?.addBot()}>Add bot</PixelButton>
+        {/if}
+        <PixelButton icon="compass" aria-haspopup="dialog" disabled={session?.connection !== 'online'}
+          onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
+        {#if isHost}
+          <PixelButton primary icon="ship" disabled={!!connectionLabel || !room.canStart} onclick={() => session?.startGame()}>Start game</PixelButton>
         {/if}
         <PixelButton class="btn-ghost" disabled={!!connectionLabel} onclick={leaveRoom}>Leave room</PixelButton>
       </div>
@@ -245,12 +250,15 @@
   </LobbyShell>
 {/if}
 
-{#if optionsOpen && room?.status === 'lobby' && isHost}
-  <GameOptionsModal {options} playerCount={roomCapacity} bots={room.players.filter((player) => player.isBot)} onClose={() => optionsOpen = false}
-    onSave={(saved, bots) => {
-      session?.updateRoomOptions({ config: { ...saved.rules, mapId: saved.mapId }, boardSeed: saved.seed, turnSeconds: saved.turnSeconds, rollSeconds: saved.rollSeconds, robberSeconds: saved.robberSeconds, bots });
-      optionsOpen = false;
-    }} />
+{#if optionsOpen && room?.status === 'lobby'}
+  <!-- A guest who becomes the host gets a fresh, editable form. -->
+  {#key isHost}
+    <GameOptionsModal {options} readOnly={!isHost} playerCount={roomCapacity} bots={room.players.filter((player) => player.isBot)} onClose={() => optionsOpen = false}
+      onSave={(saved, bots) => {
+        session?.updateRoomOptions({ config: { ...saved.rules, mapId: saved.mapId }, boardSeed: saved.seed, turnSeconds: saved.turnSeconds, rollSeconds: saved.rollSeconds, robberSeconds: saved.robberSeconds, bots });
+        optionsOpen = false;
+      }} />
+  {/key}
 {/if}
 
 <style>
@@ -260,7 +268,7 @@
   .connection, .error { padding: 7px 10px; background: var(--surface-sunk); border-left: 3px solid currentColor; margin-bottom: 10px; }
   .connection { color: var(--px-gold); }
   .error { color: var(--danger); }
-  .invite, .room-heading, .room-actions, .seats li, .join { display: flex; align-items: center; gap: 8px; }
+  .invite, .room-heading, .seats li, .join { display: flex; align-items: center; gap: 8px; }
   .invite {
     justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px;
     background: var(--surface-sunk); border: 2px dashed var(--px-wood); box-shadow: 0 0 0 2px var(--px-ink);
@@ -273,8 +281,11 @@
   .hint.ready { color: var(--success); }
   .entry-hint { margin: -4px 0 16px; }
   .rules-summary { margin-top: 12px; padding: 8px 10px; font-size: var(--small); color: var(--muted); background: var(--surface-sunk); border-left: 3px solid var(--line); }
-  .room-actions { flex-wrap: wrap; }
-  .room-actions :global(.btn) { flex: 1 0 auto; }
+  .room-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; }
+  .room-actions :global(.btn) { min-height: var(--control-h); padding-inline: 8px; }
+  .room-actions :global(.btn:last-child:nth-child(odd)) { grid-column: 1 / -1; }
+  /* Sprites differ in size, so fit each one into the same box. */
+  .room-actions :global(.btn .pixel-sprite) { flex: none; width: 20px; height: 20px; }
   .seats { display: grid; gap: 2px; margin-top: 6px; background: var(--px-ink); border: 2px solid var(--px-ink); }
   .seats li { min-height: 46px; background: var(--panel-2); padding: 5px 8px; box-shadow: inset 3px 0 0 var(--seat-color, var(--line)); }
   .seats .mine { padding: 0; }

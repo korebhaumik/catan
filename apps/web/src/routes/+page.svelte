@@ -56,12 +56,10 @@
       <label class="field"><span class="pixel-label">Your name</span><input name="name" bind:value={name} maxlength="18" placeholder="Player" autocomplete="nickname" /></label>
       <PortraitPicker disabled={!ready} />
     </div>
-    <div class="group table-row">
-      <TableSizePicker bind:value={playerCount} disabled={!ready} />
-      <PixelButton class="options-button" icon="compass" disabled={!ready} aria-haspopup="dialog" onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
-    </div>
-    <div class="launch">
-      <PixelButton type="submit" primary class="btn-lg" icon="ship" disabled={!ready || starting}>{starting ? 'Setting sail…' : 'Start local game'}</PixelButton>
+    <TableSizePicker bind:value={playerCount} disabled={!ready} fill />
+    <div class="buttons">
+      <PixelButton icon="compass" disabled={!ready} aria-haspopup="dialog" onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
+      <PixelButton type="submit" primary icon="ship" disabled={!ready || starting}>{starting ? 'Setting sail…' : 'Start local game'}</PixelButton>
       <a class="btn btn-ghost" href={`/online?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play online <span aria-hidden="true">→</span></a>
     </div>
   </form>
@@ -78,17 +76,12 @@
 
 <style>
   h2 { margin-top: 8px; }
-  .intro { color: var(--muted); margin: 4px 0 20px; }
-  form { display: flex; flex-direction: column; gap: 20px; flex: 1; }
-  .group { display: grid; gap: 18px; padding-bottom: 20px; border-bottom: 2px solid var(--line-soft); }
-  .table-row { grid-template-columns: auto minmax(0, 1fr); align-items: end; }
-  .table-row :global(.options-button) { height: var(--control-h); min-height: 0; }
+  .intro { color: var(--muted); margin: 4px 0 16px; }
+  form { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+  .group { display: grid; gap: 16px; padding-bottom: 16px; border-bottom: 2px solid var(--line-soft); }
+  .buttons { display: grid; gap: 10px; margin-top: auto; }
+  .buttons > :global(.btn) { height: var(--control-h); }
+  .buttons > :global(.btn .pixel-sprite) { flex: none; width: 20px; height: 20px; }
   .field { display: grid; gap: 6px; }
   .field input { width: 100%; min-height: 46px; }
-  .launch { display: grid; gap: 10px; margin-top: auto; }
-  .launch > :global(.btn) { min-height: 44px; }
-  .launch > :global(.btn-lg) { min-height: 58px; font-size: calc(var(--body) * 1.1); }
-  @media (max-width: 420px), (800px < width <= 1080px) {
-    .table-row { grid-template-columns: minmax(0, 1fr); }
-  }
 </style>

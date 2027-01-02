@@ -104,6 +104,11 @@ test('a five-player room lists all seats and reconnects on mobile', async ({ pag
       await host.getByRole('button', { name: 'Add bot' }).click();
       await expect(guest.getByText(`Players · ${count}/5`)).toBeVisible();
     }
+    await expect(host.getByRole('button', { name: 'Add bot' })).toBeDisabled();
+    const sizes = await host.locator('.room-actions .btn').evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect()).map(({ width, height }) => `${Math.round(width)}x${Math.round(height)}`));
+    expect(sizes).toHaveLength(4);
+    expect(new Set(sizes).size).toBe(1);
     await start.click();
     await expect(guest.locator('.hex-tile')).toHaveCount(30);
     await expect(host.locator('.hex-tile')).toHaveCount(30);
@@ -208,7 +213,15 @@ test('two players complete an online game turn and the host reconnects', async (
     await expect(host.getByText('Players · 3/4')).toBeVisible();
     await expect(guest.getByText('Players · 3/4')).toBeVisible();
 
-    await expect(guest.getByRole('button', { name: 'Board & bot options' })).toHaveCount(0);
+    // Everyone can read the options, but only the host can change them.
+    await guest.getByRole('button', { name: 'Board & bot options' }).click();
+    const shared = guest.getByRole('dialog', { name: 'Board & bot options' });
+    await expect(shared.getByText('Only the host can change these options.')).toBeVisible();
+    await expect(shared.getByLabel('Victory points to win')).toHaveValue('10');
+    for (const control of await shared.locator('input, select').all()) await expect(control).toBeDisabled();
+    await expect(shared.getByRole('button', { name: 'Save options' })).toHaveCount(0);
+    await expect(shared.getByRole('button', { name: 'Keep this island' })).toHaveCount(0);
+
     await host.getByRole('button', { name: 'Board & bot options' }).click();
     const options = host.getByRole('dialog', { name: 'Board & bot options' });
     await options.getByLabel('Victory points to win').fill('12');
@@ -218,6 +231,14 @@ test('two players complete an online game turn and the host reconnects', async (
     await options.getByLabel('Bot 1 name').fill('Sage');
     await options.getByLabel('Hide bank card counts').uncheck();
     await options.getByRole('button', { name: 'Save options' }).click();
+    // The open read-only dialog follows what the host saves.
+    await expect(shared.getByLabel('Victory points to win')).toHaveValue('12');
+    await expect(shared.getByLabel('World seed (optional)')).toHaveValue('online-island');
+    await expect(shared.getByLabel('Board map')).toHaveValue('lagoon');
+    await expect(shared.getByLabel('Bot 1 name')).toHaveValue('Sage');
+    await expect(shared.getByLabel('Hide bank card counts')).not.toBeChecked();
+    await shared.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(shared).toBeHidden();
     await expect(guest.getByText('First to 12 VP · 120s per turn, 15s to roll, 20s for the robber · Bank counts visible')).toBeVisible();
     await expect(guest.getByText(/Lagoon map/)).toBeVisible();
     await expect(guest.getByRole('listitem').filter({ hasText: 'Sage' })).toBeVisible();

@@ -7,10 +7,12 @@
   import PixelModal from '$lib/ui/PixelModal.svelte';
   import MapPreview from '$lib/board/MapPreview.svelte';
 
-  let { options, playerCount, bots, onSave, onClose }: {
+  let { options, playerCount, bots, readOnly = false, onSave, onClose }: {
     options: VoyageOptions;
     playerCount: TableSize;
     bots: { id: string; name: string }[];
+    /** Shows the current options without letting the viewer change them. */
+    readOnly?: boolean;
     onSave: (options: VoyageOptions, bots: { playerId: string; name: string }[]) => void;
     onClose: () => void;
   } = $props();
@@ -21,12 +23,18 @@
   let mapChoice = $state(untrack(() => options.mapId ?? defaultBoardMap(playerCount)));
   let seedText = $state(untrack(() => options.seed));
   let sample = $state(randomSeed());
+  // A viewer has no edits to keep, so follow the host's saved options.
+  $effect(() => {
+    if (!readOnly) return;
+    mapChoice = options.mapId ?? defaultBoardMap(playerCount);
+    seedText = options.seed;
+  });
   const previewSeed = $derived(seedText.trim() || sample);
   const fixedSeed = $derived(seedText.trim().length > 0);
 
   function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!(event.currentTarget instanceof HTMLFormElement)) return;
+    if (readOnly || !(event.currentTarget instanceof HTMLFormElement)) return;
     const fields = new FormData(event.currentTarget);
     const value = (key: string) => String(fields.get(key) ?? '').trim();
     onSave({
@@ -46,8 +54,9 @@
 </script>
 
 <PixelModal title="Board & bot options" eyebrow="Game settings" icon="compass" wide class="options-modal" {onClose}>
+  {#if readOnly}<p class="read-only-note">Only the host can change these options.</p>{/if}
   <form onsubmit={save}>
-    <fieldset>
+    <fieldset disabled={readOnly}>
       <legend class="pixel-label">Game rules</legend>
       <div class="fields">
         <label class="field">
@@ -79,7 +88,7 @@
       </div>
     </fieldset>
 
-    <fieldset>
+    <fieldset disabled={readOnly}>
       <legend class="pixel-label">Island</legend>
       <label class="field">
         <span>Board map</span>
@@ -109,14 +118,15 @@
       </div>
       <p class="muted preview-note" aria-live="polite">{fixedSeed
         ? 'Your game will use exactly this island.'
+        : readOnly ? 'Each voyage is random. This is only an example.'
         : 'Each voyage is random. Keep this island to play on it.'}</p>
-      <div class="preview-actions">
+      {#if !readOnly}<div class="preview-actions">
         <PixelButton class="btn-sm" icon="compass" onclick={() => { seedText = ''; sample = randomSeed(); }}>{fixedSeed ? 'Random island' : 'Shuffle'}</PixelButton>
         {#if !fixedSeed}<PixelButton class="btn-sm" icon="ship" onclick={() => seedText = sample}>Keep this island</PixelButton>{/if}
-      </div>
+      </div>{/if}
     </aside>
 
-    <fieldset>
+    <fieldset disabled={readOnly}>
       <legend class="pixel-label">Crew</legend>
       {#if bots.length}
         <div class="fields">
@@ -125,13 +135,17 @@
           {/each}
         </div>
       {:else}
-        <p class="muted">Add bots in the lobby to name them here.</p>
+        <p class="muted">{readOnly ? 'No bots have joined yet.' : 'Add bots in the lobby to name them here.'}</p>
       {/if}
     </fieldset>
 
     <div class="actions">
-      <PixelButton class="btn-ghost" onclick={onClose}>Cancel</PixelButton>
-      <PixelButton type="submit" primary>Save options</PixelButton>
+      {#if readOnly}
+        <PixelButton onclick={onClose}>Close</PixelButton>
+      {:else}
+        <PixelButton class="btn-ghost" onclick={onClose}>Cancel</PixelButton>
+        <PixelButton type="submit" primary>Save options</PixelButton>
+      {/if}
     </div>
   </form>
 </PixelModal>
@@ -162,6 +176,11 @@
   .toggles label { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 10px; background: var(--panel-2); cursor: pointer; }
   .toggles label:hover { background: var(--panel-3); }
   .toggles input { flex: none; }
+  .read-only-note { margin-bottom: 16px; padding: 8px 10px; color: var(--muted); font-size: var(--small); background: var(--surface-sunk); border-left: 3px solid var(--line); }
+  /* Keep read-only values legible while dropping the cues that invite editing. */
+  fieldset:disabled :is(input, select) { opacity: 1; cursor: default; }
+  fieldset:disabled :is(input:not([type='checkbox']), select) { color: var(--text); -webkit-text-fill-color: currentColor; background-color: transparent; background-image: none; box-shadow: 0 0 0 1px var(--line-soft); }
+  fieldset:disabled .toggles label { cursor: default; background: var(--panel-2); }
   .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; border-top: 2px solid var(--line-soft); padding-top: 14px; }
   .actions :global(.btn) { min-width: 120px; }
 </style>
