@@ -193,6 +193,12 @@ test('a timed local game advances on expiry and plays audio for bot rolls and tr
   await page.getByRole('button', { name: '3 players' }).click();
   await page.getByRole('button', { name: /green pieces/ }).click();
   const optionsButton = page.getByRole('button', { name: 'Board & bot options' });
+  const setupButtons = [optionsButton, page.getByRole('button', { name: 'Start local game' }), page.getByRole('link', { name: 'Play online' })];
+  const sizes = await Promise.all(setupButtons.map((button) => button.evaluate((element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return `${Math.round(width)}x${Math.round(height)}`;
+  })));
+  expect(new Set(sizes).size).toBe(1);
   const options = page.getByRole('dialog', { name: 'Board & bot options' });
   await optionsButton.click();
   await options.getByLabel('Victory points to win').fill('15');
