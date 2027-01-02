@@ -6,8 +6,10 @@
   import { RemoteSession } from '$lib/game/remoteSession.svelte';
   import GameTable from '$lib/components/GameTable.svelte';
   import GameOptionsModal from '$lib/components/GameOptionsModal.svelte';
+  import { chosenPlayerName, MAX_PLAYER_NAME_LENGTH, NAME_CHOSEN_KEY, NAME_KEY, randomPlayerName } from '$lib/game/playerName';
   import { voyageRules } from '$lib/game/voyageOptions';
 
+  import NameEditor from '$lib/components/NameEditor.svelte';
   import PortraitPicker from '$lib/components/PortraitPicker.svelte';
   import TableSizePicker from '$lib/components/TableSizePicker.svelte';
   import LobbyShell from '$lib/components/LobbyShell.svelte';
@@ -20,7 +22,7 @@
   const settings = getSettings();
 
   let session = $state<RemoteSession | null>(null);
-  let name = $state('Player');
+  let name = $state('');
   let roomCodeInput = $state('');
   let copied = $state(false);
   let copyError = $state<string | null>(null);
@@ -51,16 +53,21 @@
     robberSeconds: room?.robberSeconds ?? DEFAULT_ROBBER_SECONDS,
   });
 
+  // Leaving the room returns to the join form, which should show the name last used in the lobby.
+  const memberName = $derived(session?.member?.name);
+  $effect(() => {
+    if (memberName) name = memberName;
+  });
+
   onMount(() => {
-    const queryName = page.url.searchParams.get('name')?.trim();
     const storedName = (() => {
       try {
-        return localStorage.getItem('catan.playerName');
+        return chosenPlayerName(localStorage.getItem(NAME_KEY), localStorage.getItem(NAME_CHOSEN_KEY) !== null);
       } catch {
         return null;
       }
     })();
-    name = queryName || storedName || 'Player';
+    name = chosenPlayerName(page.url.searchParams.get('name')) ?? storedName ?? randomPlayerName();
     roomCodeInput = page.url.searchParams.get('room')?.trim().toUpperCase().slice(0, 5) ?? '';
     const remote = new RemoteSession({ name });
     session = remote;
@@ -140,12 +147,26 @@
       <div class="room-heading"><h3 class="pixel-label">Players · {room.players.length}/{roomCapacity}</h3><span>{isHost ? 'You are the host' : spectating ? 'You are watching' : 'Waiting for the host'}</span></div>
       <ul class="seats">
         {#each room.players as player (player.id)}
-          <li style:--seat-color={`var(--player-${player.color})`}>
-            <span class="seat-portrait"><PixelSprite name={tableAvatar(player.color)} scale={1.9} /></span>
-            <span class="identity">
-              <strong><span class="marker" aria-label={player.color}>{playerMarks[player.color]}</span> {player.name}</strong>
-              <small>{player.id === session?.humanId ? 'You · ' : ''}{player.isHost ? 'Host' : player.isBot ? 'Bot' : player.connected ? 'Settler' : 'Offline'}</small>
-            </span>
+          {@const mine = player.id === session?.humanId}
+          {@const away = !player.isBot && !player.connected}
+          {@const note = [mine && 'You', player.isHost && 'Host', player.isBot && 'Bot', away && 'Offline'].filter(Boolean).join(', ')}
+          {#snippet portrait()}
+            <PixelSprite name={tableAvatar(player.color)} scale={1.9} />
+            {#if player.isHost}<span class="badge host" title="Host"><PixelSprite name="crown" scale={1} /></span>
+            {:else if player.isBot}<span class="badge bot" title="Bot"><PixelIcon name="bot" size={16} /></span>{/if}
+          {/snippet}
+          {#snippet marker()}<span class="marker" aria-label={player.color}>{playerMarks[player.color]}</span>{/snippet}
+          <li class:mine class:away title={away ? `${player.name} is offline` : undefined} style:--seat-color={`var(--player-${player.color})`}>
+            {#if mine}
+              <NameEditor name={player.name} {note} disabled={!!connectionLabel} onSave={(next) => session?.rename(next)} {portrait} {marker} />
+            {:else}
+              <span class="seat-portrait">{@render portrait()}</span>
+              <span class="identity">
+                {@render marker()}
+                <strong>{player.name}</strong>
+                <span class="sr-only">{note}</span>
+              </span>
+            {/if}
             {#if isHost && player.isBot}
               <PixelButton class="btn-sm btn-ghost" aria-label={`Remove ${player.name}`} disabled={!!connectionLabel} onclick={() => session?.removeBot(player.id)}>Remove</PixelButton>
             {/if}
@@ -158,8 +179,15 @@
       {#if spectators.length}
         <p class="spectators" aria-label="Spectators">
           <PixelIcon name="eye" size={14} /><span class="pixel-label">Watching · {spectators.filter((spectator) => spectator.connected).length}</span>
-          <span class="spectator-names">{spectators.filter((spectator) => spectator.connected).map((spectator) => spectator.id === session?.humanId ? `${spectator.name} (you)` : spectator.name).join(', ')}</span>
+          <span class="spectator-names">{spectators.filter((spectator) => spectator.connected && spectator.id !== session?.humanId).map((spectator) => spectator.name).join(', ')}</span>
         </p>
+      {/if}
+      {#if spectating && memberName}
+        <div class="spectator-name">
+          <NameEditor name={memberName} note="You, Spectator" disabled={!!connectionLabel} onSave={(next) => session?.rename(next)}>
+            {#snippet portrait()}<PixelIcon name="eye" />{/snippet}
+          </NameEditor>
+        </div>
       {/if}
 
       <p class="rules-summary">
@@ -193,7 +221,7 @@
       <div class="room-setup">
         <label class="field">
           <span class="pixel-label">Your name</span>
-          <input bind:value={name} maxlength="24" placeholder="Player" autocomplete="nickname" />
+          <input bind:value={name} maxlength={MAX_PLAYER_NAME_LENGTH} placeholder="Pick a name" autocomplete="nickname" />
         </label>
         <PortraitPicker disabled={session?.connection !== 'online'} />
         <div class="host-row">
@@ -249,10 +277,16 @@
   .room-actions :global(.btn) { flex: 1 0 auto; }
   .seats { display: grid; gap: 2px; margin-top: 6px; background: var(--px-ink); border: 2px solid var(--px-ink); }
   .seats li { min-height: 46px; background: var(--panel-2); padding: 5px 8px; box-shadow: inset 3px 0 0 var(--seat-color, var(--line)); }
-  .seat-portrait { display: grid; place-items: center; width: 36px; height: 34px; background: var(--surface-sunk); }
-  .identity { display: grid; flex: 1; min-width: 0; }
+  .seats .mine { padding: 0; }
+  .seat-portrait { position: relative; display: grid; place-items: center; width: 36px; height: 34px; background: var(--surface-sunk); }
+  .badge { position: absolute; z-index: 1; }
+  .badge.host { top: -6px; right: -7px; }
+  .badge.bot { right: -5px; bottom: -3px; padding: 1px; color: var(--muted); background: var(--px-ink); }
+  .away .seat-portrait { filter: grayscale(1); opacity: .5; }
+  .away .identity { opacity: .55; }
+  .identity { position: relative; display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
   .identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .identity small, .open-seat { color: var(--muted); }
+  .open-seat { color: var(--muted); }
   .open-seat { justify-content: center; background: repeating-linear-gradient(-45deg, var(--panel), var(--panel) 6px, var(--panel-2) 6px, var(--panel-2) 12px) !important; font: 700 var(--fs-label) var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
   .marker { color: var(--seat-color); }
   .room-setup { display: grid; gap: 14px; }
@@ -267,6 +301,7 @@
   .local-link { min-height: 38px; }
   .join-hint { margin: -8px 0 0; }
   .spectators { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: var(--small); }
+  .spectator-name { display: flex; margin-top: 8px; background: var(--panel-2); border: 2px solid var(--px-ink); }
   .spectator-names { min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 420px) {
     .host-row { grid-template-columns: minmax(0, 1fr); }

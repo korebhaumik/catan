@@ -367,17 +367,22 @@ export class RoomManager {
     this.broadcastRoom(room);
   }
 
-  /** A member sends joinRoom again: rename, and in the lobby switch between a seat and spectating. */
+  /**
+   * A member sends joinRoom again to rename, or in the lobby to switch between a seat and spectating.
+   * A switch keeps the current name: the client may not have seen its own latest rename yet.
+   */
   private handleRejoin(
     session: Session,
     room: Room,
-    name: string,
+    requestedName: string,
     requestedColor: PortraitColor | undefined,
     spectate: boolean | undefined,
   ): void {
     const player = room.players.find((candidate) => candidate.id === session.playerId);
     const spectator = room.spectators.find((candidate) => candidate.id === session.playerId);
-    if (spectate !== undefined && spectate === Boolean(player)) {
+    const switching = spectate !== undefined && spectate === Boolean(player);
+    const name = (switching ? (player ?? spectator)?.name : undefined) ?? requestedName;
+    if (switching) {
       if (room.status !== 'lobby') {
         this.fail(session, 'GAME_IN_PROGRESS', 'You can only change between playing and spectating in the lobby.');
         return;
@@ -394,6 +399,11 @@ export class RoomManager {
         room.spectators = room.spectators.filter((candidate) => candidate.id !== session.playerId);
       }
     } else {
+      // The running match copied the seated names when it started.
+      if (player && room.status !== 'lobby' && player.name !== name) {
+        this.fail(session, 'GAME_IN_PROGRESS', 'The game started before your new name was saved. You can change it in the next lobby.');
+        return;
+      }
       if (player) player.name = name;
       if (spectator) spectator.name = name;
     }

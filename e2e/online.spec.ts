@@ -319,6 +319,139 @@ test('a late visitor spectates without a hand or controls and a player keeps the
   }
 });
 
+test('players join with a random name and change it in the lobby', async ({ page: host, browser }) => {
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  const hostErrors = watchErrors(host);
+  const guestErrors = watchErrors(guest);
+  const randomName = /^[a-z]+-[a-z]+$/;
+
+  try {
+    await host.goto('/online?name=Host');
+    await host.getByRole('button', { name: 'Create room' }).click();
+    const roomCode = (await host.locator('.room-code').innerText()).trim();
+
+    // "Player" is the home page's default, not a name somebody picked.
+    await guest.goto(`/online?name=Player&room=${roomCode}`);
+    await expect(guest.getByLabel('Your name')).toHaveValue(randomName);
+    const given = await guest.getByLabel('Your name').inputValue();
+    await guest.getByRole('button', { name: /purple pieces/ }).click();
+    await guest.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(host.locator('.seats')).toContainText(given);
+    await expect(guest.getByRole('button', { name: 'Edit name' })).toHaveCount(1);
+
+    // Pictures carry the roles: a crown for the host, and no second line of text.
+    await expect(guest.locator('.seats li').first().getByTitle('Host')).toBeVisible();
+    await expect(guest.locator('.seats').getByTitle('Host')).toHaveCount(1);
+    const row = guest.locator('.name-row');
+    const resting = await row.boundingBox();
+    // Anywhere on the row opens the editor, and the row keeps its size.
+    await row.click({ position: { x: 90, y: 20 } });
+    const input = guest.getByLabel('Your name');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue(given);
+    expect(await row.boundingBox()).toEqual(resting);
+    await guest.getByRole('button', { name: 'Roll a random name' }).click();
+    await expect(guest.locator('.rolling')).toHaveCount(0);
+    await expect(input).toHaveValue(randomName);
+    await input.fill('   ');
+    await expect(guest.getByRole('button', { name: 'Save name' })).toBeDisabled();
+    await input.press('Escape');
+    await expect(guest.locator('.seats')).toContainText(given);
+
+    await guest.getByRole('button', { name: 'Edit name' }).click();
+    await input.fill('Mira');
+    await input.press('Enter');
+    await expect(host.locator('.seats')).toContainText('Mira');
+    await expect(host.locator('.seats')).not.toContainText(given);
+    await expect(guest.getByRole('button', { name: 'Edit name' })).toBeFocused();
+
+    await guest.goto('/');
+    await expect(host.getByTitle('Mira is offline')).toBeVisible();
+
+    // The new name outlives a reload of the original link and a switch to spectating.
+    await guest.goto(`/online?name=Stale&room=${roomCode}`);
+    await expect(guest.locator('.seats')).toContainText('Mira');
+    await guest.getByRole('button', { name: 'Just watch' }).click();
+    await expect(host.locator('.spectators')).toContainText('Mira');
+    await guest.getByRole('button', { name: 'Edit name' }).click();
+    await input.fill('Lookout');
+    await guest.getByRole('button', { name: 'Save name' }).click();
+    await expect(host.locator('.spectators')).toContainText('Lookout');
+
+    await guest.getByRole('button', { name: 'Leave room' }).click();
+    await expect(guest.getByLabel('Your name')).toHaveValue('Lookout');
+
+    // "Player" typed on purpose is a name like any other on the next visit.
+    await guest.getByLabel('Your name').fill('Player');
+    await guest.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(host.locator('.seats')).toContainText('Player');
+    await guest.getByRole('button', { name: 'Leave room' }).click();
+    await guest.goto('/online');
+    await expect(guest.getByLabel('Your name')).toHaveValue('Player');
+    expect([...hostErrors, ...guestErrors]).toEqual([]);
+  } finally {
+    await guestContext.close();
+  }
+});
+
+test('a rename survives a dropped connection and explains when the game started first', async ({ page: host, browser }) => {
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  let onRename: 'drop' | 'hold' = 'drop';
+  let releaseRename: (() => void) | undefined;
+  let sendLaterView: (() => void) | undefined;
+  await guest.routeWebSocket('**/ws', (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((raw) => {
+      socket.send(raw);
+      const message = JSON.parse(String(raw));
+      if (message.type !== 'view') return;
+      message.view.seq += 1;
+      message.view.log.push({ ...message.view.log.at(-1), seq: message.view.seq, message: 'Somebody moved.' });
+      sendLaterView = () => socket.send(JSON.stringify(message));
+    });
+    socket.onMessage((raw) => {
+      const message = JSON.parse(String(raw));
+      if (message.type !== 'joinRoom' || message.color) server.send(raw);
+      else if (onRename === 'drop') { void server.close(); void socket.close(); }
+      else releaseRename = () => server.send(raw);
+    });
+  });
+
+  try {
+    await host.goto('/online?name=Host');
+    await host.getByRole('button', { name: 'Create room' }).click();
+    const roomCode = (await host.locator('.room-code').innerText()).trim();
+    await guest.goto(`/online?name=Guest&room=${roomCode}`);
+    await guest.getByRole('button', { name: /purple pieces/ }).click();
+    await guest.getByRole('button', { name: 'Join', exact: true }).click();
+    await guest.getByRole('button', { name: 'Edit name' }).click();
+    const input = guest.getByLabel('Your name');
+    await input.fill('Mira');
+    await input.press('Enter');
+    await expect(guest.getByText('Reconnecting…')).toBeVisible();
+    await expect(guest.getByText('Reconnecting…')).toHaveCount(0);
+    await expect(input).toHaveValue('Mira');
+
+    onRename = 'hold';
+    await guest.getByRole('button', { name: 'Save name' }).click();
+    await expect.poll(() => Boolean(releaseRename)).toBe(true);
+    await host.getByRole('button', { name: 'Add bot' }).click();
+    await host.getByRole('button', { name: 'Start game' }).click();
+    await expect(guest.locator('svg[aria-label="Catan board"]')).toBeVisible();
+    releaseRename!();
+    const notice = guest.getByRole('alert').filter({ hasText: 'The game started before your new name was saved' });
+    await expect(notice).toBeVisible();
+    // Somebody else's move must not wipe the notice before it is read.
+    sendLaterView!();
+    await guest.waitForTimeout(300);
+    await expect(notice).toBeVisible();
+  } finally {
+    await guestContext.close();
+  }
+});
+
 test('returning to the app reconnects a socket that went silent while suspended', async ({ page }) => {
   let connections = 0;
   let silent = false;

@@ -5,13 +5,15 @@ import {
   type ClientMessage,
   type PauseView,
   type ReplayData,
+  type RoomPlayerView,
+  type RoomSpectatorView,
   type RoomView,
   type ServerMessage,
 } from '@catan/protocol';
+import { MAX_PLAYER_NAME_LENGTH, NAME_CHOSEN_KEY, NAME_KEY, randomPlayerName } from './playerName';
 import type { GameSession } from './session';
 
 const TOKEN_KEY = 'catan.guestToken';
-const NAME_KEY = 'catan.playerName';
 // A phone can suspend a PWA without closing its socket. After a resume, wait this long for any
 // server message before treating the socket as dead and reconnecting.
 const RESUME_PROBE_MS = 3_000;
@@ -75,6 +77,8 @@ export class RemoteSession implements GameSession {
   private awaitingInitialWelcome = false;
   private awaitingAuthWelcome = false;
   private autoDownloadReplay = false;
+  /** A lobby change missed the start. Other players' moves must not wipe that error before it is read. */
+  private lateForLobby = false;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly url: string;
 
@@ -87,6 +91,13 @@ export class RemoteSession implements GameSession {
   get spectating(): boolean {
     const id = this.humanId;
     return Boolean(id && this.room?.spectators?.some((spectator) => spectator.id === id));
+  }
+
+  /** This player's own entry in the room, seated or watching. */
+  get member(): RoomPlayerView | RoomSpectatorView | null {
+    const id = this.humanId;
+    return this.room?.players.find((player) => player.id === id)
+      ?? this.room?.spectators?.find((spectator) => spectator.id === id) ?? null;
   }
 
   get canRestart(): boolean {
@@ -196,6 +207,7 @@ export class RemoteSession implements GameSession {
       return;
     }
     this.error = null;
+    this.lateForLobby = false;
     const message: ClientMessage = {
       type: 'command',
       commandId: randomId(),
@@ -218,27 +230,33 @@ export class RemoteSession implements GameSession {
   }
 
   createRoom(name: string, color: PortraitColor, capacity: TableSize): void {
-    this.rememberName(name);
-    this.sendMessage({ type: 'createRoom', color, capacity, name: this.storedName ?? 'Player' });
+    this.sendMessage({ type: 'createRoom', color, capacity, name: this.chooseName(name) });
   }
 
   /** Take a seat, or watch with `spectate`. A game already under way always seats newcomers as spectators. */
   joinRoom(roomCode: string, name: string, color: PortraitColor, spectate = false): void {
-    this.rememberName(name);
+    const playerName = this.chooseName(name);
     const code = roomCode.trim().toUpperCase();
     if (!code) {
       this.error = 'Enter a room code.';
       return;
     }
     this.sendMessage({
-      type: 'joinRoom', color, roomCode: code, name: this.storedName ?? 'Player', ...(spectate ? { spectate } : {}),
+      type: 'joinRoom', color, roomCode: code, name: playerName, ...(spectate ? { spectate } : {}),
     });
+  }
+
+  /** Change this player's name without leaving the room. The server treats a repeated join as a rename. */
+  rename(name: string): void {
+    if (!this.room) return;
+    writeStorage(NAME_CHOSEN_KEY, 'true');
+    this.sendMessage({ type: 'joinRoom', roomCode: this.room.code, name });
   }
 
   /** Switch between a seat and spectating while the room is in the lobby. */
   setSpectating(spectate: boolean, color: PortraitColor): void {
     if (!this.room) return;
-    this.sendMessage({ type: 'joinRoom', roomCode: this.room.code, name: this.storedName ?? 'Player', color, spectate });
+    this.sendMessage({ type: 'joinRoom', roomCode: this.room.code, name: this.member?.name ?? this.rememberName(''), color, spectate });
   }
 
   leaveRoom(): void {
@@ -286,10 +304,16 @@ export class RemoteSession implements GameSession {
     URL.revokeObjectURL(url);
   }
 
-  private rememberName(name: string): void {
-    const trimmed = name.trim().slice(0, 24) || 'Player';
-    this.storedName = trimmed;
-    writeStorage(NAME_KEY, trimmed);
+  private chooseName(name: string): string {
+    writeStorage(NAME_CHOSEN_KEY, 'true');
+    return this.rememberName(name);
+  }
+
+  private rememberName(name: string): string {
+    const playerName = name.trim().slice(0, MAX_PLAYER_NAME_LENGTH).trim() || this.storedName || randomPlayerName();
+    this.storedName = playerName;
+    writeStorage(NAME_KEY, playerName);
+    return playerName;
   }
 
   private sendMessage(message: ClientMessage): void {
@@ -298,6 +322,7 @@ export class RemoteSession implements GameSession {
       return;
     }
     this.error = null;
+    this.lateForLobby = false;
     this.socket.send(serializeMessage(message));
   }
 
@@ -324,6 +349,8 @@ export class RemoteSession implements GameSession {
           this.pause = null;
         }
         this.room = message.room;
+        // The room holds the current name. A link's `?name=` can be older than a rename made here.
+        if (this.member) this.rememberName(this.member.name);
         return;
       case 'view': {
         const previousSeq = this.view?.seq ?? -1;
@@ -334,7 +361,7 @@ export class RemoteSession implements GameSession {
           : { ...message.view, trades: message.view.trade ? [message.view.trade] : [] };
         this.turnDeadline = message.turnDeadline ?? null;
         this.pause = message.pause ?? null;
-        if (message.view.seq > previousSeq || (this.pause?.paused ?? false) !== wasPaused) this.error = null;
+        if (!this.lateForLobby && (message.view.seq > previousSeq || (this.pause?.paused ?? false) !== wasPaused)) this.error = null;
         const latest = message.view.log.at(-1);
         if (latest) this.lastMessage = latest.message;
         return;
@@ -355,6 +382,7 @@ export class RemoteSession implements GameSession {
       case 'error':
         this.autoDownloadReplay = false;
         this.error = `${message.code}: ${message.message}`;
+        this.lateForLobby = message.code === 'GAME_IN_PROGRESS' && !this.spectating;
         return;
       case 'replay':
         this.replay = message.replay;
