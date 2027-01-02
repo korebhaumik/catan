@@ -114,18 +114,9 @@
   .lobby-footer span:not(.feature-icon) { display: grid; gap: 1px; }
   .lobby-footer b { color: var(--px-gold); font-weight: 800; }
   .lobby-footer small { color: var(--muted); font-size: var(--small); }
-  @media (max-width: 1200px) {
-    .lobby-grid {
-      --panel-height-large: 632px;
-      --panel-height-extra-large: 696px;
-    }
-  }
-  /* The setup stacks its options button below this width. */
+  /* The largest text wraps more of the online setup below this width. */
   @media (max-width: 1080px) {
-    .lobby-grid {
-      --panel-height: 624px;
-      --panel-height-large: 652px;
-    }
+    .lobby-grid { --panel-height-extra-large: 632px; }
   }
   /* Spare height is shared above and below the panels instead of pooling at the bottom. */
   @media (width > 800px) {

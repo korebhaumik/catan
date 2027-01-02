@@ -56,11 +56,9 @@
       <label class="field"><span class="pixel-label">Your name</span><input name="name" bind:value={name} maxlength="18" placeholder="Player" autocomplete="nickname" /></label>
       <PortraitPicker disabled={!ready} />
     </div>
-    <div class="group button-row">
-      <TableSizePicker bind:value={playerCount} disabled={!ready} />
+    <TableSizePicker bind:value={playerCount} disabled={!ready} fill />
+    <div class="buttons">
       <PixelButton icon="compass" disabled={!ready} aria-haspopup="dialog" onclick={() => optionsOpen = true}>Board &amp; bot options</PixelButton>
-    </div>
-    <div class="button-row">
       <PixelButton type="submit" primary icon="ship" disabled={!ready || starting}>{starting ? 'Setting sail…' : 'Start local game'}</PixelButton>
       <a class="btn btn-ghost" href={`/online?name=${encodeURIComponent(name.trim() || 'Player')}`}>Play online <span aria-hidden="true">→</span></a>
     </div>
@@ -78,20 +76,12 @@
 
 <style>
   h2 { margin-top: 8px; }
-  .intro { color: var(--muted); margin: 4px 0 20px; }
-  form { display: flex; flex-direction: column; gap: 20px; flex: 1; }
-  .group { display: grid; gap: 18px; padding-bottom: 20px; border-bottom: 2px solid var(--line-soft); }
-  /* Both rows share these columns, so all three buttons are one size. */
-  .button-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 12px; }
-  .button-row > :global(.btn) { height: var(--control-h); min-height: 0; padding-inline: 8px; }
-  /* Room for a label that wraps onto two lines. */
-  :global([data-scale='extra-large']) .button-row > :global(.btn) { height: 54px; }
-  .button-row > :global(.btn .pixel-sprite) { flex: none; width: 20px; height: 20px; }
+  .intro { color: var(--muted); margin: 4px 0 16px; }
+  form { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+  .group { display: grid; gap: 16px; padding-bottom: 16px; border-bottom: 2px solid var(--line-soft); }
+  .buttons { display: grid; gap: 10px; margin-top: auto; }
+  .buttons > :global(.btn) { height: var(--control-h); }
+  .buttons > :global(.btn .pixel-sprite) { flex: none; width: 20px; height: 20px; }
   .field { display: grid; gap: 6px; }
   .field input { width: 100%; min-height: 46px; }
-  /* Spare panel height goes evenly around the table row, not into one gap. */
-  .group.button-row { flex: 1 0 auto; align-content: center; }
-  @media (max-width: 420px), (800px < width <= 1080px) {
-    .button-row { grid-template-columns: minmax(0, 1fr); }
-  }
 </style>

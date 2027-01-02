@@ -12,7 +12,7 @@ for (const width of [1440, 1000]) {
     const panel = page.locator('.setup-panel');
     const home = await hero.boundingBox();
     expect((await panel.boundingBox())?.height).toBe(home?.height);
-    expect(await hero.evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(width === 1440 ? 584 : 624);
+    expect(await hero.evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(584);
     await page.getByRole('link', { name: /Play online/ }).click();
     await expect(page.getByRole('status')).toHaveText('Connecting…');
     const connecting = await hero.boundingBox();
