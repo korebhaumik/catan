@@ -299,6 +299,28 @@ describe('catan websocket server', () => {
     expect(rolled.view.turn.playerId).toBe(hostWelcome.playerId);
   }, 20_000);
 
+  it('renames seated players and spectators in the lobby without moving them', async () => {
+    const host = await connect();
+    await host.waitFor('welcome');
+    host.send({ type: 'createRoom', name: 'Host' });
+    const { room } = await host.waitFor('room');
+    const guest = await connect();
+    const guestWelcome = await guest.waitFor('welcome');
+    guest.send({ type: 'joinRoom', roomCode: room.code, name: 'paid-rascal', color: 'purple' });
+    await host.waitFor('room', (message) => message.room.players.length === 2);
+
+    guest.send({ type: 'joinRoom', roomCode: room.code, name: 'Mira' });
+    const renamed = await host.waitFor('room', (message) => message.room.players[1]?.name === 'Mira');
+    expect(renamed.room.players).toHaveLength(2);
+    expect(renamed.room.players[1]).toMatchObject({ id: guestWelcome.playerId, color: 'purple' });
+
+    guest.send({ type: 'joinRoom', roomCode: room.code, name: 'Mira', spectate: true });
+    await host.waitFor('room', (message) => message.room.spectators?.length === 1);
+    guest.send({ type: 'joinRoom', roomCode: room.code, name: 'Lookout' });
+    const watching = await host.waitFor('room', (message) => message.room.spectators?.[0]?.name === 'Lookout');
+    expect(watching.room.players).toHaveLength(1);
+  });
+
   it('seats late arrivals as spectators and restores players to their seats', async () => {
     const host = await connect();
     const hostWelcome = await host.waitFor('welcome');

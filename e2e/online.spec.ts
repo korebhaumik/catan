@@ -319,6 +319,60 @@ test('a late visitor spectates without a hand or controls and a player keeps the
   }
 });
 
+test('players join with a random name and change it in the lobby', async ({ page: host, browser }) => {
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  const errors = [...watchErrors(host), ...watchErrors(guest)];
+  const randomName = /^[a-z]+-[a-z]+$/;
+
+  try {
+    await host.goto('/online?name=Host');
+    await host.getByRole('button', { name: 'Create room' }).click();
+    const roomCode = (await host.locator('.room-code').innerText()).trim();
+
+    // "Player" is the home page's default, not a name somebody picked.
+    await guest.goto(`/online?name=Player&room=${roomCode}`);
+    await expect(guest.getByLabel('Your name')).toHaveValue(randomName);
+    const given = await guest.getByLabel('Your name').inputValue();
+    await guest.getByRole('button', { name: /purple pieces/ }).click();
+    await guest.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(host.locator('.seats')).toContainText(given);
+    await expect(guest.getByRole('button', { name: 'Edit name' })).toHaveCount(1);
+
+    await guest.getByRole('button', { name: 'Edit name' }).click();
+    const input = guest.getByLabel('Your name');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue(given);
+    await input.fill('   ');
+    await expect(guest.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await input.press('Escape');
+    await expect(guest.locator('.seats')).toContainText(given);
+
+    await guest.getByRole('button', { name: 'Edit name' }).click();
+    await input.fill('Mira');
+    await input.press('Enter');
+    await expect(host.locator('.seats')).toContainText('Mira');
+    await expect(host.locator('.seats')).not.toContainText(given);
+    await expect(guest.getByRole('button', { name: 'Edit name' })).toBeFocused();
+
+    // The new name outlives a reload of the original link and a switch to spectating.
+    await guest.goto(`/online?name=Stale&room=${roomCode}`);
+    await expect(guest.locator('.seats')).toContainText('Mira');
+    await guest.getByRole('button', { name: 'Just watch' }).click();
+    await expect(host.locator('.spectators')).toContainText('Mira');
+    await guest.getByRole('button', { name: 'Edit name' }).click();
+    await input.fill('Lookout');
+    await guest.getByRole('button', { name: 'Save' }).click();
+    await expect(host.locator('.spectators')).toContainText('Lookout');
+
+    await guest.getByRole('button', { name: 'Leave room' }).click();
+    await expect(guest.getByLabel('Your name')).toHaveValue('Lookout');
+    expect(errors).toEqual([]);
+  } finally {
+    await guestContext.close();
+  }
+});
+
 test('returning to the app reconnects a socket that went silent while suspended', async ({ page }) => {
   let connections = 0;
   let silent = false;
