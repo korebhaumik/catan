@@ -6,7 +6,7 @@
   import { RemoteSession } from '$lib/game/remoteSession.svelte';
   import GameTable from '$lib/components/GameTable.svelte';
   import GameOptionsModal from '$lib/components/GameOptionsModal.svelte';
-  import { chosenPlayerName, MAX_PLAYER_NAME_LENGTH, randomPlayerName } from '$lib/game/playerName';
+  import { chosenPlayerName, MAX_PLAYER_NAME_LENGTH, NAME_CHOSEN_KEY, NAME_KEY, randomPlayerName } from '$lib/game/playerName';
   import { voyageRules } from '$lib/game/voyageOptions';
 
   import NameEditor from '$lib/components/NameEditor.svelte';
@@ -62,12 +62,12 @@
   onMount(() => {
     const storedName = (() => {
       try {
-        return localStorage.getItem('catan.playerName');
+        return chosenPlayerName(localStorage.getItem(NAME_KEY), localStorage.getItem(NAME_CHOSEN_KEY) !== null);
       } catch {
         return null;
       }
     })();
-    name = chosenPlayerName(page.url.searchParams.get('name')) ?? chosenPlayerName(storedName) ?? randomPlayerName();
+    name = chosenPlayerName(page.url.searchParams.get('name')) ?? storedName ?? randomPlayerName();
     roomCodeInput = page.url.searchParams.get('room')?.trim().toUpperCase().slice(0, 5) ?? '';
     const remote = new RemoteSession({ name });
     session = remote;

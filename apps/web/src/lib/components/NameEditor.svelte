@@ -20,6 +20,8 @@
 
   let editing = $state(false);
   let draft = $state('');
+  /** The name last sent, until the room shows it. */
+  let sent = $state<string | null>(null);
   let rolled = $state('');
   let rolling = $state(false);
   let root: HTMLFormElement;
@@ -34,24 +36,34 @@
 
   async function open() {
     draft = name;
+    sent = null;
     rolled = '';
     editing = true;
     await tick();
     input?.select();
   }
 
-  async function close() {
+  async function close(refocus = true) {
     stopRoll();
+    sent = null;
     editing = false;
     await tick();
-    root.querySelector('button')?.focus();
+    if (refocus) root.querySelector('button')?.focus();
   }
+
+  // Stay open until the room shows the new name, so a dropped connection never loses what was typed.
+  $effect(() => {
+    if (sent === null || name !== sent) return;
+    if (draft.trim() === sent) void close(root.contains(document.activeElement));
+    else sent = null;
+  });
 
   function save() {
     const next = draft.trim();
     if (!next || disabled) return;
+    stopRoll();
+    sent = next;
     if (next !== name) onSave(next);
-    void close();
   }
 
   /** Flick through a few names before settling on one, like a die coming to rest. */
@@ -93,7 +105,7 @@
     <span class="tools">
       {@render tool('die', 'Roll a random name', 'roll', roll)}
       {@render tool('check', 'Save name', 'save', undefined, disabled || !draft.trim())}
-      {@render tool('cross', 'Cancel', 'cancel', close)}
+      {@render tool('cross', 'Cancel', 'cancel', () => void close())}
     </span>
     <span class="sr-only" aria-live="polite">{rolled}</span>
   {:else}

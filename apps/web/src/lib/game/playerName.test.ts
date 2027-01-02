@@ -16,4 +16,9 @@ describe('player names', () => {
     expect(chosenPlayerName('x'.repeat(40))).toHaveLength(MAX_PLAYER_NAME_LENGTH);
     for (const unset of [null, undefined, '', '   ', 'Player', ' Player ']) expect(chosenPlayerName(unset)).toBeNull();
   });
+
+  it('keeps "Player" when somebody picked it on purpose', () => {
+    expect(chosenPlayerName('Player', true)).toBe('Player');
+    expect(chosenPlayerName('  ', true)).toBeNull();
+  });
 });

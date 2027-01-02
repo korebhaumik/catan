@@ -322,7 +322,8 @@ test('a late visitor spectates without a hand or controls and a player keeps the
 test('players join with a random name and change it in the lobby', async ({ page: host, browser }) => {
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
-  const errors = [...watchErrors(host), ...watchErrors(guest)];
+  const hostErrors = watchErrors(host);
+  const guestErrors = watchErrors(guest);
   const randomName = /^[a-z]+-[a-z]+$/;
 
   try {
@@ -380,7 +381,72 @@ test('players join with a random name and change it in the lobby', async ({ page
 
     await guest.getByRole('button', { name: 'Leave room' }).click();
     await expect(guest.getByLabel('Your name')).toHaveValue('Lookout');
-    expect(errors).toEqual([]);
+
+    // "Player" typed on purpose is a name like any other on the next visit.
+    await guest.getByLabel('Your name').fill('Player');
+    await guest.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(host.locator('.seats')).toContainText('Player');
+    await guest.getByRole('button', { name: 'Leave room' }).click();
+    await guest.goto('/online');
+    await expect(guest.getByLabel('Your name')).toHaveValue('Player');
+    expect([...hostErrors, ...guestErrors]).toEqual([]);
+  } finally {
+    await guestContext.close();
+  }
+});
+
+test('a rename survives a dropped connection and explains when the game started first', async ({ page: host, browser }) => {
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  let onRename: 'drop' | 'hold' = 'drop';
+  let releaseRename: (() => void) | undefined;
+  let sendLaterView: (() => void) | undefined;
+  await guest.routeWebSocket('**/ws', (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((raw) => {
+      socket.send(raw);
+      const message = JSON.parse(String(raw));
+      if (message.type !== 'view') return;
+      message.view.seq += 1;
+      message.view.log.push({ ...message.view.log.at(-1), seq: message.view.seq, message: 'Somebody moved.' });
+      sendLaterView = () => socket.send(JSON.stringify(message));
+    });
+    socket.onMessage((raw) => {
+      const message = JSON.parse(String(raw));
+      if (message.type !== 'joinRoom' || message.color) server.send(raw);
+      else if (onRename === 'drop') { void server.close(); void socket.close(); }
+      else releaseRename = () => server.send(raw);
+    });
+  });
+
+  try {
+    await host.goto('/online?name=Host');
+    await host.getByRole('button', { name: 'Create room' }).click();
+    const roomCode = (await host.locator('.room-code').innerText()).trim();
+    await guest.goto(`/online?name=Guest&room=${roomCode}`);
+    await guest.getByRole('button', { name: /purple pieces/ }).click();
+    await guest.getByRole('button', { name: 'Join', exact: true }).click();
+    await guest.getByRole('button', { name: 'Edit name' }).click();
+    const input = guest.getByLabel('Your name');
+    await input.fill('Mira');
+    await input.press('Enter');
+    await expect(guest.getByText('Reconnecting…')).toBeVisible();
+    await expect(guest.getByText('Reconnecting…')).toHaveCount(0);
+    await expect(input).toHaveValue('Mira');
+
+    onRename = 'hold';
+    await guest.getByRole('button', { name: 'Save name' }).click();
+    await expect.poll(() => Boolean(releaseRename)).toBe(true);
+    await host.getByRole('button', { name: 'Add bot' }).click();
+    await host.getByRole('button', { name: 'Start game' }).click();
+    await expect(guest.locator('svg[aria-label="Catan board"]')).toBeVisible();
+    releaseRename!();
+    const notice = guest.getByRole('alert').filter({ hasText: 'The game started before your new name was saved' });
+    await expect(notice).toBeVisible();
+    // Somebody else's move must not wipe the notice before it is read.
+    sendLaterView!();
+    await guest.waitForTimeout(300);
+    await expect(notice).toBeVisible();
   } finally {
     await guestContext.close();
   }
