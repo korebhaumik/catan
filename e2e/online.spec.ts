@@ -339,12 +339,19 @@ test('players join with a random name and change it in the lobby', async ({ page
     await expect(host.locator('.seats')).toContainText(given);
     await expect(guest.getByRole('button', { name: 'Edit name' })).toHaveCount(1);
 
-    await guest.getByRole('button', { name: 'Edit name' }).click();
+    const row = guest.locator('.name-row');
+    const resting = await row.boundingBox();
+    // Anywhere on the row opens the editor, and the row keeps its size.
+    await row.click({ position: { x: 90, y: 20 } });
     const input = guest.getByLabel('Your name');
     await expect(input).toBeFocused();
     await expect(input).toHaveValue(given);
+    expect(await row.boundingBox()).toEqual(resting);
+    await guest.getByRole('button', { name: 'Roll a random name' }).click();
+    await expect(guest.locator('.rolling')).toHaveCount(0);
+    await expect(input).toHaveValue(randomName);
     await input.fill('   ');
-    await expect(guest.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(guest.getByRole('button', { name: 'Save name' })).toBeDisabled();
     await input.press('Escape');
     await expect(guest.locator('.seats')).toContainText(given);
 
@@ -362,7 +369,7 @@ test('players join with a random name and change it in the lobby', async ({ page
     await expect(host.locator('.spectators')).toContainText('Mira');
     await guest.getByRole('button', { name: 'Edit name' }).click();
     await input.fill('Lookout');
-    await guest.getByRole('button', { name: 'Save' }).click();
+    await guest.getByRole('button', { name: 'Save name' }).click();
     await expect(host.locator('.spectators')).toContainText('Lookout');
 
     await guest.getByRole('button', { name: 'Leave room' }).click();

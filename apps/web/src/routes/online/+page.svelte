@@ -147,18 +147,19 @@
       <div class="room-heading"><h3 class="pixel-label">Players · {room.players.length}/{roomCapacity}</h3><span>{isHost ? 'You are the host' : spectating ? 'You are watching' : 'Waiting for the host'}</span></div>
       <ul class="seats">
         {#each room.players as player (player.id)}
-          <li style:--seat-color={`var(--player-${player.color})`}>
-            <span class="seat-portrait"><PixelSprite name={tableAvatar(player.color)} scale={1.9} /></span>
-            {#snippet identity()}
-              <span class="identity">
-                <strong><span class="marker" aria-label={player.color}>{playerMarks[player.color]}</span> {player.name}</strong>
-                <small>{player.id === session?.humanId ? 'You · ' : ''}{player.isHost ? 'Host' : player.isBot ? 'Bot' : player.connected ? 'Settler' : 'Offline'}</small>
-              </span>
-            {/snippet}
-            {#if player.id === session?.humanId}
-              <NameEditor name={player.name} disabled={!!connectionLabel} onSave={(next) => session?.rename(next)}>{@render identity()}</NameEditor>
+          {@const mine = player.id === session?.humanId}
+          {@const role = player.isHost ? 'Host' : player.isBot ? 'Bot' : player.connected ? 'Settler' : 'Offline'}
+          {#snippet portrait()}<PixelSprite name={tableAvatar(player.color)} scale={1.9} />{/snippet}
+          {#snippet marker()}<span class="marker" aria-label={player.color}>{playerMarks[player.color]}</span>{/snippet}
+          <li class:mine style:--seat-color={`var(--player-${player.color})`}>
+            {#if mine}
+              <NameEditor name={player.name} note={`You · ${role}`} disabled={!!connectionLabel} onSave={(next) => session?.rename(next)} {portrait} {marker} />
             {:else}
-              {@render identity()}
+              <span class="seat-portrait">{@render portrait()}</span>
+              <span class="identity">
+                <strong>{@render marker()} {player.name}</strong>
+                <small>{role}</small>
+              </span>
             {/if}
             {#if isHost && player.isBot}
               <PixelButton class="btn-sm btn-ghost" aria-label={`Remove ${player.name}`} disabled={!!connectionLabel} onclick={() => session?.removeBot(player.id)}>Remove</PixelButton>
@@ -172,13 +173,13 @@
       {#if spectators.length}
         <p class="spectators" aria-label="Spectators">
           <PixelIcon name="eye" size={14} /><span class="pixel-label">Watching · {spectators.filter((spectator) => spectator.connected).length}</span>
-          <span class="spectator-names">{spectators.filter((spectator) => spectator.connected).map((spectator) => spectator.id === session?.humanId ? `${spectator.name} (you)` : spectator.name).join(', ')}</span>
+          <span class="spectator-names">{spectators.filter((spectator) => spectator.connected && spectator.id !== session?.humanId).map((spectator) => spectator.name).join(', ')}</span>
         </p>
       {/if}
       {#if spectating && memberName}
         <div class="spectator-name">
-          <NameEditor name={memberName} disabled={!!connectionLabel} onSave={(next) => session?.rename(next)}>
-            <span class="identity"><strong>{memberName}</strong><small>You · Spectator</small></span>
+          <NameEditor name={memberName} note="You · Spectator" disabled={!!connectionLabel} onSave={(next) => session?.rename(next)}>
+            {#snippet portrait()}<PixelIcon name="eye" />{/snippet}
           </NameEditor>
         </div>
       {/if}
@@ -270,6 +271,7 @@
   .room-actions :global(.btn) { flex: 1 0 auto; }
   .seats { display: grid; gap: 2px; margin-top: 6px; background: var(--px-ink); border: 2px solid var(--px-ink); }
   .seats li { min-height: 46px; background: var(--panel-2); padding: 5px 8px; box-shadow: inset 3px 0 0 var(--seat-color, var(--line)); }
+  .seats .mine { padding: 0; }
   .seat-portrait { display: grid; place-items: center; width: 36px; height: 34px; background: var(--surface-sunk); }
   .identity { display: grid; flex: 1; min-width: 0; }
   .identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -288,7 +290,7 @@
   .local-link { min-height: 38px; }
   .join-hint { margin: -8px 0 0; }
   .spectators { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: var(--small); }
-  .spectator-name { display: flex; margin-top: 8px; padding: 5px 8px; background: var(--panel-2); border: 2px solid var(--px-ink); }
+  .spectator-name { display: flex; margin-top: 8px; background: var(--panel-2); border: 2px solid var(--px-ink); }
   .spectator-names { min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 420px) {
     .host-row { grid-template-columns: minmax(0, 1fr); }
