@@ -6,7 +6,7 @@
 
   let { name, note, disabled = false, onSave, portrait, marker }: {
     name: string;
-    /** The quiet line under the name, such as "You · Host". */
+    /** What the portrait shows in pictures, such as "You, Host", for screen readers. */
     note: string;
     disabled?: boolean;
     onSave: (name: string) => void;
@@ -79,17 +79,15 @@
 <form class="name-row" class:editing bind:this={root} onsubmit={(event) => { event.preventDefault(); save(); }}>
   <span class="portrait">{@render portrait()}</span>
   <span class="identity">
-    <span class="line">
-      {@render marker?.()}
-      {#if editing}
-        <input class="name" bind:this={input} bind:value={draft} aria-label="Your name" maxlength={MAX_PLAYER_NAME_LENGTH}
-          autocomplete="nickname" spellcheck="false" oninput={stopRoll}
-          onkeydown={(event) => { if (event.key === 'Escape') void close(); }} />
-      {:else}
-        <strong class="name">{name}</strong>
-      {/if}
-    </span>
-    <small>{note}</small>
+    {@render marker?.()}
+    {#if editing}
+      <input class="name" bind:this={input} bind:value={draft} aria-label="Your name" maxlength={MAX_PLAYER_NAME_LENGTH}
+        autocomplete="nickname" spellcheck="false" oninput={stopRoll}
+        onkeydown={(event) => { if (event.key === 'Escape') void close(); }} />
+    {:else}
+      <strong class="name">{name}</strong>
+    {/if}
+    <span class="sr-only">{note}</span>
   </span>
   {#if editing}
     <span class="tools">
@@ -110,18 +108,20 @@
     box-shadow: inset 3px 0 0 var(--seat-color, var(--line));
   }
   .name-row:has(.edit:hover:not(:disabled)), .editing { background-color: var(--panel-3); }
-  .portrait { display: grid; place-items: center; flex: none; width: 36px; height: 34px; background: var(--surface-sunk); }
-  .identity { display: grid; flex: 1; min-width: 0; }
-  .line { display: flex; align-items: center; gap: 4px; min-width: 0; }
-  small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+  /* A frame in the seat color marks your own portrait. */
+  .portrait {
+    position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 34px;
+    background: var(--surface-sunk); box-shadow: 0 0 0 2px var(--seat-color, var(--line-strong));
+  }
+  .identity { position: relative; display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
 
   /* The label and the field share one set of metrics, so the name never moves when it becomes editable. */
-  .line .name {
+  .identity .name {
     flex: 1; width: 0; min-width: 0; height: 1.5em; min-height: 0; padding: 0; border: 0;
     overflow: hidden; color: var(--text); background: none; font: 700 var(--body)/1.5 var(--font-body);
     text-overflow: ellipsis; white-space: nowrap;
   }
-  .line input.name, .line input.name:hover, .line input.name:focus-visible {
+  .identity input.name, .identity input.name:hover, .identity input.name:focus-visible {
     padding-bottom: 2px; outline: none; box-shadow: none; caret-color: var(--px-gold);
     background: repeating-linear-gradient(90deg, var(--seat-color, var(--px-gold)) 0 4px, transparent 4px 6px) bottom / 100% 2px no-repeat;
   }

@@ -339,6 +339,9 @@ test('players join with a random name and change it in the lobby', async ({ page
     await expect(host.locator('.seats')).toContainText(given);
     await expect(guest.getByRole('button', { name: 'Edit name' })).toHaveCount(1);
 
+    // Pictures carry the roles: a crown for the host, and no second line of text.
+    await expect(guest.locator('.seats li').first().getByTitle('Host')).toBeVisible();
+    await expect(guest.locator('.seats').getByTitle('Host')).toHaveCount(1);
     const row = guest.locator('.name-row');
     const resting = await row.boundingBox();
     // Anywhere on the row opens the editor, and the row keeps its size.
@@ -361,6 +364,9 @@ test('players join with a random name and change it in the lobby', async ({ page
     await expect(host.locator('.seats')).toContainText('Mira');
     await expect(host.locator('.seats')).not.toContainText(given);
     await expect(guest.getByRole('button', { name: 'Edit name' })).toBeFocused();
+
+    await guest.goto('/');
+    await expect(host.getByTitle('Mira is offline')).toBeVisible();
 
     // The new name outlives a reload of the original link and a switch to spectating.
     await guest.goto(`/online?name=Stale&room=${roomCode}`);

@@ -148,17 +148,23 @@
       <ul class="seats">
         {#each room.players as player (player.id)}
           {@const mine = player.id === session?.humanId}
-          {@const role = player.isHost ? 'Host' : player.isBot ? 'Bot' : player.connected ? 'Settler' : 'Offline'}
-          {#snippet portrait()}<PixelSprite name={tableAvatar(player.color)} scale={1.9} />{/snippet}
+          {@const away = !player.isBot && !player.connected}
+          {@const note = [mine && 'You', player.isHost && 'Host', player.isBot && 'Bot', away && 'Offline'].filter(Boolean).join(', ')}
+          {#snippet portrait()}
+            <PixelSprite name={tableAvatar(player.color)} scale={1.9} />
+            {#if player.isHost}<span class="badge host" title="Host"><PixelSprite name="crown" scale={1} /></span>
+            {:else if player.isBot}<span class="badge bot" title="Bot"><PixelIcon name="bot" size={16} /></span>{/if}
+          {/snippet}
           {#snippet marker()}<span class="marker" aria-label={player.color}>{playerMarks[player.color]}</span>{/snippet}
-          <li class:mine style:--seat-color={`var(--player-${player.color})`}>
+          <li class:mine class:away title={away ? `${player.name} is offline` : undefined} style:--seat-color={`var(--player-${player.color})`}>
             {#if mine}
-              <NameEditor name={player.name} note={`You · ${role}`} disabled={!!connectionLabel} onSave={(next) => session?.rename(next)} {portrait} {marker} />
+              <NameEditor name={player.name} {note} disabled={!!connectionLabel} onSave={(next) => session?.rename(next)} {portrait} {marker} />
             {:else}
               <span class="seat-portrait">{@render portrait()}</span>
               <span class="identity">
-                <strong>{@render marker()} {player.name}</strong>
-                <small>{role}</small>
+                {@render marker()}
+                <strong>{player.name}</strong>
+                <span class="sr-only">{note}</span>
               </span>
             {/if}
             {#if isHost && player.isBot}
@@ -178,7 +184,7 @@
       {/if}
       {#if spectating && memberName}
         <div class="spectator-name">
-          <NameEditor name={memberName} note="You · Spectator" disabled={!!connectionLabel} onSave={(next) => session?.rename(next)}>
+          <NameEditor name={memberName} note="You, Spectator" disabled={!!connectionLabel} onSave={(next) => session?.rename(next)}>
             {#snippet portrait()}<PixelIcon name="eye" />{/snippet}
           </NameEditor>
         </div>
@@ -272,10 +278,15 @@
   .seats { display: grid; gap: 2px; margin-top: 6px; background: var(--px-ink); border: 2px solid var(--px-ink); }
   .seats li { min-height: 46px; background: var(--panel-2); padding: 5px 8px; box-shadow: inset 3px 0 0 var(--seat-color, var(--line)); }
   .seats .mine { padding: 0; }
-  .seat-portrait { display: grid; place-items: center; width: 36px; height: 34px; background: var(--surface-sunk); }
-  .identity { display: grid; flex: 1; min-width: 0; }
+  .seat-portrait { position: relative; display: grid; place-items: center; width: 36px; height: 34px; background: var(--surface-sunk); }
+  .badge { position: absolute; z-index: 1; }
+  .badge.host { top: -6px; right: -7px; }
+  .badge.bot { right: -5px; bottom: -3px; padding: 1px; color: var(--muted); background: var(--px-ink); }
+  .away .seat-portrait { filter: grayscale(1); opacity: .5; }
+  .away .identity { opacity: .55; }
+  .identity { position: relative; display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
   .identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .identity small, .open-seat { color: var(--muted); }
+  .open-seat { color: var(--muted); }
   .open-seat { justify-content: center; background: repeating-linear-gradient(-45deg, var(--panel), var(--panel) 6px, var(--panel-2) 6px, var(--panel-2) 12px) !important; font: 700 var(--fs-label) var(--font-label); letter-spacing: .12em; text-transform: uppercase; }
   .marker { color: var(--seat-color); }
   .room-setup { display: grid; gap: 14px; }
